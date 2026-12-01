@@ -1,0 +1,105 @@
+{
+  "run_id": "20261120T074455.584662Z",
+  "tests": [
+    {
+      "test_case_id": "REASSIGN_003",
+      "result": "failed",
+      "activities": [
+        {
+          "operation": "Get readytoassign worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "source_test_case": "REASSIGN_001",
+            "case_ids": [
+              20256104
+            ],
+            "expected_radiologist_id": "106",
+            "assignment_http_status": 200,
+            "assignment_response_message": "1 case(s) have been successfully posted",
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20256104": {
+                "present": true,
+                "case_status": "readytoassign",
+                "radiologist_id": null,
+                "radiologist_lists": null
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20256104": {
+                "present": false
+              }
+            }
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": "test_case_id = 'REASSIGN_003'\ntest_config = {'scenario_type': 'verify_worklist', 'scenario': 'Verify single reassigned case in Ready to Assign', 'source_test_case': 'REASSIGN_001', 'case_count': 1, ...}\nreassign_read_context = {'session': <requests.sessions.Session object at 0x7faf5456c260>, 'base_url': 'https://uat.docpanel.com/', 'analytics_base_url': 'https://analytics-uat.docpanel.com'}\napi_activity = <function api_activity.<locals>.add_call at 0x7faf545799e0>\nrecord_property = <function record_property.<locals>.append_property at 0x7faf54579e40>\n\n    @pytest.mark.parametrize(\n        \"test_case_id,test_config\",\n        [\n            configured_test_case(test_case_id)\n            for test_case_id in REASSIGN_CONFIG[\"test_cases\"]\n            if REASSIGN_CONFIG[\"test_cases\"][test_case_id][\"scenario_type\"]\n            == \"verify_worklist\"\n        ],\n    )\n    def test_reassigned_case_in_worklist(\n        test_case_id, test_config, reassign_read_context, api_activity, record_property\n    ):\n        \"\"\"Verify the previously reassigned case and radiologist in its worklist.\"\"\"\n        record_property(\"Scenario\", f\"{test_case_id} - {test_config['scenario']}\")\n        source_test_case = test_config[\"source_test_case\"]\n        result_path = PROJECT_ROOT / REASSIGN_CONFIG[\"reassignment_result_path_template\"].format(\n            test_case_id=source_test_case\n        )\n        assert result_path.is_file(), (\n            f\"No saved {source_test_case} result at {result_path}; \"\n            \"run that reassignment test successfully first.\"\n        )\n        saved = json.loads(result_path.read_text(encoding=\"utf-8\"))\n        assert saved.get(\"test_case_id\") == source_test_case, (\n            \"The saved reassignment result belongs to a different test case.\"\n        )\n        assert saved.get(\"status\") == \"success\", (\n            f\"{source_test_case} did not complete successfully; no verified cases are available.\"\n        )\n        case_ids = saved.get(\"case_ids\")\n        assert isinstance(case_ids, list) and len(case_ids) == test_config[\"case_count\"], (\n            f\"{source_test_case} must contain {test_config['case_count']} case ID(s).\"\n        )\n        assert len({str(case_id) for case_id in case_ids if case_id is not None}) == len(case_ids), (\n            \"Saved reassignment case IDs must be present and unique.\"\n        )\n        assert saved.get(\"radiologist_id\"), \"The saved radiologist ID is missing.\"\n        source_config = REASSIGN_CONFIG[\"test_cases\"][source_test_case]\n        assert saved.get(\"http_status\") == source_config[\"expected_http_status\"]\n        assert saved.get(\"response_error\") == source_config[\"expected_response_error\"]\n        assert saved.get(\"response_message\") == source_config[\"expected_success_message\"].format(\n            case_count=source_config[\"expected_returned_case_count\"]\n        )\n        returned_ids = saved.get(\"returned_case_ids\")\n        assert isinstance(returned_ids, list) and len(returned_ids) == test_config[\"case_count\"], (\n            f\"{source_test_case} did not report the expected number of assigned cases.\"\n        )\n        delay = REASSIGN_CONFIG[\"diagnostic_delay_seconds\"]\n        time.sleep(delay)\n        destination = get_worklist_cases(\n            reassign_read_context, api_activity, test_config[\"worklist\"]\n        )\n        api_activity.append_inputs({\n            \"source_test_case\": source_test_case,\n            \"case_ids\": case_ids,\n            \"expected_radiologist_id\": saved[\"radiologist_id\"],\n            \"assignment_http_status\": saved[\"http_status\"],\n            \"assignment_response_message\": saved[\"response_message\"],\n            \"diagnostic_phase\": f\"{delay} seconds after verification began\",\n            \"case_details\": {\n                str(case_id): case_diagnostics(find_case_by_id(destination, case_id))\n                for case_id in case_ids\n            },\n        })\n        posted = get_worklist_cases(\n            reassign_read_context, api_activity, test_config[\"source_worklist\"]\n        )\n        api_activity.append_inputs({\n            \"diagnostic_phase\": f\"{delay} seconds after verification began\",\n            \"case_details\": {\n                str(case_id): case_diagnostics(find_case_by_id(posted, case_id))\n                for case_id in case_ids\n            },\n        })\n        errors = []\n        for case_id in case_ids:\n            case = find_case_by_id(destination, case_id)\n            if case is None:\n                errors.append(f\"Case {case_id} is absent from {test_config['worklist']}.\")\n            else:\n                status = case.get(test_config[\"case_status_field\"])\n                if status != test_config[\"expected_case_status\"]:\n                    errors.append(f\"Case {case_id} has unexpected status {status!r}.\")\n                actual_rad = case.get(test_config[\"radiologist_id_field\"])\n                if str(actual_rad) != str(saved[\"radiologist_id\"]):\n                    errors.append(\n                        f\"Case {case_id} has radiologist {actual_rad!r}; \"\n                        f\"expected {saved['radiologist_id']!r}.\"\n                    )\n            if find_case_by_id(posted, case_id) is not None:\n                errors.append(f\"Case {case_id} remains in {test_config['source_worklist']}.\")\n>       assert not errors, \" \".join(errors)\nE       AssertionError: Case 20256104 has radiologist None; expected '106'.\nE       assert not [\"Case 20256104 has radiologist None; expected '106'.\"]\n\ntests/Reassign_Case.py:737: AssertionError"
+    },
+    {
+      "test_case_id": "REASSIGN_004",
+      "result": "failed",
+      "activities": [
+        {
+          "operation": "Get readytoassign worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "source_test_case": "REASSIGN_002",
+            "case_ids": [
+              20256107,
+              20260590
+            ],
+            "expected_radiologist_id": "106",
+            "assignment_http_status": 200,
+            "assignment_response_message": "2 case(s) have been successfully posted",
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20256107": {
+                "present": true,
+                "case_status": "readytoassign",
+                "radiologist_id": null,
+                "radiologist_lists": null
+              },
+              "20260590": {
+                "present": true,
+                "case_status": "readytoassign",
+                "radiologist_id": null,
+                "radiologist_lists": null
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20256107": {
+                "present": false
+              },
+              "20260590": {
+                "present": false
+              }
+            }
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": "test_case_id = 'REASSIGN_004'\ntest_config = {'scenario_type': 'verify_worklist', 'scenario': 'Verify multiple reassigned cases in Ready to Assign', 'source_test_case': 'REASSIGN_002', 'case_count': 2, ...}\nreassign_read_context = {'session': <requests.sessions.Session object at 0x7faf5456c260>, 'base_url': 'https://uat.docpanel.com/', 'analytics_base_url': 'https://analytics-uat.docpanel.com'}\napi_activity = <function api_activity.<locals>.add_call at 0x7faf54579da0>\nrecord_property = <function record_property.<locals>.append_property at 0x7faf5457b4c0>\n\n    @pytest.mark.parametrize(\n        \"test_case_id,test_config\",\n        [\n            configured_test_case(test_case_id)\n            for test_case_id in REASSIGN_CONFIG[\"test_cases\"]\n            if REASSIGN_CONFIG[\"test_cases\"][test_case_id][\"scenario_type\"]\n            == \"verify_worklist\"\n        ],\n    )\n    def test_reassigned_case_in_worklist(\n        test_case_id, test_config, reassign_read_context, api_activity, record_property\n    ):\n        \"\"\"Verify the previously reassigned case and radiologist in its worklist.\"\"\"\n        record_property(\"Scenario\", f\"{test_case_id} - {test_config['scenario']}\")\n        source_test_case = test_config[\"source_test_case\"]\n        result_path = PROJECT_ROOT / REASSIGN_CONFIG[\"reassignment_result_path_template\"].format(\n            test_case_id=source_test_case\n        )\n        assert result_path.is_file(), (\n            f\"No saved {source_test_case} result at {result_path}; \"\n            \"run that reassignment test successfully first.\"\n        )\n        saved = json.loads(result_path.read_text(encoding=\"utf-8\"))\n        assert saved.get(\"test_case_id\") == source_test_case, (\n            \"The saved reassignment result belongs to a different test case.\"\n        )\n        assert saved.get(\"status\") == \"success\", (\n            f\"{source_test_case} did not complete successfully; no verified cases are available.\"\n        )\n        case_ids = saved.get(\"case_ids\")\n        assert isinstance(case_ids, list) and len(case_ids) == test_config[\"case_count\"], (\n            f\"{source_test_case} must contain {test_config['case_count']} case ID(s).\"\n        )\n        assert len({str(case_id) for case_id in case_ids if case_id is not None}) == len(case_ids), (\n            \"Saved reassignment case IDs must be present and unique.\"\n        )\n        assert saved.get(\"radiologist_id\"), \"The saved radiologist ID is missing.\"\n        source_config = REASSIGN_CONFIG[\"test_cases\"][source_test_case]\n        assert saved.get(\"http_status\") == source_config[\"expected_http_status\"]\n        assert saved.get(\"response_error\") == source_config[\"expected_response_error\"]\n        assert saved.get(\"response_message\") == source_config[\"expected_success_message\"].format(\n            case_count=source_config[\"expected_returned_case_count\"]\n        )\n        returned_ids = saved.get(\"returned_case_ids\")\n        assert isinstance(returned_ids, list) and len(returned_ids) == test_config[\"case_count\"], (\n            f\"{source_test_case} did not report the expected number of assigned cases.\"\n        )\n        delay = REASSIGN_CONFIG[\"diagnostic_delay_seconds\"]\n        time.sleep(delay)\n        destination = get_worklist_cases(\n            reassign_read_context, api_activity, test_config[\"worklist\"]\n        )\n        api_activity.append_inputs({\n            \"source_test_case\": source_test_case,\n            \"case_ids\": case_ids,\n            \"expected_radiologist_id\": saved[\"radiologist_id\"],\n            \"assignment_http_status\": saved[\"http_status\"],\n            \"assignment_response_message\": saved[\"response_message\"],\n            \"diagnostic_phase\": f\"{delay} seconds after verification began\",\n            \"case_details\": {\n                str(case_id): case_diagnostics(find_case_by_id(destination, case_id))\n                for case_id in case_ids\n            },\n        })\n        posted = get_worklist_cases(\n            reassign_read_context, api_activity, test_config[\"source_worklist\"]\n        )\n        api_activity.append_inputs({\n            \"diagnostic_phase\": f\"{delay} seconds after verification began\",\n            \"case_details\": {\n                str(case_id): case_diagnostics(find_case_by_id(posted, case_id))\n                for case_id in case_ids\n            },\n        })\n        errors = []\n        for case_id in case_ids:\n            case = find_case_by_id(destination, case_id)\n            if case is None:\n                errors.append(f\"Case {case_id} is absent from {test_config['worklist']}.\")\n            else:\n                status = case.get(test_config[\"case_status_field\"])\n                if status != test_config[\"expected_case_status\"]:\n                    errors.append(f\"Case {case_id} has unexpected status {status!r}.\")\n                actual_rad = case.get(test_config[\"radiologist_id_field\"])\n                if str(actual_rad) != str(saved[\"radiologist_id\"]):\n                    errors.append(\n                        f\"Case {case_id} has radiologist {actual_rad!r}; \"\n                        f\"expected {saved['radiologist_id']!r}.\"\n                    )\n            if find_case_by_id(posted, case_id) is not None:\n                errors.append(f\"Case {case_id} remains in {test_config['source_worklist']}.\")\n>       assert not errors, \" \".join(errors)\nE       AssertionError: Case 20256107 has radiologist None; expected '106'. Case 20260590 has radiologist None; expected '106'.\nE       assert not [\"Case 20256107 has radiologist None; expected '106'.\", \"Case 20260590 has radiologist None; expected '106'.\"]\n\ntests/Reassign_Case.py:737: AssertionError"
+    }
+  ]
+}

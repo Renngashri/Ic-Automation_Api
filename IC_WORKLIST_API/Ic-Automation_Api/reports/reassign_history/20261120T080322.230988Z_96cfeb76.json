@@ -1,0 +1,475 @@
+{
+  "run_id": "20261120T080322.230988Z",
+  "tests": [
+    {
+      "test_case_id": "REASSIGN_001",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "selected_case_ids": [
+              20257856
+            ],
+            "target_radiologist_id": "106",
+            "before_reassignment": {
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"DMD,MBA\", \"last_name\": \"radialogist\", \"first_name\": \"Analytics\", \"name_prefix\": \"Dr. \", \"radiologist_id\": 4240}]"
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Re-assign posted case",
+          "http_status": 200,
+          "inputs": {
+            "case_ids": [
+              20257856
+            ],
+            "img_center_id": 4110
+          },
+          "response_message": "1 case(s) have been successfully posted"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "immediately after reassignment",
+            "case_details": {
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Get unassigned worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "immediately after reassignment",
+            "case_details": {
+              "20257856": {
+                "present": false
+              }
+            }
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_002",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "selected_case_ids": [
+              20263070,
+              20257856
+            ],
+            "target_radiologist_id": "106",
+            "before_reassignment": {
+              "20263070": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"DMD,MBA\", \"last_name\": \"radialogist\", \"first_name\": \"Analytics\", \"name_prefix\": \"Dr. \", \"radiologist_id\": 4240}]"
+              },
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Re-assign posted case",
+          "http_status": 200,
+          "inputs": {
+            "case_ids": [
+              20263070,
+              20257856
+            ],
+            "img_center_id": 4110
+          },
+          "response_message": "2 case(s) have been successfully posted"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "immediately after reassignment",
+            "case_details": {
+              "20263070": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              },
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Get unassigned worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "diagnostic_phase": "immediately after reassignment",
+            "case_details": {
+              "20263070": {
+                "present": false
+              },
+              "20257856": {
+                "present": false
+              }
+            }
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_003",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "source_test_case": "REASSIGN_001",
+            "case_ids": [
+              20257856
+            ],
+            "expected_radiologist_id": "106",
+            "assignment_http_status": 200,
+            "assignment_response_message": "1 case(s) have been successfully posted",
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              }
+            }
+          },
+          "response_message": "OK\nAll reassigned cases have the expected status and radiologist in the configured worklist."
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_004",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "source_test_case": "REASSIGN_002",
+            "case_ids": [
+              20263070,
+              20257856
+            ],
+            "expected_radiologist_id": "106",
+            "assignment_http_status": 200,
+            "assignment_response_message": "2 case(s) have been successfully posted",
+            "diagnostic_phase": "3 seconds after verification began",
+            "case_details": {
+              "20263070": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              },
+              "20257856": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,MD\", \"last_name\": \"Demo\", \"first_name\": \"James Abbot\", \"name_prefix\": \"Mr.\", \"radiologist_id\": 106}]"
+              }
+            }
+          },
+          "response_message": "OK\nAll reassigned cases have the expected status and radiologist in the configured worklist."
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_005",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Negative reassignment (REASSIGN_005)",
+          "http_status": 200,
+          "inputs": {
+            "scenario": "invalid_radiologist",
+            "case_ids": [
+              20257856
+            ],
+            "img_center_id": 4110,
+            "returned_case_ids": [
+              2066852
+            ]
+          },
+          "response_message": "Selected Radiologists are unavailable to assign case(s)"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_006",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get completed worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Negative reassignment (REASSIGN_006)",
+          "http_status": 200,
+          "inputs": {
+            "scenario": "non_posted_case",
+            "case_ids": [
+              2008981
+            ],
+            "img_center_id": 4110,
+            "returned_case_ids": []
+          },
+          "response_message": "0 case(s) have been successfully posted, case(s) 2001481  are already posted"
+        },
+        {
+          "operation": "Get completed worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_007",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Negative reassignment (REASSIGN_007)",
+          "http_status": 200,
+          "inputs": {
+            "scenario": "invalid_case_id",
+            "case_ids": [
+              20263050
+            ],
+            "img_center_id": 4110,
+            "returned_case_ids": 2072020
+          },
+          "response_message": "The case is not available for assignment."
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_008",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Negative reassignment (REASSIGN_008)",
+          "http_status": 400,
+          "inputs": {
+            "scenario": "missing_radiologist",
+            "case_ids": [
+              20263050
+            ],
+            "img_center_id": 4110,
+            "returned_case_ids": []
+          },
+          "response_message": "We are unable to process your request due to validation error(s): The RadiologistList field is required."
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_009",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Negative reassignment (REASSIGN_009)",
+          "http_status": 200,
+          "inputs": {
+            "scenario": "missing_cases",
+            "case_ids": [],
+            "img_center_id": 4110,
+            "returned_case_ids": []
+          },
+          "response_message": "Radiologist does not have the required state license."
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_010",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Negative reassignment (REASSIGN_010)",
+          "http_status": 401,
+          "inputs": {
+            "scenario": "invalid_auth",
+            "case_ids": [
+              20263050
+            ],
+            "img_center_id": 4110,
+            "returned_case_ids": null
+          },
+          "response_message": "Unauthorized"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    },
+    {
+      "test_case_id": "REASSIGN_011",
+      "result": "passed",
+      "activities": [
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159,
+            "selected_case_ids": [
+              20263050
+            ],
+            "target_radiologist_id": "106",
+            "before_reassignment": {
+              "20263050": {
+                "present": true,
+                "case_status": "posted",
+                "radiologist_id": null,
+                "radiologist_lists": "[{\"degree\": \"JD,Phd,MD\", \"last_name\": \"Radiologist\", \"first_name\": \"Test\", \"name_prefix\": \"Dr. \", \"radiologist_id\": 3330}]"
+              }
+            }
+          },
+          "response_message": "OK"
+        },
+        {
+          "operation": "Re-assign posted case",
+          "http_status": 200,
+          "inputs": {
+            "case_ids": [
+              20263050
+            ],
+            "img_center_id": 4110
+          },
+          "response_message": "1 case(s) have been successfully posted"
+        },
+        {
+          "operation": "Get posted worklist cases",
+          "http_status": 200,
+          "inputs": {
+            "img_center_id": 4159
+          },
+          "response_message": "OK"
+        }
+      ],
+      "error": null
+    }
+  ]
+}

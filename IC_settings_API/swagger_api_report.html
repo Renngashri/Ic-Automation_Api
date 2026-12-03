@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UAT API Validation Report</title>
+  <style>
+    :root { --green:#16a34a; --blue:#2563eb; --border:#dbe3ef; --text:#1f2937; --muted:#64748b; --background:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--background); color:var(--text); font-family:Arial,Helvetica,sans-serif; }
+    .top-tabs { display:flex; height:58px; padding:0 32px; background:white; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:1000; }
+    .top-tab { border:0; border-bottom:3px solid transparent; background:transparent; padding:18px 18px 14px; color:#476281; font-weight:700; cursor:pointer; }
+    .top-tab.active { color:var(--green); border-bottom-color:var(--green); }
+    .count { display:inline-grid; place-items:center; min-width:28px; height:20px; margin-left:7px; border-radius:10px; background:#edf2f7; font-size:12px; }
+    main { max-width:1180px; margin:0 auto; padding:34px 24px 60px; }
+    .hero { display:flex; justify-content:space-between; gap:24px; margin-bottom:22px; }
+    .eyebrow { color:#2f80ed; text-transform:uppercase; letter-spacing:1.2px; font-size:12px; font-weight:700; }
+    h1 { margin:8px 0; font-size:28px; }
+    .subtitle { margin:0; color:var(--muted); }
+    .status { min-width:190px; text-align:right; color:var(--muted); font-size:13px; }
+    .status strong { display:block; color:var(--green); margin-bottom:6px; }
+    .cards { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-bottom:24px; }
+    .metric { height:102px; padding:18px; background:white; border:1px solid var(--border); border-top:4px solid #94a3b8; border-radius:7px; }
+    .metric.total { border-top-color:#3b82f6; box-shadow:0 0 0 2px #bfdbfe inset; }
+    .metric.pass { border-top-color:#22c55e; } .metric.fail { border-top-color:#ef4444; }
+    .metric.bug { border-top-color:#f59e0b; } .metric.error { border-top-color:#ec4899; }
+    .metric span { display:block; color:var(--muted); font-size:12px; margin-top:8px; }
+    .metric b { display:block; margin-top:8px; font-size:26px; }
+    .panel { background:white; border:1px solid var(--border); border-radius:8px; margin-bottom:18px; }
+    .panel-header { display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--border); }
+    .panel-header h2 { margin:0; font-size:18px; }
+    .count-badge { color:var(--muted); font-size:13px; }
+    .endpoint { display:grid; grid-template-columns:68px 1fr auto; align-items:center; gap:14px; padding:14px 20px; border-bottom:1px solid #edf1f5; }
+    .endpoint:last-child { border-bottom:0; }
+    .method { display:inline-block; min-width:58px; text-align:center; color:white; background:var(--blue); border-radius:4px; padding:7px 8px; font-size:12px; font-weight:700; }
+    .method.post { background:#475569; }
+    code { color:#334155; font-size:13px; overflow-wrap:anywhere; }
+    .report-link { color:var(--blue); font-weight:700; text-decoration:none; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    .result-frame { width:100%; height:820px; border:0; display:block; background:white; }
+    .result-panel { overflow:hidden; }
+    @media(max-width:900px) { .cards{grid-template-columns:repeat(3,1fr)} .endpoint{grid-template-columns:68px 1fr} .endpoint .report-link{grid-column:2} }
+  </style>
+</head>
+<body>
+  <nav class="top-tabs" aria-label="API report sections">
+    <button class="top-tab active" data-tab="critical">Critical Findings <span class="count">1</span></button>
+    <button class="top-tab" data-tab="sending">Sending Preferences <span class="count">1</span></button>
+    <button class="top-tab" data-tab="account">Account <span class="count">2</span></button>
+    <button class="top-tab" data-tab="peer">Peer Review <span class="count">176</span></button>
+  </nav>
+
+  <main>
+    <section id="critical" class="tab-content active">
+      <div class="hero"><div><div class="eyebrow">API pytest execution</div><h1>Critical Findings</h1><p class="subtitle">Critical Finding field update and IC/Admin verification.</p></div><div class="status"><strong>Run status: Completed</strong>1 test passed</div></div>
+      <div class="cards"><div class="metric total"><b>1</b><span>Executed results</span></div><div class="metric pass"><b>1</b><span>Passed</span></div><div class="metric fail"><b>0</b><span>Failed</span></div><div class="metric bug"><b>0</b><span>Bugs</span></div><div class="metric error"><b>0</b><span>Errors</span></div><div class="metric"><b>0</b><span>Skipped</span></div></div>
+      <div class="panel"><div class="panel-header"><h2>API Endpoints</h2><span class="count-badge">4 endpoints</span></div>
+        <div class="endpoint"><span class="method">GET</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/settings/get_critical_finding_contact/4118</code></div>
+        <div class="endpoint"><span class="method post">POST</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/settings/critical_finding_contact_update</code></div>
+        <div class="endpoint"><span class="method">IC GET</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/settings/get_critical_finding_contact/4118</code></div>
+        <div class="endpoint"><span class="method">ADMIN GET</span><code>https://uat.docpanel.com/r4r-marketplace-api/public/index.php/api/v1/settings/get_critical_finding_contact/4118</code></div>
+      </div>
+      <div class="panel"><div class="panel-header"><h2>Reports</h2></div><div class="endpoint"><span class="method">XLSX</span><code>Critical Findings Validation Report</code><a class="report-link" href="critical_finding_preview.html" target="_blank">View</a></div></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Validation Results</h2><a class="report-link" href="critical_finding_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="critical_finding_preview.html" title="Critical Findings Validation Table"></iframe></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>ID Validation Results</h2><a class="report-link" href="critical_finding_id_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="critical_finding_id_preview.html" title="Critical Finding ID Validation Table"></iframe></div>
+    </section>
+
+    <section id="sending" class="tab-content">
+      <div class="hero"><div><div class="eyebrow">API pytest execution</div><h1>Sending Preferences</h1><p class="subtitle">Sending preference update and verification for ten rooms.</p></div><div class="status"><strong>Run status: Completed</strong>1 test passed</div></div>
+      <div class="cards"><div class="metric total"><b>1</b><span>Executed results</span></div><div class="metric pass"><b>1</b><span>Passed</span></div><div class="metric fail"><b>0</b><span>Failed</span></div><div class="metric bug"><b>0</b><span>Bugs</span></div><div class="metric error"><b>0</b><span>Errors</span></div><div class="metric"><b>0</b><span>Skipped</span></div></div>
+      <div class="panel"><div class="panel-header"><h2>API Endpoints</h2><span class="count-badge">2 endpoints</span></div>
+        <div class="endpoint"><span class="method">GET</span><code>https://analytics-uat.docpanel.com/roomsexceptionapi/api/radiologypreferences/4118</code></div>
+        <div class="endpoint"><span class="method post">POST</span><code>https://analytics-uat.docpanel.com/roomsexceptionapi/api/radiologypreferences/4118</code></div>
+      </div>
+      <div class="panel"><div class="panel-header"><h2>Reports</h2></div><div class="endpoint"><span class="method">XLSX</span><code>Sending Preferences Validation Report</code><a class="report-link" href="sending_preference_preview.html" target="_blank">View</a></div></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Validation Results</h2><a class="report-link" href="sending_preference_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="sending_preference_preview.html" title="Sending Preferences Validation Table"></iframe></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>ID Validation Results</h2><a class="report-link" href="sending_preference_id_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="sending_preference_id_preview.html" title="Sending Preferences ID Validation Table"></iframe></div>
+    </section>
+
+    <section id="account" class="tab-content">
+      <div class="hero"><div><div class="eyebrow">API pytest execution</div><h1>Account Settings</h1><p class="subtitle">Address persistence and password rotation validation for location 4118.</p></div><div class="status"><strong>Run status: Completed</strong>2 tests passed</div></div>
+      <div class="cards"><div class="metric total"><b>2</b><span>Executed results</span></div><div class="metric pass"><b>2</b><span>Passed</span></div><div class="metric fail"><b>0</b><span>Failed</span></div><div class="metric bug"><b>0</b><span>Bugs</span></div><div class="metric error"><b>0</b><span>Errors</span></div><div class="metric"><b>0</b><span>Skipped</span></div></div>
+      <div class="panel"><div class="panel-header"><h2>API Endpoints</h2><span class="count-badge">GET / PUT address; PUT password</span></div>
+        <div class="endpoint"><span class="method">GET</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/settings/user/address/4118</code></div>
+        <div class="endpoint"><span class="method post">PUT</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/settings/user/address/4118</code></div>
+        <div class="endpoint"><span class="method post">PUT</span><code>https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/user/change_password/4118</code></div>
+      </div>
+      <div class="panel result-panel"><div class="panel-header"><h2>ID Validation Results</h2><a class="report-link" href="account_id_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="account_id_preview.html" title="Account ID Validation Table"></iframe></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Address Validation Results</h2><a class="report-link" href="account_address_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="account_address_preview.html" title="Account Address Validation Table"></iframe></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Password Validation Results</h2><a class="report-link" href="account_password_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="account_password_preview.html" title="Account Password Validation Table"></iframe></div>
+    </section>
+
+    <section id="peer" class="tab-content">
+      <div class="hero"><div><div class="eyebrow">API pytest execution</div><h1>Peer Review</h1><p class="subtitle">Dynamic date-range and score-filter validation for location 4110.</p></div><div class="status"><strong>Run status: Completed</strong>176 tests passed</div></div>
+      <div class="cards"><div class="metric total"><b>176</b><span>Executed results</span></div><div class="metric pass"><b>176</b><span>Passed</span></div><div class="metric fail"><b>0</b><span>Failed</span></div><div class="metric bug"><b>0</b><span>Bugs</span></div><div class="metric error"><b>0</b><span>Errors</span></div><div class="metric"><b>0</b><span>Skipped</span></div></div>
+      <div class="panel"><div class="panel-header"><h2>API Endpoints</h2><span class="count-badge">11 dates × 16 score variants</span></div>
+        <div class="endpoint"><span class="method">GET</span><code>https://uat.docpanel.com/peer-review/locations/4110/report?date_basis=review&amp;start_date=&lt;dynamic-date&gt;&amp;end_date=&lt;today&gt;</code></div>
+        <div class="endpoint"><span class="method">GET</span><code>scores=1,2,3,4 in every individual and combined filter payload</code></div>
+        <div class="endpoint"><span class="method">DATES</span><code>Last 7 / 30 / 90 days, month/quarter/year to date, this/last month, this/last year, custom range</code></div>
+      </div>
+      <div class="panel"><div class="panel-header"><h2>Reports</h2></div><div class="endpoint"><span class="method">XLSX</span><code>Peer Review Validation Report</code><a class="report-link" href="peer_review_preview.html" target="_blank">View</a></div></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Validation Results</h2><a class="report-link" href="peer_review_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="peer_review_preview.html" title="Peer Review Validation Table"></iframe></div>
+      <div class="panel result-panel"><div class="panel-header"><h2>Location ID Validation Results</h2><a class="report-link" href="peer_review_id_preview.html" target="_blank">Open full table</a></div><iframe class="result-frame" src="peer_review_id_preview.html" title="Peer Review Location ID Validation Table"></iframe></div>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll('.top-tab').forEach(function(tab) {
+      tab.addEventListener('click', function() {
+        document.querySelectorAll('.top-tab').forEach(function(item){ item.classList.remove('active'); });
+        document.querySelectorAll('.tab-content').forEach(function(section){ section.classList.remove('active'); });
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

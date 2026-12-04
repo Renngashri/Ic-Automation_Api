@@ -1,0 +1,1060 @@
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:31:57+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:31:58+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.979, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:31:58+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm_settings"}
+{"timestamp": "2026-12-03T07:31:58+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:31:58+00:00", "level": "INFO", "event": "workflow_event", "stage": "dicom_anonymization"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:00+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:01+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.183, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:01+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:32:01+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:01+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:02+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.175, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:02+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.071, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.479, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.509, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.529, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.559, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.592, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.612, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.627, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.613, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.799, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.801, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.849, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.091, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.102, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.117, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.155, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:05+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.385, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.425, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.453, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.501, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:06+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.712, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.724, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.52, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.009, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.976, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.432, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.836, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.111, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.986, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.737, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.533, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.037, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.128, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:07+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.849, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.639, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.532, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.991, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.741, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.458, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.126, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.495, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.875, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.445, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.788, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.506, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.937, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.789, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.48, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.448, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.399, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.827, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.38, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.456, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.528, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.431, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.679, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.689, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.071, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.743, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.441, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.964, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:10+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.747, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.096, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.777, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.093, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.455, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.986, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.417, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.953, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.286, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.739, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.779, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.755, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.776, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.686, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.733, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.927, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.426, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.503, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.474, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.54, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.066, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.431, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.741, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.703, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.152, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.973, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.969, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.471, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.487, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.562, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:13+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.676, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.423, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.842, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.485, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.114, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.767, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:14+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.451, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.087, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.803, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.861, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.68, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.785, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.655, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.77, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.415, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.687, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.956, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.471, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:15+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.775, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.675, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.71, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.062, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.189, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.734, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.713, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.461, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:16+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.687, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:17+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.771, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:17+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.0, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:17+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:17+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:22+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:23+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.107, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:23+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:32:23+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:32:23+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:32:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.045, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.909, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:42+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:51+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 9.071, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:51+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:52+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.948, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:52+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:32:57+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:57+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.927, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:57+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:59+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.073, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:59+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:59+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.813, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:32:59+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:04+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:05+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.974, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:05+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:06+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.999, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:06+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:07+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.898, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:07+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:12+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:13+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.932, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:13+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:14+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.085, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:14+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:15+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.897, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:15+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.984, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:21+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:22+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.06, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:22+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:23+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.891, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:23+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.945, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:29+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:30+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.986, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:30+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:31+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.881, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:31+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:36+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.951, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:37+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:38+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.085, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:38+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:39+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.885, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:39+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:44+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:45+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.942, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:45+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:46+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.991, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:46+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:47+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.919, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:47+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:33:52+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:53+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.971, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:53+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:54+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.014, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:54+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:55+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.905, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:33:55+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:00+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:01+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.987, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:01+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:02+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.042, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:02+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:03+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.946, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:03+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:08+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:09+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.983, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:09+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:10+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.093, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:10+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:11+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.917, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:11+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:16+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:17+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.937, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:17+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:18+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.001, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:18+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:18+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.9, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:18+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.972, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:24+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:26+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.038, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:26+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:26+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.935, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:26+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.968, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:32+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:33+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.073, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:33+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:34+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.889, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:34+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:39+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:40+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.95, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:40+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:41+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.061, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:41+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:42+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.907, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:42+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:47+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:48+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.98, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:48+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:49+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.007, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:49+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:50+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.875, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:50+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:34:55+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:56+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.967, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:56+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:57+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.028, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:57+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:58+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.905, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:34:58+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:35:03+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:04+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.96, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:04+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:05+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.993, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:05+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:06+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.923, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:06+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:35:11+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:12+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.974, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:12+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:13+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.011, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:13+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.894, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "cleanup"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:35:14+00:00", "level": "INFO", "event": "workflow_event", "stage": "dicom_anonymization"}
+{"timestamp": "2026-12-03T07:35:17+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.106, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:18+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.825, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.852, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.888, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.867, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.923, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.938, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.948, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.947, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.944, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.973, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.937, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.964, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.957, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:20+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.627, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.776, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.812, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.064, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.044, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.141, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.13, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.221, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.118, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.134, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.151, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.165, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.177, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.251, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:21+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.162, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.196, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.159, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.068, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.131, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.166, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.243, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.181, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.153, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.154, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.169, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.149, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.159, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.187, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.23, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:22+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.241, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.233, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.127, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.169, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.094, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.172, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.135, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.144, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.185, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.141, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.125, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.173, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:23+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.192, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.226, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.133, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.09, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.149, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.312, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.242, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.137, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:24+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.117, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.133, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.232, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.228, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.202, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.195, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.117, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.154, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.159, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.236, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.171, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.189, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.147, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.191, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.227, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.157, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.117, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.202, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.122, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.175, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.194, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.133, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.178, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.156, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:26+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.163, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.028, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.222, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.156, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.266, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.187, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.149, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.126, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.189, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.128, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.209, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.175, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.133, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:27+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.122, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.154, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.177, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.226, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.049, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.189, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.16, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.129, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.117, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.22, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.158, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.201, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.153, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.14, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.167, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:28+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.134, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.217, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.036, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.193, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.152, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.163, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.135, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.16, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.059, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.138, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.265, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.049, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.268, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.17, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.164, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.207, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.076, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.149, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.212, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.173, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.142, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.188, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.196, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.138, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.251, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.198, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.204, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.247, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.217, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.161, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.051, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.126, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.195, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.142, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.121, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:31+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.188, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.146, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.055, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.033, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.186, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.133, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.16, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.205, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.171, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.192, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.17, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.167, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.169, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.346, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.205, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.181, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.171, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.141, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.124, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.245, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.169, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.159, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.187, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.155, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.204, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:33+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.163, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.173, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.182, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.109, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.009, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.223, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.141, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.177, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.143, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.233, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.128, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.206, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.137, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.142, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.145, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.146, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.167, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.239, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.149, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.141, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.215, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.113, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.186, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.164, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.2, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.147, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.037, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.154, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.58, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:35+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:40+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:41+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.909, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:41+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:41+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:35:41+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:35:41+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.613, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:43+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.522, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.877, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:45+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:46+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.942, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:46+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:47+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.068, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:47+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:48+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.841, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:48+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:35:53+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:54+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.934, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:54+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:55+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.06, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:55+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:56+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.778, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:35:56+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:01+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:02+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.952, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:02+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:03+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.048, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:03+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:04+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.941, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:04+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:09+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:10+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.925, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:10+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:11+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.044, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:11+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:12+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.891, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:12+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:17+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:18+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.897, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:18+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:19+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.017, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:19+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:20+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.927, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:20+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:25+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:26+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.877, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:26+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:27+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.006, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:27+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.881, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "cleanup"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "level": "INFO", "event": "workflow_event", "stage": "dicom_anonymization"}
+{"timestamp": "2026-12-03T07:36:28+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.024, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:29+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:30+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.955, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:30+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.281, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.29, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.307, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.291, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.368, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.572, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.602, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.664, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.846, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.843, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.859, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.908, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 3.148, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 3.135, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 3.184, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.239, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:32+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.299, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.415, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.45, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.651, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.626, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.477, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.204, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:34+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.39, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.724, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.555, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.749, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.291, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.694, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.503, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.579, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.544, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:35+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:36+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.262, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:36+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:36+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.221, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.576, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.319, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.348, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.26, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.566, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.215, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.316, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.516, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.497, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.357, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:37+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.558, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:38+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.507, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:38+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.635, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:38+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 2.296, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:39+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 4.974, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:39+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:39+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:44+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.126, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "case_creation"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:45+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:46+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.891, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:46+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.031, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:46+00:00", "level": "INFO", "event": "workflow_event", "stage": "orm"}
+{"timestamp": "2026-12-03T07:36:46+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:36:47+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 1.638, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:47+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:48+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.909, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:48+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:49+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.057, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:49+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:50+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.862, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:50+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:36:55+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:56+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 0.983, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:56+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:57+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.968, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:57+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:57+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.93, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:36:57+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:37:02+00:00", "method": "POST", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:07+00:00", "method": "POST", "status_code": 200, "elapsed_seconds": 4.926, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:07+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:08+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 1.0, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:08+00:00", "method": "GET", "level": "INFO", "event": "api_request", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "method": "GET", "status_code": 200, "elapsed_seconds": 0.932, "level": "INFO", "event": "api_response", "stage": "api"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "validation"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "cleanup"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "workflow"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}
+{"timestamp": "2026-12-03T07:37:09+00:00", "level": "INFO", "event": "workflow_event", "stage": "application"}

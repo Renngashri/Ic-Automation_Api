@@ -1,0 +1,618 @@
+{
+  "Unassigned Cases": {
+    "columnWidthResize": [
+      {
+        "columnId": "state",
+        "columnWidth": 60
+      },
+      {
+        "columnId": "case_number",
+        "columnWidth": 78
+      },
+      {
+        "columnId": "instruction_lastcontent",
+        "columnWidth": 182
+      },
+      {
+        "columnId": "prior_count",
+        "columnWidth": 70
+      },
+      {
+        "columnId": "created_at",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "patent_id",
+        "columnWidth": 171
+      },
+      {
+        "columnId": "modality",
+        "columnWidth": 88
+      },
+      {
+        "columnId": "status",
+        "columnWidth": 140
+      },
+      {
+        "columnId": "study_date",
+        "columnWidth": 119
+      },
+      {
+        "columnId": "assession_number",
+        "columnWidth": 152
+      },
+      {
+        "columnId": "description",
+        "columnWidth": 284
+      },
+      {
+        "columnId": "patent_name",
+        "columnWidth": 121
+      },
+      {
+        "columnId": "location",
+        "columnWidth": 105
+      },
+      {
+        "columnId": "body_part",
+        "columnWidth": 155
+      },
+      {
+        "columnId": "filter_sub_specialties",
+        "columnWidth": 248
+      },
+      {
+        "columnId": "radiologists_lists",
+        "columnWidth": 285
+      },
+      {
+        "columnId": "read_type",
+        "columnWidth": 107
+      },
+      {
+        "columnId": "0",
+        "columnWidth": 38
+      },
+      {
+        "columnId": "filter_payment_type",
+        "columnWidth": 148
+      },
+      {
+        "columnId": "completed_date",
+        "columnWidth": 183
+      },
+      {
+        "columnId": "rad_display_name",
+        "columnWidth": 302
+      },
+      {
+        "columnId": "Urgency",
+        "columnWidth": 100
+      },
+      {
+        "columnId": "physician_name",
+        "columnWidth": 161
+      },
+      {
+        "columnId": "last_name",
+        "columnWidth": 155
+      },
+      {
+        "columnId": "first_name",
+        "columnWidth": 104
+      }
+    ],
+    "sorting": [],
+    "column": {
+      "status": "Status",
+      "created_at": "Uploaded Time",
+      "prior_count": "Priors",
+      "filter_sub_specialties": "Speciality",
+      "state": "State",
+      "case_number": "Case #",
+      "patent_id": "MRN",
+      "assession_number": "Acc",
+      "last_name": "Pt Last Name",
+      "first_name": "Pt First Name",
+      "patent_birthdate": "DOB",
+      "patent_agestring": "Age",
+      "patent_gender": "Sex",
+      "study_date": "Study Date",
+      "modality": "Modality",
+      "description": "Study Description",
+      "location": "Location",
+      "instruction_lastcontent": "Instructions",
+      "attachments": "Docs"
+    }
+  },
+  "Ready to Assign": {
+    "columnWidthResize": [
+      {
+        "columnId": "Urgency",
+        "columnWidth": 100
+      },
+      {
+        "columnId": "patent_id",
+        "columnWidth": 171
+      },
+      {
+        "columnId": "assession_number",
+        "columnWidth": 152
+      },
+      {
+        "columnId": "study_date",
+        "columnWidth": 119
+      },
+      {
+        "columnId": "instruction_lastcontent",
+        "columnWidth": 182
+      },
+      {
+        "columnId": "description",
+        "columnWidth": 284
+      },
+      {
+        "columnId": "case_number",
+        "columnWidth": 78
+      },
+      {
+        "columnId": "prior_count",
+        "columnWidth": 70
+      },
+      {
+        "columnId": "patent_name",
+        "columnWidth": 121
+      },
+      {
+        "columnId": "patent_gender",
+        "columnWidth": 60
+      },
+      {
+        "columnId": "status",
+        "columnWidth": 140
+      },
+      {
+        "columnId": "attachments",
+        "columnWidth": 58
+      },
+      {
+        "columnId": "patent_agestring",
+        "columnWidth": 60
+      },
+      {
+        "columnId": "modality",
+        "columnWidth": 88
+      },
+      {
+        "columnId": "location",
+        "columnWidth": 105
+      },
+      {
+        "columnId": "case_tat",
+        "columnWidth": 88
+      },
+      {
+        "columnId": "state",
+        "columnWidth": 60
+      },
+      {
+        "columnId": "read_type",
+        "columnWidth": 85
+      },
+      {
+        "columnId": "body_part",
+        "columnWidth": 147
+      },
+      {
+        "columnId": "filter_sub_specialties",
+        "columnWidth": 248
+      },
+      {
+        "columnId": "0",
+        "columnWidth": 38
+      },
+      {
+        "columnId": "created_at",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "radiologists_lists",
+        "columnWidth": 285
+      },
+      {
+        "columnId": "filter_payment_type",
+        "columnWidth": 148
+      },
+      {
+        "columnId": "physician_name",
+        "columnWidth": 161
+      },
+      {
+        "columnId": "last_name",
+        "columnWidth": 155
+      },
+      {
+        "columnId": "first_name",
+        "columnWidth": 104
+      }
+    ],
+    "sorting": [],
+    "column": {
+      "modality": "Modality",
+      "description": "Study Description",
+      "prior_count": "Priors",
+      "status": "Status",
+      "filter_sub_specialties": "Speciality",
+      "series_count": "Series",
+      "study_image_count": "Images",
+      "created_at": "Uploaded Time",
+      "assession_number": "Acc",
+      "case_number": "Case #",
+      "patent_id": "MRN",
+      "body_part": "Body part",
+      "last_name": "Pt Last Name",
+      "filter_payment_type": "Payment Type",
+      "first_name": "Pt First Name",
+      "attachments": "Docs",
+      "study_date": "Study Date",
+      "patent_birthdate": "DOB",
+      "patent_agestring": "Age",
+      "instruction_lastcontent": "Instructions",
+      "state": "State",
+      "patent_gender": "Sex",
+      "physician_name": "Referring Physician",
+      "clinical_data": "Clinical Details",
+      "location": "Location",
+      "case_tat": "Case TAT",
+      "insurance_details": "Insurance Details"
+    }
+  },
+  "Posted Cases": {
+    "sorting": [],
+    "column": {
+      "status": "Status",
+      "body_part": "Body part",
+      "prior_count": "Priors",
+      "description": "Study Description",
+      "case_number": "Case #",
+      "due_date1": "Due Date",
+      "due_date": "Due in",
+      "created_at": "Uploaded Time",
+      "posted_on": "Assigned Date",
+      "study_date": "Study Date",
+      "patent_birthdate": "DOB",
+      "patent_id": "MRN",
+      "last_name": "Pt Last Name",
+      "first_name": "Pt First Name",
+      "read_type": "Read Type",
+      "clinical_data": "Clinical Details",
+      "radiologists_lists": "No. of Radiologists",
+      "filter_payment_type": "Payment Type",
+      "attachments": "Docs",
+      "overflow": "Overflow",
+      "state": "State",
+      "instruction_lastcontent": "Instructions",
+      "patent_agestring": "Age",
+      "assession_number": "Acc",
+      "patent_gender": "Sex",
+      "location": "Location",
+      "case_tat": "Case TAT",
+      "rad_tat": "Rad TAT",
+      "series_count": "Series",
+      "study_image_count": "Images",
+      "physician_name": "Referring Physician",
+      "speciality": "Case Speciality",
+      "filter_sub_specialties": "Speciality",
+      "insurance_details": "Insurance Details",
+      "modality": "Modality"
+    },
+    "columnWidthResize": [
+      {
+        "columnId": "prior_count",
+        "columnWidth": 70
+      },
+      {
+        "columnId": "Urgency",
+        "columnWidth": 100
+      },
+      {
+        "columnId": "patent_id",
+        "columnWidth": 231
+      },
+      {
+        "columnId": "assession_number",
+        "columnWidth": 152
+      },
+      {
+        "columnId": "study_date",
+        "columnWidth": 119
+      },
+      {
+        "columnId": "instruction_lastcontent",
+        "columnWidth": 165
+      },
+      {
+        "columnId": "description",
+        "columnWidth": 284
+      },
+      {
+        "columnId": "patent_name",
+        "columnWidth": 121
+      },
+      {
+        "columnId": "location",
+        "columnWidth": 105
+      },
+      {
+        "columnId": "radiologists_lists",
+        "columnWidth": 285
+      },
+      {
+        "columnId": "body_part",
+        "columnWidth": 147
+      },
+      {
+        "columnId": "filter_sub_specialties",
+        "columnWidth": 180
+      },
+      {
+        "columnId": "created_at",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "status",
+        "columnWidth": 140
+      },
+      {
+        "columnId": "read_type",
+        "columnWidth": 107
+      },
+      {
+        "columnId": "0",
+        "columnWidth": 38
+      },
+      {
+        "columnId": "filter_payment_type",
+        "columnWidth": 148
+      },
+      {
+        "columnId": "case_number",
+        "columnWidth": 78
+      },
+      {
+        "columnId": "patent_agestring",
+        "columnWidth": 60
+      },
+      {
+        "columnId": "physician_name",
+        "columnWidth": 161
+      }
+    ]
+  },
+  "In-Progress Cases": {
+    "sorting": [],
+    "column": {
+      "read_type": "Read Type",
+      "status": "Status",
+      "case_number": "Case #",
+      "due_date": "Due in",
+      "study_date": "Study Date",
+      "created_at": "Uploaded Time",
+      "patent_id": "MRN",
+      "prior_count": "Priors",
+      "instruction_lastcontent": "Instructions",
+      "rad_display_name": "Radiologist Name",
+      "posted_on": "Assigned Date",
+      "due_date1": "Due Date",
+      "filter_payment_type": "Payment Type",
+      "patent_gender": "Sex",
+      "patent_agestring": "Age",
+      "description": "Study Description",
+      "series_count": "Series",
+      "study_image_count": "Images",
+      "assession_number": "Acc",
+      "modality": "Modality",
+      "location": "Location",
+      "case_tat": "Case TAT",
+      "rad_tat": "Rad TAT",
+      "physician_name": "Referring Physician",
+      "clinical_data": "Clinical Details",
+      "speciality": "Case Speciality",
+      "attachments": "Docs",
+      "filter_sub_specialties": "Speciality",
+      "body_part": "Body part",
+      "state": "State",
+      "insurance_details": "Insurance Details",
+      "last_name": "Pt Last Name",
+      "first_name": "Pt First Name",
+      "patent_birthdate": "DOB"
+    },
+    "columnWidthResize": [
+      {
+        "columnId": "location",
+        "columnWidth": 105
+      },
+      {
+        "columnId": "description",
+        "columnWidth": 284
+      },
+      {
+        "columnId": "read_type",
+        "columnWidth": 107
+      },
+      {
+        "columnId": "assession_number",
+        "columnWidth": 152
+      },
+      {
+        "columnId": "patent_id",
+        "columnWidth": 171
+      },
+      {
+        "columnId": "patent_name",
+        "columnWidth": 121
+      },
+      {
+        "columnId": "study_date",
+        "columnWidth": 119
+      },
+      {
+        "columnId": "instruction_lastcontent",
+        "columnWidth": 182
+      },
+      {
+        "columnId": "status",
+        "columnWidth": 140
+      },
+      {
+        "columnId": "body_part",
+        "columnWidth": 63
+      },
+      {
+        "columnId": "filter_sub_specialties",
+        "columnWidth": 684
+      },
+      {
+        "columnId": "radiologists_lists",
+        "columnWidth": 285
+      },
+      {
+        "columnId": "created_at",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "Urgency",
+        "columnWidth": 100
+      },
+      {
+        "columnId": "0",
+        "columnWidth": 38
+      },
+      {
+        "columnId": "filter_payment_type",
+        "columnWidth": 148
+      },
+      {
+        "columnId": "rad_display_name",
+        "columnWidth": 302
+      },
+      {
+        "columnId": "physician_name",
+        "columnWidth": 161
+      }
+    ]
+  },
+  "Completed Cases": {
+    "sorting": [],
+    "column": {
+      "filter_payment_type": "Payment Type",
+      "read_type": "Read Type",
+      "status": "Status",
+      "instruction_lastcontent": "Instructions",
+      "case_number": "Case #",
+      "state": "State",
+      "completed_date": "Reported Date",
+      "patent_birthdate": "DOB",
+      "attachments": "Docs",
+      "rad_display_name": "Radiologist Name",
+      "patent_id": "MRN",
+      "description": "Study Description",
+      "modality": "Modality",
+      "assession_number": "Acc",
+      "study_date": "Study Date",
+      "case_tat": "Case TAT",
+      "rad_tat": "Rad TAT",
+      "patent_gender": "Sex",
+      "patent_agestring": "Age",
+      "location": "Location",
+      "series_count": "Series",
+      "study_image_count": "Images",
+      "clinical_data": "Clinical Details",
+      "speciality": "Case Speciality",
+      "created_at": "Uploaded Time",
+      "filter_sub_specialties": "Speciality",
+      "body_part": "Body part",
+      "insurance_details": "Insurance Details",
+      "last_name": "Pt Last Name",
+      "first_name": "Pt First Name"
+    },
+    "columnWidthResize": [
+      {
+        "columnId": "patent_name",
+        "columnWidth": 121
+      },
+      {
+        "columnId": "case_tat",
+        "columnWidth": 80
+      },
+      {
+        "columnId": "completed_date",
+        "columnWidth": 183
+      },
+      {
+        "columnId": "rad_display_name",
+        "columnWidth": 303
+      },
+      {
+        "columnId": "instruction_lastcontent",
+        "columnWidth": 182
+      },
+      {
+        "columnId": "description",
+        "columnWidth": 284
+      },
+      {
+        "columnId": "location",
+        "columnWidth": 229
+      },
+      {
+        "columnId": "created_at",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "patent_id",
+        "columnWidth": 231
+      },
+      {
+        "columnId": "assession_number",
+        "columnWidth": 152
+      },
+      {
+        "columnId": "study_date",
+        "columnWidth": 119
+      },
+      {
+        "columnId": "body_part",
+        "columnWidth": 63
+      },
+      {
+        "columnId": "filter_sub_specialties",
+        "columnWidth": 180
+      },
+      {
+        "columnId": "0",
+        "columnWidth": 38
+      },
+      {
+        "columnId": "filter_payment_type",
+        "columnWidth": 148
+      },
+      {
+        "columnId": "read_type",
+        "columnWidth": 107
+      },
+      {
+        "columnId": "status",
+        "columnWidth": 125
+      },
+      {
+        "columnId": "Urgency",
+        "columnWidth": 100
+      },
+      {
+        "columnId": "physician_name",
+        "columnWidth": 161
+      }
+    ]
+  }
+}

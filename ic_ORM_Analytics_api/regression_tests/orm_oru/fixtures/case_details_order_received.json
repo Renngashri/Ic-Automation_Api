@@ -1,0 +1,54 @@
+{
+  "data": {
+    "case": {
+      "case_id": 20263295,
+      "case_number": "2072262",
+      "hl_7_status": "Order Received"
+    },
+    "study": {
+      "requested_procedure": "PET CT",
+      "requested_procedure_code": "7007",
+      "accession_number": "ACN_TEST"
+    },
+    "patient": {
+      "patient_contactno": "87877878734",
+      "patient_id": "PID_TEST"
+    },
+    "facility": {
+      "state": "AL"
+    },
+    "requesting_physician": [
+      {
+        "physician_name": "ISM!@#$%%^&*()-_ CMk$%^",
+        "physician_contactno": "7765432109",
+        "physician_email": "cmk3@gmail.com",
+        "source": "hl7"
+      },
+      {
+        "physician_name": "JAMES^^32_-DEMO",
+        "physician_contactno": "9080808080",
+        "physician_email": "cmk3@gmail.com",
+        "source": "dicom"
+      }
+    ],
+    "clinical_context": {
+      "clinical_notes": "evaluation was initiated on 07-02-2026 following the onset of symptoms on 05-02-2026. The patient was referred from the Neurology department after emergency assessment and was admitted for further evaluation. This imaging study is being conducted as part of an urgent diagnostic workup with same-day reporting requested to guide further management.",
+      "insurance": "[{\"PlanName\":\"test\",\"PlanId\":\"100\",\"PolicyNumber\":null}]",
+      "custom_fields": "{\n  \"CONTRAST_DOSAGE\": \"100ml\",\n  \"RADIATION_DOSAGE\": \"1.2\",\n  \"EQUIPMENT_USED\": \"1.5\",\n  \"MRI_FIELD_STRENGTH\": \"1.8\",\n  \"NuanceCustomFields\": {\n    \"Referring-Physician-contact\": \"CMk$%^, 7765432109, cmk3@gmail.com\",\n    \"DocPanel-Contact\": \"+18562427343, support@docpanel.com\",\n    \"Critical-Finding-contact\": \"John Doe ONE, +13765165693, johndoe@mailinator.com\"\n  }\n}",
+      "clinical_data": {
+        "requested_procedure": "PET CT",
+        "reason_for_study": "G35 - Multiple sclerosis<br />G35.D - Multiple sclerosis, unspecified&.",
+        "insurance": [
+          {
+            "plan_name": "test",
+            "plan_id": "100",
+            "policy_number": null
+          }
+        ],
+        "notes": "evaluation was initiated on 07-02-2026 following the onset of symptoms on 05-02-2026. The patient was referred from the Neurology department after emergency assessment and was admitted for further evaluation. This imaging study is being conducted as part of an urgent diagnostic workup with same-day reporting requested to guide further management.",
+        "clinical_details": "Dose Length Product (mGycm): 919.38; Order History: worsening low back, concern for spondylolysis; <OBR.13.1><OBR.13.1.1>Previous Exam: JXR - MR L spine 2/26/2025  </OBR.13.1.1><OBR.13.1.2> OAH</OBR.13.1.2></OBR.13.1>; Number of Series: 11; Dose Reduction",
+        "requested_procedure_code": "7007"
+      }
+    }
+  }
+}

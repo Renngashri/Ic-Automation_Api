@@ -1,0 +1,52 @@
+{
+  "data": {
+    "case": {
+      "case_id": 20263292,
+      "case_number": "2072259",
+      "hl_7_status": "Order Pending"
+    },
+    "patient": {
+      "patient_id": "PID_TEST",
+      "patient_contactno": ""
+    },
+    "study": {
+      "accession_number": "ACN_TEST",
+      "requested_procedure": "PET CT (SKULL BASE TO MID THIGH)",
+      "requested_procedure_code": "",
+      "description": "PET CT (SKULL BASE TO MID THIGH)",
+      "modality_group": "XRAY",
+      "study_date": "2026-11-30"
+    },
+    "facility": {
+      "state": ""
+    },
+    "clinical_context": {
+      "clinical_notes": "",
+      "insurance": "",
+      "custom_fields": "{\n  \"MRI_FIELD_STRENGTH\": \"\"\n}",
+      "clinical_data": {
+        "requested_procedure": "PET CT (SKULL BASE TO MID THIGH)"
+      }
+    },
+    "requesting_physician": [
+      {
+        "physician_name": "DICOM Doctor",
+        "physician_contactno": "5550100",
+        "physician_email": "",
+        "source": "dicom"
+      }
+    ],
+    "documents": {
+      "tech_notes": [
+        {
+          "type": "oru_push",
+          "name": "4110_ACN_TEST_000121.pdf",
+          "accession_number": "ACN_TEST",
+          "patient_id": "PID_TEST",
+          "file_name_prefix": "SAMPLE",
+          "display_name": "SAMPLE   XRAY PET CT (SKULL BASE TO MID THIGH) Nov-30-2026.pdf"
+        }
+      ]
+    }
+  }
+}

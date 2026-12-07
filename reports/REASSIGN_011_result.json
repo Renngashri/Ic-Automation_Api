@@ -1,1 +1,0 @@
-{"test_case_id": "REASSIGN_011", "status": "success", "case_ids": [2013258], "radiologist_id": "106", "http_status": 200, "response_error": 0, "response_message": "1 case(s) have been successfully posted", "returned_case_ids": [2005658]}

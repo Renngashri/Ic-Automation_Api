@@ -1,0 +1,90 @@
+{
+  "paths": {
+    "Sample_studies_path": "Studies Folder",
+    "Anonymized_studies_targetpath": "Anonymized_studies",
+    "OUTPUT_RESULT_PATH": "../test-results/ORM_ORU"
+  },
+  "workflow_input": [
+    {
+      "Patient_MRN": "PID_05DEC04",
+      "Patient_Name": "PN_05DEC04",
+      "Patient_Accession": "ACN_05DEC04",
+      "HL7_Order": "Before",
+      "oru_check": "Before"
+    },
+    {
+      "Patient_MRN": "PID_05DEC05",
+      "Patient_Name": "PN_05DEC05",
+      "Patient_Accession": "ACN_05DEC05",
+      "HL7_Order": "After",
+      "oru_check": "After"
+    },
+    {
+      "Patient_MRN": "PID_05DEC06",
+      "Patient_Name": "PN_05DEC06",
+      "Patient_Accession": "ACN_05DEC06",
+      "HL7_Order": "Simultaneous",
+      "oru_check": "Simultaneous"
+    }
+  ],
+  "api": {
+    "ic_id": 4110
+  },
+  "anonymized_study_physician": {
+    "ReferringPhysicianName": "JAMES^^32_-DEMO",
+    "ReferringPhysicianPhoneNumber": "9080808080"
+  },
+  "orm_order_physician": {
+    "ReferringPhysicianName": "CMk$%^",
+    "ReferringPhysicianPhoneNumber": "7765432109",
+    "ReferringPhysicianEmail": "cmk3@gmail.com",
+    "ReferringDoctorFamilyName": "ISM!@#$%%^&*()-_"
+  },
+  "dicom": {
+    "AVAILABLE_MODALITIES": [
+      "CT",
+      "DX",
+      "PET",
+      "MR",
+      "SR"
+    ],
+    "MAX_UPLOAD_WORKERS": 16,
+    "DEFAULT_MODALITY": "RANDOM"
+  },
+  "runtime": {
+    "CASE_DETAILS_EXCEL": "hl7_order_execution_summary.xlsx",
+    "REQUEST_TIMEOUT": 180,
+    "DELETE_ANONYMIZED_FOLDER_AFTER_SUCCESS": true,
+    "REQUIRE_HL7_SUCCESS": true,
+    "MOVE_TO_RTA_ONLY_AFTER_HL7_SUCCESS": false
+  },
+  "hl7": {
+    "CASE_CREATION_VERSION": "V1",
+    "ImageCenterId": "4110",
+    "HL7_METHOD": "POST",
+    "HL7_CONTENT_TYPE": "application/json",
+    "orm_matched_state": 0
+  },
+  "report": {
+    "REPORT_METHOD": "POST",
+    "REPORT_CONTENT_TYPE": "application/json",
+    "ImageCenterId": "4110",
+    "REPORT_PAYLOAD": {
+      "Reports": [
+        {
+          "DocumentUniqueId": "000121",
+          "FileDescription": "SAMPLE",
+          "PatientMrn": "PID_27002",
+          "AccessionNumber": "ACN_27002",
+          "StudyDateTime": "20241220114500",
+          "ImageCenterName": "KKDI Test IC",
+          "ImageCenterId": "4110",
+          "DateTime": "20241003114500",
+          "Status": "Draft",
+          "ContentType": "PDFBASE64",
+          "Content": "JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9GaWx0ZXIvRmxhdGVEZWNvZGUvTGVuZ3RoIDgwMj4+c3RyZWFtCnichZVdb6M4FIbv+RXnckfaegOBfPQu09KWFQkZYNqpVnvhgBNcgZ2xTaL++znGyaqVZoUQkoXtc57zntfmp/e19CYwXwZQ1l5cet+8n96ETKbzCM5eAH/j5JvnT2Dt/fPvBGpvOoN5NIPOi+Zu1A6j6YxMQhxPPw3dfOO9eALj2EcdbMK/HnzwMePe84evPoQBzKdLEoRQdt4f2XOc5/HqHvLVfZKl2eMr5PE2y0v4Ur5Zyv+N4QdkuhxixD9W61soX7Kb5yR+gfT7+usqh2KbbGL4cZOvXsdizRYRiRzPXZpskrtVCk9JUWb56y1spGBkNEK0IDNH85Bs7pPNY4FEZwknzs4a5B5Mw6Dtux1VoI9cMNCNPEPH2xp0JVsuNddg5LBO8UNj7KaO161dWzFhmGI1UDMsSKc3aTiGFEYkmA1ILTuxlsAzU4btFG1hJ+t3aNiQBtN2lAuDL6sJFP2RKS4VMFEfW2oYSK2Z7DVS1QcuDrBXshsoTCMVRfahqjGaqU8WTuK3XlSGS4H7lewPjasogtNnvAEaqC0ccdp3AvfswART1PATgz2tmEHpWqYG6WquDW69KJgGbv+fY1j+goT+gNVJxaCTtU2AijdUHJiGNLxBtIuABa2UrGRVvR8Y5uqoQkG066SQQKsed9KdkKqjLTeIXDbYtkFibPQYyyQkS+ehI2tPvALDW2MVP3PjVKJay4oj30fT/MZcBNZccISA+qNm16J2EuM1/DgCFC19EjkHUWV41aMdsG96KAv01ShUH1llrhjWquqDOJfPztJ7hirjZMNobVVhKOxQze4dltB1cG6YGKOaL4jvnFTJ7kjtsbh0vWX7zzlGz20U+SRwmq+vraed7MVQjzZStsCFK0y26FkpPpSjeY1SF6iz9eyZWbktk2J4ZDD5XYtC2wZa+dCwZpwnCEnoikvW2zwuiiTb3ELxX7OpqH/fU4pS98beFnhL7OQJwbafXDSaO1zOSeS0SDpqY3J7+LAa426eJzQ9GsdNkrFoi5D4zjzbPMny67X+kGdreIpXafkEyXr1GBeXQPZ39M37BYw47GIKZW5kc3RyZWFtCmVuZG9iagoxIDAgb2JqCjw8L0NvbnRlbnRzIDMgMCBSL1R5cGUvUGFnZS9SZXNvdXJjZXM8PC9Qcm9jU2V0IFsvUERGIC9UZXh0IC9JbWFnZUIgL0ltYWdlQyAvSW1hZ2VJXS9Gb250PDwvRjEgMiAwIFI+Pj4+L1BhcmVudCA0IDAgUi9NZWRpYUJveFswIDAgNjEyIDc5Ml0+PgplbmRvYmoKMiAwIG9iago8PC9TdWJ0eXBlL1R5cGUxL1R5cGUvRm9udC9CYXNlRm9udC9UaW1lcy1Sb21hbi9FbmNvZGluZy9XaW5BbnNpRW5jb2Rpbmc+PgplbmRvYmoKNCAwIG9iago8PC9LaWRzWzEgMCBSXS9UeXBlL1BhZ2VzL0NvdW50IDEvSVRYVCgyLjEuNyk+PgplbmRvYmoKNSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgNCAwIFI+PgplbmRvYmoKNiAwIG9iago8PC9Nb2REYXRlKEQ6MjAyMDA3MjkxMjU0MDQtMDQnMDAnKS9DcmVhdGlvbkRhdGUoRDoyMDIwMDcyOTEyNTQwNC0wNCcwMCcpL1Byb2R1Y2VyKGlUZXh0IDIuMS43IGJ5IDFUM1hUKT4+CmVuZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDA4ODQgMDAwMDAgbiAKMDAwMDAwMTA0MSAwMDAwMCBuIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAwMDExMzEgMDAwMDAgbiAKMDAwMDAwMTE5NCAwMDAwMCBuIAowMDAwMDAxMjM5IDAwMDAwIG4gCnRyYWlsZXIKPDwvSW5mbyA2IDAgUi9JRCBbPGI0NDllNmE1NmUzODFmNTdmYWEyMjc5NmZlMjNjZDVhPjxlMzNlYzMzNzIzNDE4NTNiYTQ3NWY1MDZiMGI4MGU5Zj5dL1Jvb3QgNSAwIFIvU2l6ZSA3Pj4Kc3RhcnR4cmVmCjEzNjEKJSVFT0YK"
+        }
+      ]
+    }
+  }
+}

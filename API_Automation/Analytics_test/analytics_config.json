@@ -1,0 +1,37 @@
+{
+  "ANALYTICS_IMAGING_CENTER_ID": "4159",
+  "ANALYTICS_SEARCH_TYPE": "accession_number",
+  "ANALYTICS_SEARCH_VALUE": "ACN_NOV3_10, acn_2310, ACN26_OCT23_11, ACN16_NOVE35, acn_2307, ACN_2509, 10984352, 18921024, ACN_30NOV15, ACN_30NOV14, ACN_30NOV12",
+  "ANALYTICS_SEARCH_VALUES": {
+    "case_number": [
+      "2072096",
+      "2066836",
+      "2067137",
+      "2071785",
+      "2071786",
+      "2066836",
+      "2071821",
+      "2071959",
+      "2009264",
+      "2009338",
+      "2001792",
+      "2001302",
+      "20013021"
+    ],
+    "accession_number": []
+  },
+  "REQUEST_TIMEOUT_SECONDS": 45,
+  "EXPORT_WORKLIST_DASHBOARDS": {
+    "unassigned": true,
+    "readytoassign": true,
+    "onhold": true,
+    "posted": true,
+    "inprogress": true,
+    "completed": true
+  },
+  "EXPORT_WORKLIST_DATE_OPTION": "uploaded_date",
+  "EXPORT_WORKLIST_DATE_RANGE": "today",
+  "EXPORT_WORKLIST_FROM_DATE": "12/03/2026",
+  "EXPORT_WORKLIST_TO_DATE": "12/03/2026",
+  "REPORT_RETENTION_DAYS": 7
+}

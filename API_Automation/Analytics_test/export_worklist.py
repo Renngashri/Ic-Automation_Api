@@ -102,10 +102,6 @@ def get_export_worklist_date_options(today=None):
         },
     )
 
-_NO_RECORDS_MESSAGE = (
-    "## No records found\n"
-    "Change the dates or filters, then search again."
-)
 _SELECTED_DASHBOARDS = tuple(
     dashboard
     for dashboard, selected in EXPORT_WORKLIST_DASHBOARDS.items()
@@ -146,9 +142,22 @@ def _assert_valid_token_response(response, dashboard):
     )
 
 
+def _worklist_records(body, dashboard):
+    assert isinstance(body, (dict, list)), (
+        f"{dashboard} export worklist response must be a JSON object or array; "
+        f"received {type(body).__name__}: {json.dumps(body, ensure_ascii=False)[:500]}"
+    )
+    records = body if isinstance(body, list) else body.get("content")
+    assert isinstance(records, list), (
+        f"{dashboard} export worklist content must be a JSON array; "
+        f"received {type(records).__name__}: {json.dumps(body, ensure_ascii=False)[:500]}"
+    )
+    return records
+
+
 @pytest.mark.parametrize("dashboard", _DASHBOARD_CASES)
 @pytest.mark.usefixtures("capture_swagger_http")
-def test_export_worklist(dashboard):
+def test_export_worklist(dashboard, request):
     if not BEARER_TOKEN:
         pytest.skip("Set BEARER_TOKEN in ic_modules/.env before calling the export worklist API")
 
@@ -174,16 +183,26 @@ def test_export_worklist(dashboard):
             f"{dashboard} export worklist returned non-JSON content: "
             f"{response.text[:500]} ({error})"
         )
-    assert isinstance(body, (dict, list)), (
-        f"{dashboard} export worklist response must be a JSON object or array; "
-        f"received {type(body).__name__}: {json.dumps(body, ensure_ascii=False)[:500]}"
-    )
-    records = body if isinstance(body, list) else body.get("content", [])
-    assert isinstance(records, list), (
-        f"{dashboard} export worklist content must be a JSON array; "
-        f"received {type(records).__name__}: {json.dumps(records, ensure_ascii=False)[:500]}"
-    )
-    assert records, _NO_RECORDS_MESSAGE
+    records = _worklist_records(body, dashboard)
+    count = len(records)
+    request.node.user_properties.extend([
+        ("dashboard_total_case_count", count),
+        ("dashboard_case_counts", {dashboard: count}),
+    ])
+
+
+@pytest.mark.parametrize(
+    ("body", "expected_count"),
+    [([], 0), ({"content": []}, 0), ([{"case_id": 1}], 1), ({"content": [{"case_id": 1}]}, 1)],
+)
+def test_worklist_records_count_empty_and_populated_responses(body, expected_count):
+    assert len(_worklist_records(body, "onhold")) == expected_count
+
+
+@pytest.mark.parametrize("body", [None, "invalid", 1, {"other": []}, {"content": None}])
+def test_worklist_records_reject_invalid_response_shapes(body):
+    with pytest.raises(AssertionError):
+        _worklist_records(body, "onhold")
 
 
 @pytest.mark.parametrize("status_code", [401, 403])

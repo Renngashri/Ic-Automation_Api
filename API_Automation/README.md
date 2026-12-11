@@ -621,7 +621,11 @@ roles with `READ_TYPE_INVALID_PHP_USER_ROLE` or
 
 | Module | Test file |
 | --- | --- |
-| Login, Move to RTA, Split Case, instructions | `IC_modules_API_tests/test_ICmodules_API.py` |
+| Login API | `IC_modules_API_tests/test_login_api.py` |
+| Move to RTA | `IC_modules_API_tests/test_move_to_rta.py` |
+| Split Case | `IC_modules_API_tests/test_split_case.py` |
+| Case instructions | `IC_modules_API_tests/test_case_instructions.py` |
+| Attachments | `IC_modules_API_tests/test_documents.py` |
 | Case details and refresh | `IC_modules_API_tests/test_case_detail.py` |
 | Case hold status | `IC_modules_API_tests/test_hold_case.py` |
 | Body-part API | `IC_modules_API_tests/test_bodypart.py` |
@@ -639,10 +643,11 @@ Replace the file path in the command with the module you want to run.
 ### Select scenarios by name or ID
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_ICmodules_API.py -k PTC -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_ICmodules_API.py -k RTA -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_ICmodules_API.py -k SPLIT -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_ICmodules_API.py -k INS -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_login_api.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_move_to_rta.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_split_case.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_case_instructions.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_documents.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
@@ -655,7 +660,7 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 To preview Split Case selections without issuing split POST requests:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_ICmodules_API.py -k SPLIT --split-select-only -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_split_case.py --split-select-only -v -s
 ```
 
 ### Show the browser during UI tests
@@ -721,7 +726,12 @@ API_Automation/
 ├── README.md               # Common setup and guide for all three suites
 ├── requirements.txt        # Shared Python dependencies
 ├── IC_modules_API_tests/
-│   ├── test_ICmodules_API.py
+│   ├── ic_modules_api_support.py
+│   ├── test_login_api.py
+│   ├── test_move_to_rta.py
+│   ├── test_split_case.py
+│   ├── test_case_instructions.py
+│   ├── test_documents.py
 │   ├── test_case_detail.py
 │   ├── test_clear.py
 │   ├── test_edit_study_information.py
@@ -973,9 +983,10 @@ network reads, not browser login, screenshot capture or complete test execution.
 Instruction tests retain submitted data and do not restore original instructions.
 INS_003 checks accented Latin text: `Patient note: café, naïve, résumé — follow-up`.
 
-Additional instruction scenarios INS_011–INS_023 are defined immediately below the
-original INS_001–010 test in IC_modules_API_tests/test_ICmodules_API.py. Their sample text and special
-inputs are in INSTRUCTION_EXTRA_INPUTS in that same test file; ic_config.json, .env and
+Additional instruction scenarios INS_011–INS_023 are in
+IC_modules_API_tests/test_case_instructions.py, alongside the INS_001–010 tests.
+Their sample text and special inputs are in INSTRUCTION_EXTRA_INPUTS in
+IC_modules_API_tests/ic_modules_api_support.py; ic_config.json, .env and
 input_data.py are unchanged. INS_013 skips until a documented character limit is
 supplied. INS_014–016 skip until dedicated independent case IDs and actual workflow
 statuses are supplied; INS_014 also requires verified IC-scoped authorization.

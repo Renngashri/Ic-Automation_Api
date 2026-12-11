@@ -154,7 +154,7 @@ def pytest_html_results_table_row(report, cells):
 
 
 def pytest_runtest_protocol(item):
-    if item.path.name == "test_ICmodules_API.py":
+    if item.name.split("[", 1)[0].startswith(("test_PTC_", "test_RTA_", "test_SPLIT_", "test_INS_", "test_DOC_")):
         if item.name.startswith("test_PTC_"):
             section = "Login API"
         elif item.name.startswith("test_INS_"):

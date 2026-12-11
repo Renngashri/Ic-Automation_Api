@@ -6,27 +6,27 @@
   },
   "workflow_input": [
     {
-      "Patient_MRN": "PID_05DEC04",
-      "Patient_Name": "PN_05DEC04",
-      "Patient_Accession": "ACN_05DEC04",
+      "Patient_MRN": "PID_12DEC01",
+      "Patient_Name": "PN_12DEC01",
+      "Patient_Accession": "ACN_12DEC01",
       "HL7_Order": "Before",
       "oru_check": "Before"
     },
     {
-      "Patient_MRN": "PID_05DEC05",
-      "Patient_Name": "PN_05DEC05",
-      "Patient_Accession": "ACN_05DEC05",
+      "Patient_MRN": "PID_12DEC02",
+      "Patient_Name": "PN_12DEC02",
+      "Patient_Accession": "ACN_12DEC02",
       "HL7_Order": "After",
       "oru_check": "After"
     },
     {
-      "Patient_MRN": "PID_05DEC06",
-      "Patient_Name": "PN_05DEC06",
-      "Patient_Accession": "ACN_05DEC06",
+      "Patient_MRN": "PID_12DEC03",
+      "Patient_Name": "PN_12DEC03",
+      "Patient_Accession": "ACN_12DEC03",
       "HL7_Order": "Simultaneous",
       "oru_check": "Simultaneous"
     }
-  ],
+    ],
   "api": {
     "ic_id": 4110
   },
@@ -49,7 +49,9 @@
       "SR"
     ],
     "MAX_UPLOAD_WORKERS": 16,
-    "DEFAULT_MODALITY": "RANDOM"
+    "DEFAULT_MODALITY": "RANDOM",
+    "Date_of_Birth": "1980-01-01"
+    
   },
   "runtime": {
     "CASE_DETAILS_EXCEL": "hl7_order_execution_summary.xlsx",

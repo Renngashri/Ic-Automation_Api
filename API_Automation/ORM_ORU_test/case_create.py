@@ -251,6 +251,16 @@ def to_bool(value, default=False):
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "orm_oru_config.json")
 
+
+def normalize_dicom_birth_date(value):
+    value = str(value or "").strip()
+    for date_format in ("%Y-%m-%d", "%Y%m%d"):
+        try:
+            return datetime.strptime(value, date_format).strftime("%Y%m%d")
+        except ValueError:
+            continue
+    raise ValueError("dicom.Date_of_Birth must use YYYY-MM-DD or YYYYMMDD")
+
 # Load the project's .env regardless of the current working directory.
 # An explicitly supplied process environment value takes precedence.
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(CONFIG_PATH)), ".env"), override=False)
@@ -546,6 +556,7 @@ ic_id = api_config.get("ic_id", "")
 AVAILABLE_MODALITIES = dicom_config.get("AVAILABLE_MODALITIES", [])
 MAX_UPLOAD_WORKERS = int(dicom_config.get("MAX_UPLOAD_WORKERS", 5))
 DEFAULT_MODALITY = dicom_config.get("DEFAULT_MODALITY", "RANDOM")
+DICOM_PATIENT_BIRTH_DATE = normalize_dicom_birth_date(dicom_config.get("Date_of_Birth"))
 
 CASE_DETAILS_EXCEL = os.path.join(
     OUTPUT_RESULT_PATH,
@@ -988,7 +999,7 @@ def build_anonymization_profile(patient_mrn, patient_name, accession_no, study_d
     profile = {
         "PatientName": str(patient_name),
         "PatientID": str(patient_mrn),
-        "PatientBirthDate": "20000101",
+        "PatientBirthDate": DICOM_PATIENT_BIRTH_DATE,
         "AccessionNumber": str(accession_no),
         "StudyDate": str(study_date),
 

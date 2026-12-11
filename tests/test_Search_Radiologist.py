@@ -2,7 +2,6 @@
 
 import json
 import os
-import random
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -12,12 +11,40 @@ import requests
 from dotenv import load_dotenv
 
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
-    CONFIG = json.load(config_file)["CONFIG"]
+    _CONFIG_FILE = json.load(config_file)
+CONFIG = _CONFIG_FILE["CONFIG"]
+CONTROLLED_RADIOLOGIST_IDS = _CONFIG_FILE["LIVE_CASE_INPUTS"].get("radiologist", {}).get("ids") or []
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 SEARCH = CONFIG["search_radiologist"]
 RAD = CONFIG["radiologist_apis"]
+pytestmark = pytest.mark.live
+
+
+@pytest.fixture
+def api_activity(request):
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(call):
+        calls.append(call)
+
+    def append_response_message(message):
+        if not calls:
+            raise RuntimeError("Cannot add a response message before an API call.")
+        current = calls[-1].get("response_message", "")
+        calls[-1]["response_message"] = f"{current}\n{message}" if current else message
+
+    def append_inputs(inputs):
+        if not calls:
+            raise RuntimeError("Cannot add inputs before an API call.")
+        calls[-1].setdefault("inputs", {}).update(inputs)
+
+    add_call.append_response_message = append_response_message
+    add_call.append_inputs = append_inputs
+    add_call.calls = calls
+    return add_call
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +71,7 @@ def value_at_path(value, path):
     "case", [pytest.param(case, id=case_id) for case_id, case in SEARCH["test_cases"].items()]
 )
 def test_search_radiologist(case, search_session, record_property, api_activity):
-    """Select a radiologist at random, search by ID, and verify the returned identity."""
+    """Search an explicitly configured radiologist ID and verify its identity."""
     base_url = os.getenv("ANALYTICS_UAT_BASE_URL", "").strip().rstrip("/")
     assert base_url, "Set ANALYTICS_UAT_BASE_URL in .env or the environment"
 
@@ -106,7 +133,12 @@ def test_search_radiologist(case, search_session, record_property, api_activity)
         rad.get(field) is not None and str(rad[field]).strip() for field in fields
     )]
     assert candidates, "Search returned no radiologists with the configured identity fields"
-    selected = random.choice(candidates)
+    if not CONTROLLED_RADIOLOGIST_IDS:
+        pytest.skip("Configure controlled_radiologist_ids with explicit radiologist IDs")
+    controlled_id = str(CONTROLLED_RADIOLOGIST_IDS[0])
+    selected = next((rad for rad in candidates if str(rad.get(case["id_field"])) == controlled_id), None)
+    if selected is None:
+        pytest.skip(f"Configured radiologist ID {controlled_id} was not returned by search")
     api_activity.append_response_message(
         "Selected radiologist: " + json.dumps({field: selected[field] for field in fields}, ensure_ascii=False)
     )
@@ -399,7 +431,13 @@ def test_add_and_remove_watchlist(case, search_session, api_activity):
                     and str(radiologist[case["selection_id_field"]]) not in existing_ids):
                 candidates.append(radiologist)
     assert candidates, "Search returned no eligible radiologists absent from the watchlist"
-    selected = random.choice(candidates)
+    if not CONTROLLED_RADIOLOGIST_IDS:
+        pytest.skip("Configure controlled_radiologist_ids with explicit radiologist IDs")
+    available = {str(rad[case["selection_id_field"]]) for rad in candidates}
+    controlled_id = next((str(rad_id) for rad_id in CONTROLLED_RADIOLOGIST_IDS if str(rad_id) in available), None)
+    if controlled_id is None:
+        pytest.skip("No configured controlled_radiologist_id is available for the watchlist test")
+    selected = next(rad for rad in candidates if str(rad[case["selection_id_field"]]) == controlled_id)
     selected_id = selected[case["selection_id_field"]]
     rad_id = str(selected_id)
     api_activity.append_response_message(

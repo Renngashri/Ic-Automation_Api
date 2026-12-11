@@ -1,6 +1,5 @@
 import os
 import json
-import random
 import re
 from urllib.parse import urlsplit
 from pathlib import Path
@@ -10,7 +9,12 @@ import requests
 from dotenv import load_dotenv
 
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
-    CONFIG = json.load(config_file)["CONFIG"]
+    _config_file = json.load(config_file)
+CONFIG = _config_file["CONFIG"]
+_LIVE_RESOLVE_ISSUE = _config_file["LIVE_CASE_INPUTS"].get("resolve_issue", {})
+for _scenario, _ids in _LIVE_RESOLVE_ISSUE.get("case_ids", {}).items():
+    if _scenario in CONFIG["test_cases"]:
+        CONFIG["test_cases"][_scenario]["controlled_case_ids"] = list(_ids)
 from swagger_report import delete_metadata, write_report
 
 
@@ -72,17 +76,28 @@ def pytest_runtest_makereport(item, call):
         for phase in ("setup", "call", "teardown")
     ]
     failed = any(phase is not None and phase.failed for phase in phases)
-    test_case = re.search(r"(?:(?:CRI|DNR|DOC|RAC|REASSIGN|MERGE|ADM_TC|DEL)_|RAD-|STP-|SU-|ASSIGN-|ANL-)\d+", item.name)
-    if test_case:
-        case_id = test_case.group(0)
+    if Path(str(item.path)).stem == "test_Delete_case":
+        delete_case = re.search(r"DEL_\d{3}", item.name)
+        if delete_case:
+            case_id = delete_case.group(0)
+        elif getattr(item, "callspec", None) and "variant" in item.callspec.params:
+            case_id = item.module.DELETE_CASE_CONFIG["status_scenario"]
+        elif getattr(item, "callspec", None) and "method" in item.callspec.params:
+            case_id = item.module.DELETE_CASE_CONFIG["method_scenario"]
+        else:
+            case_id = "TEST"
     else:
-        # Keep unnumbered endpoint checks identifiable in the HTML report.
-        test_file = Path(str(item.path)).stem.upper()
-        function_name, _, parameter_id = item.name.partition("[")
-        function_label = re.sub(r"^test_", "", function_name)
-        suffix = parameter_id.rstrip("]")
-        identifier = re.sub(r"[^A-Za-z0-9]+", "_", "_".join(filter(None, (function_label, suffix))))
-        case_id = f"{test_file}_{identifier}".upper()
+        test_case = re.search(r"(?:(?:CRI|DNR|DOC|RAC|REASSIGN|MERGE|ADM_TC|DEL|CT)_|RAD-|STP-|SU-|ASSIGN-|ANL-)\d+", item.name)
+        if test_case:
+            case_id = test_case.group(0)
+        else:
+            # Keep unnumbered endpoint checks identifiable in the HTML report.
+            test_file = Path(str(item.path)).stem.upper()
+            function_name, _, parameter_id = item.name.partition("[")
+            function_label = re.sub(r"^test_", "", function_name)
+            suffix = parameter_id.rstrip("]")
+            identifier = re.sub(r"[^A-Za-z0-9]+", "_", "_".join(filter(None, (function_label, suffix))))
+            case_id = f"{test_file}_{identifier}".upper()
 
     failed_report = next(
         (phase for phase in phases if phase is not None and phase.failed),
@@ -115,10 +130,13 @@ def pytest_runtest_makereport(item, call):
         description = " ".join(part for part in (label, parameter_id) if part).capitalize()
     if Path(str(item.path)).stem == "test_Delete_case":
         params = item.callspec.params
-        if "variant" in params:
-            case_id = f"{item.module.DELETE_CASE_CONFIG['status_scenario']}_{params['variant']}"
+        delete_case = re.search(r"DEL_\d{3}", item.name)
+        if delete_case:
+            case_id = delete_case.group(0)
+        elif "variant" in params:
+            case_id = item.module.DELETE_CASE_CONFIG["status_scenario"]
         elif "method" in params:
-            case_id = f"{item.module.DELETE_CASE_CONFIG['method_scenario']}_{params['method']}"
+            case_id = item.module.DELETE_CASE_CONFIG["method_scenario"]
         description = delete_metadata(item.nodeid)["title"].partition(" · ")[2] or description
         section = "Delete Case"
     if test_config.get("api"):
@@ -129,21 +147,28 @@ def pytest_runtest_makereport(item, call):
         if Path(str(item.path)).stem != "Resolve_Issue"
         or activity.get("operation", "").startswith("Resolve case (")
     ]
+    if not api_activity:
+        api_activity = []
+        for response in getattr(item, "_api_responses", []):
+            api_activity.append({
+                "operation": f"Case type API ({str(response.get('backend', '')).upper()})",
+                "method": response.get("method", "PUT"),
+                "url": response.get("url"),
+                "http_status": response.get("status"),
+                "inputs": response.get("inputs", {}),
+                "response_body": response.get("body"),
+                "response_message": response.get("summary_message"),
+            })
     if Path(str(item.path)).stem == "test_Delete_case":
         reported_calls = []
         for activity in api_activity:
-            if not failed and not activity.get("delete_target"):
-                continue
             activity = dict(activity)
             recorded = activity.get("inputs", {})
             context = recorded.get("test_context", {})
             inputs = dict(context.get("path_parameters", {}))
-            if recorded.get("Case_id") is not None:
-                inputs["Case_id"] = recorded["Case_id"]
-            elif context.get("Case_id") is not None:
-                inputs["Case_id"] = context["Case_id"]
-            elif context.get("case_id") is not None:
-                inputs["Case_id"] = context["case_id"]
+            activity_case_id = recorded.get("Case_id", context.get("Case_id", context.get("case_id")))
+            if activity_case_id is not None and "case_id" not in inputs:
+                inputs["case_id"] = activity_case_id
             if recorded.get("query_parameters"):
                 inputs["query_parameters"] = recorded["query_parameters"]
             inputs["authentication"] = (
@@ -587,7 +612,11 @@ def select_case(selected_case_ids, status_field, status_value, api_activity,
         f"{status_field}={status_value!r} was found."
     )
 
-    selected_case = random.choice(candidates)
+    controlled = CONFIG.get("controlled_resolve_issue_cases", [])
+    selected_case = next((record for record in candidates
+                          if str(record['case_id']) in {str(value) for value in controlled}), None)
+    if selected_case is None:
+        pytest.skip("Configure LIVE_CASE_INPUTS.resolve_issue.case_ids with explicit completed case IDs")
     case_id = str(selected_case["case_id"])
     selected_case_ids.add(case_id)
     print(

@@ -1,8 +1,28 @@
 import json
+import os
 import re
 from html import escape
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
+
+import pytest
+from dotenv import load_dotenv
+
+
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / '.env', override=False)
+
+
+def pytest_addoption(parser):
+    parser.addoption('--run-live', action='store_true', help='Run live UAT tests, including mutations and deletions')
+    parser.addoption('--swagger-html', metavar='PATH', help='Write the Swagger-style API report to this path')
+
+
+def pytest_collection_modifyitems(config, items):
+    if not config.getoption('--run-live'):
+        for item in items:
+            if 'live' in item.keywords:
+                item.add_marker(pytest.mark.skip(reason='Use --run-live to run UAT requests'))
 
 
 def redact(text):
@@ -10,6 +30,9 @@ def redact(text):
         text = str(text)
     for secret in re.findall(r'(?i)(?:token|password|secret|authorization)[\"\']?\s*[:=]\s*[\"\']([^\"\']+)', text):
         text = text.replace(secret, '[REDACTED]')
+    for env_name, secret in os.environ.items():
+        if secret and any(marker in env_name.upper() for marker in ('TOKEN', 'PASSWORD', 'SECRET', 'AUTH')):
+            text = text.replace(secret, '[REDACTED]')
     text = re.sub(r'(?i)(Bearer\s+)\S+', r'\1[REDACTED]', text)
     return text
 
@@ -32,7 +55,13 @@ def capture_response(item, response, backend=None):
         body = json.dumps(safe_body(document), ensure_ascii=False, indent=2)
     except (ValueError, TypeError, AttributeError):
         document = None
-        body = response.text
+        if content_type == 'application/pdf':
+            body = (
+                'application/pdf; '
+                f'size_bytes={len(getattr(response, "content", b""))}'
+            )
+        else:
+            body = response.text
 
     prepared = getattr(response, 'request', None)
     request_body = getattr(prepared, 'body', None)
@@ -52,11 +81,49 @@ def capture_response(item, response, backend=None):
         'authentication': 'provided (redacted)' if headers.get('Authorization') else 'missing',
         'body': request_body,
     })
+    messages = []
+    message = ''
+    if content_type == 'text/event-stream':
+        for line in response.text.splitlines():
+            if not line.startswith('data:'):
+                continue
+            payload = line[5:].strip()
+            if payload == '[DONE]':
+                continue
+            try:
+                event = json.loads(payload)
+            except (ValueError, TypeError):
+                continue
+            event_sources = (
+                event.get('response') if isinstance(event, dict) else None,
+                event,
+            )
+            for source in event_sources:
+                if isinstance(source, dict):
+                    found = next((str(source[key]) for key in ('message', 'sys_msg', 'detail')
+                                  if source.get(key)), '')
+                    if found and found not in messages:
+                        messages.append(found)
+    if isinstance(document, dict):
+        sources = (
+            document.get('response'),
+            document,
+            document.get('content') if isinstance(document.get('content'), dict) else None,
+        )
+        for source in sources:
+            if isinstance(source, dict):
+                message = next((str(source[key]) for key in ('message', 'sys_msg', 'detail')
+                                if source.get(key)), '')
+                if message:
+                    break
     record = {
         'method': getattr(prepared, 'method', 'TEST'),
         'url': response.url.split('?', 1)[0],
         'status': response.status_code,
         'body': redact(body),
+        'response_body': redact(body),
+        'response_message': redact(message or '; '.join(messages)),
+        'messages': [redact(item) for item in messages] or ([redact(message)] if message else []),
         'inputs': inputs,
     }
     if backend:
@@ -232,20 +299,6 @@ def _section(test):
     return str(test.get("section") or "Unassigned")
 
 
-def _delete_report_body(value):
-    if isinstance(value, list):
-        return [_delete_report_body(item) for item in value]
-    if isinstance(value, dict):
-        case_fields = {'case_id', 'case_number', 'posted_on', 'created_at',
-                       'sub_read_type', 'case_type', 'case_status'}
-        if 'case_id' in value:
-            return {key: _delete_report_body(item) for key, item in value.items()
-                    if key in case_fields}
-        return {key: _delete_report_body(item) for key, item in value.items()
-                if key != 'offline_priors'}
-    return value
-
-
 def _api_rows(activity, show_body=False, combine_status_with_response=False, delete_case=False):
     rows = []
     activity = [
@@ -256,6 +309,8 @@ def _api_rows(activity, show_body=False, combine_status_with_response=False, del
     )
 
     def response_content(call):
+        if delete_case:
+            return _cell(redact(call.get("response_message") or "No response message")).replace("\n", "<br>")
         message = _cell(call.get("response_message")).replace("\n", "<br>")
         body = call.get("response_body")
         if body is not None and show_body:
@@ -263,9 +318,6 @@ def _api_rows(activity, show_body=False, combine_status_with_response=False, del
                 parsed_body = json.loads(body) if isinstance(body, str) else body
             except (TypeError, ValueError):
                 parsed_body = None
-
-            if delete_case and parsed_body is not None:
-                body = json.dumps(_delete_report_body(parsed_body), indent=2, ensure_ascii=False)
 
             if call.get("response_fields_only") and parsed_body is not None:
                 return (
@@ -302,7 +354,20 @@ def _api_rows(activity, show_body=False, combine_status_with_response=False, del
                 f'<p><span class="comparison-result">{_cell(verification)}</span></p>'
                 '</div>'
             )
-        return message
+        message_heading = ""
+        if call.get('response_message') or call.get('summary_message'):
+            message_heading = (
+                "<h5>API message</h5><pre>"
+                f"{_cell(redact(str(call.get('summary_message') or call.get('response_message'))))}"
+                "</pre>"
+            )
+        if call.get('response_body') or call.get('body'):
+            message += (
+                "<h5>API response</h5><pre>"
+                f"{_cell(redact(str(call.get('response_body') or call.get('body'))))}"
+                "</pre>"
+            )
+        return message_heading + message
 
     for index, call in enumerate(activity):
         inputs = call.get("inputs", {})
@@ -334,7 +399,7 @@ def _api_rows(activity, show_body=False, combine_status_with_response=False, del
             message_cell = f'<td class="message">{message}</td>'
         status_cell = (
             "" if combine_status_with_response
-            else f'<td class="status-code">{_cell(call.get("http_status"))}</td>'
+            else f'<td class="status-code"><strong>HTTP {_cell(call.get("http_status"))}</strong></td>'
         )
         rows.append(
             "<tr>"
@@ -403,16 +468,180 @@ def _comparison_checks(activity):
 
 
 def render_report(results, report_name="Test"):
-    totals = {
-        state: sum(result["result"] == state for result in results)
-        for state in ("passed", "failed", "error", "skipped")
-    }
+    if isinstance(results, dict):
+        if 'title' in results or 'nodeid' in results:
+            results = [results]
+        else:
+            results = list(results.values())
+    normalized = []
+    for test in results:
+        if not isinstance(test, dict):
+            continue
+        item = dict(test)
+        outcome = item.get('result') or item.get('outcome') or 'passed'
+        item['result'] = {
+            'pass': 'passed',
+            'passed': 'passed',
+            'fail': 'failed',
+            'failed': 'failed',
+            'error': 'error',
+            'skip': 'skipped',
+            'skipped': 'skipped',
+        }.get(outcome, outcome)
+        item.setdefault('title', item.get('name', 'Test'))
+        item.setdefault('method', 'TEST')
+        item.setdefault('actual', '')
+        item.setdefault('expected', '')
+        item.setdefault('error', '')
+        item.setdefault('properties', {})
+        item.setdefault('responses', [])
+        for field in ('title', 'method', 'actual', 'expected', 'error', 'name', 'description'):
+            if isinstance(item.get(field), str):
+                item[field] = redact(item[field])
+        if not item.get('api_activity') and item.get('executions'):
+            activity = []
+            for execution in item['executions']:
+                if not isinstance(execution, dict):
+                    continue
+                for call in execution.get('responses', []) or []:
+                    if not isinstance(call, dict):
+                        continue
+                    backend = call.get('backend')
+                    operation = (
+                        f"{'PHP' if backend == 'php' else 'C#' if backend == 'csharp' else 'API'}"
+                        f" · {call.get('method', 'TEST')}"
+                        if backend in ('php', 'csharp')
+                        else call.get('backend', 'API response')
+                    )
+                    activity.append({
+                        'operation': operation,
+                        'method': call.get('method', 'TEST'),
+                        'url': call.get('url', ''),
+                        'http_status': call.get('status'),
+                        'response_message': call.get('summary_message')
+                        or call.get('response_message')
+                        or '; '.join(call.get('messages', [])),
+                        'response_body': call.get('response_body') or call.get('body'),
+                        'inputs': call.get('inputs', {}),
+                    })
+            item['api_activity'] = activity
+        if not item.get('api_activity'):
+            item['api_activity'] = [
+                {
+                    'operation': (
+                        f"{'PHP' if call.get('backend') == 'php' else 'C#' if call.get('backend') == 'csharp' else 'API'}"
+                        f" · {call.get('method', 'TEST')}"
+                        if call.get('backend') in ('php', 'csharp')
+                        else call.get('backend', 'API response')
+                    ),
+                    'method': call.get('method', 'TEST'),
+                    'url': call.get('url', ''),
+                    'http_status': call.get('status'),
+                    'response_message': call.get('response_message')
+                    or '; '.join(call.get('messages', [])),
+                    'response_body': call.get('response_body') or call.get('body'),
+                    'inputs': call.get('inputs', {}),
+                }
+                for call in item['responses']
+            ]
+        item.setdefault('case_id', item.get('nodeid', 'TEST').rsplit('::', 1)[-1].split('[', 1)[0])
+        item.setdefault('name', item['title'])
+        item.setdefault('description', item.get('actual') or item['title'])
+        normalized.append(item)
+    results = normalized
+    live_results = [result for result in results if result.get('is_live') is not False]
+    offline_results = [result for result in results if result.get('is_live') is False]
+    if live_results and offline_results:
+        results = live_results
+
+    live_variant_groups = {}
+    for result in results:
+        if result.get('is_live') is not True:
+            continue
+        nodeid = str(result.get('nodeid') or '')
+        base = nodeid.rsplit('::', 1)[-1].split('[', 1)[0] if '[' in nodeid else ''
+        if base:
+            live_variant_groups.setdefault(base, []).append(result)
+
+    deduplicated = []
+    seen_variant_bases = set()
+    for result in results:
+        if result.get('is_live') is not True:
+            deduplicated.append(result)
+            continue
+        nodeid = str(result.get('nodeid') or '')
+        base = nodeid.rsplit('::', 1)[-1].split('[', 1)[0] if '[' in nodeid else ''
+        if base:
+            if base in seen_variant_bases:
+                continue
+            seen_variant_bases.add(base)
+            variants = live_variant_groups[base]
+            outcome_set = {variant['result'] for variant in variants}
+            synthesized = dict(result)
+            if 'failed' in outcome_set:
+                synthesized['result'] = 'failed'
+                synthesized['error'] = next((variant.get('error') for variant in variants
+                                             if variant['result'] == 'failed'), '')
+            elif 'skipped' in outcome_set:
+                synthesized['result'] = 'skipped'
+            elif 'error' in outcome_set:
+                synthesized['result'] = 'error'
+            title = str(synthesized.get('title') or synthesized.get('name') or base)
+            base_title = title.rsplit(' (', 1)[0] if ' (' in title else title
+            synthesized['title'] = base_title
+            synthesized['name'] = base_title
+            synthesized['description'] = (
+                f"{base_title} — {synthesized['error']}"
+                if synthesized.get('error') else base_title
+            )
+            deduplicated.append(synthesized)
+        else:
+            deduplicated.append(result)
+    results = deduplicated
+
+    grouped_live = {}
+    for result in results:
+        if result.get('is_live') is not True:
+            continue
+        nodeid = str(result.get('nodeid') or result.get('name') or result['title'])
+        base = nodeid.rsplit('::', 1)[-1].split('[', 1)[0]
+        title = str(result.get('title') or result.get('name') or base)
+        grouped_title = title.split(' · ', 1)[0] if ' · ' in title else title
+        key = base if base != 'TEST' else grouped_title
+        grouped_live.setdefault(key, []).append(result)
+
+    if grouped_live:
+        grouped_outcomes = []
+        for variants in grouped_live.values():
+            outcome_set = {variant['result'] for variant in variants}
+            if 'failed' in outcome_set:
+                grouped_outcomes.append('failed')
+            elif 'skipped' in outcome_set:
+                grouped_outcomes.append('skipped')
+            elif 'error' in outcome_set:
+                grouped_outcomes.append('error')
+            elif 'passed' in outcome_set:
+                grouped_outcomes.append('passed')
+            else:
+                grouped_outcomes.append('skipped')
+        totals = {
+            state: grouped_outcomes.count(state)
+            for state in ('passed', 'failed', 'error', 'skipped')
+        }
+        total_count = len(grouped_outcomes)
+    else:
+        totals = {
+            state: sum(result['result'] == state for result in results)
+            for state in ('passed', 'failed', 'error', 'skipped')
+        }
+        total_count = len(results)
     grouped = {}
     for test in results:
         grouped.setdefault(_section(test), []).append(test)
 
     cards = []
     section_names = []
+    seen_live_operations = set()
     for section, section_results in grouped.items():
         section_names.append(section)
         cards.append(
@@ -421,12 +650,42 @@ def render_report(results, report_name="Test"):
             f'<span class="section-count">({len(section_results)} test cases)</span>'
             "</h2>"
         )
+        live_variants = {}
+        for variant in section_results:
+            nodeid = str(variant.get('nodeid') or '')
+            live_key = nodeid.rsplit('::', 1)[-1].split('[', 1)[0] if '[' in nodeid else ''
+            if variant.get('is_live') is True and live_key:
+                live_variants.setdefault(live_key, []).append(variant)
         for test in section_results:
+            nodeid = str(test.get('nodeid') or '')
+            live_key = nodeid.rsplit('::', 1)[-1].split('[', 1)[0] if '[' in nodeid else ''
+            if test.get('is_live') is True and live_key:
+                if live_key in seen_live_operations:
+                    continue
+                seen_live_operations.add(live_key)
+                variants = live_variants.get(live_key, [])
+                outcome_set = {variant['result'] for variant in variants}
+                if 'failed' in outcome_set:
+                    test['result'] = 'failed'
+                    test['error'] = next((variant.get('error') for variant in variants
+                                          if variant['result'] == 'failed'), '')
+                elif 'skipped' in outcome_set:
+                    test['result'] = 'skipped'
+                elif 'error' in outcome_set:
+                    test['result'] = 'error'
+                title = str(test.get('title') or test.get('name') or '')
+                if ' (' in title:
+                    base_title = title.rsplit(' (', 1)[0]
+                    test['title'] = base_title
+                    test['name'] = base_title
+                    test['description'] = (
+                        f"{base_title} — {test['error']}" if test.get('error') else base_title
+                    )
             label, css_class = _status(test["result"])
             activity = test.get("api_activity", [])
             error = test.get("error")
             show_body = any("response_body" in call for call in activity)
-            resolve_style = report_name in {"Resolve_Issue", "Delete_case"}
+            resolve_style = report_name == "Resolve_Issue"
             api_table_class = (
                 "resolve-issue-api-table" if resolve_style else ""
             )
@@ -446,7 +705,7 @@ def render_report(results, report_name="Test"):
                 )
                 api_table_headers = (
                     "<th>API</th><th>Inputs</th><th>HTTP status</th>"
-                    "<th>Response message</th>"
+                    "<th>Response message / API messages</th>"
                 )
             display_status = css_class
             filter_status = css_class
@@ -469,11 +728,13 @@ def render_report(results, report_name="Test"):
             if children_html:
                 children_html = f'<div class="child-tests"><h3>Related endpoint checks</h3>{children_html}</div>'
             cards.append(
+                '<article class="operation ' + css_class + '">'
                 f'<details class="test {display_status}" data-status="{filter_status}" '
                 f'data-section="{_cell(section)}" '
-                f'data-search="{_cell(test["case_id"] + " " + test["name"] + " " + test["description"])}">'
+                f'data-search="{_cell(str(test["case_id"]) + " " + test["name"] + " " + test["description"])}">'
                 "<summary>"
                 f'<span class="badge">{label}</span>'
+                f'<span class="testcase">{_cell(test["title"])}</span>'
                 f'<span class="case-id">{_cell(test["case_id"])}</span>'
                 f'<span class="test-title">{_cell(test["description"] or test["name"])}</span>'
                 f'<span class="duration">{test["duration"] * 1000:.0f} ms</span>'
@@ -491,18 +752,18 @@ def render_report(results, report_name="Test"):
                 )
                 + (_comparison_checks(activity) if len(activity) != 2 else "")
                 + children_html
-                + "</div></details>"
+                + "</div></details></article>"
             )
 
     stats = [
-        ("Total", len(results), "total"),
+        ("Total", total_count, "total"),
         ("Passed", totals["passed"], "pass"),
         ("Failed", totals["failed"], "fail"),
         ("Errors", totals["error"], "error"),
         ("Skipped", totals["skipped"], "skip"),
     ]
     stat_html = "".join(
-        f'<div class="stat {css}">{name}<strong>{value}</strong></div>'
+        f'<div class="stat {css}"><b>{value}</b>{name}</div>'
         for name, value, css in stats
     )
     section_options = "".join(
@@ -561,7 +822,50 @@ filter();
 
 
 def write_report(results, report_path):
+    if isinstance(results, dict):
+        if 'title' in results or 'nodeid' in results:
+            results = [results]
+        else:
+            nested = []
+            for value in results.values():
+                if isinstance(value, dict):
+                    nested.extend([value] if 'title' in value or 'nodeid' in value else value.values())
+                elif isinstance(value, list):
+                    nested.extend(value)
+            results = nested
     path = Path(report_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_report(results, path.stem), encoding="utf-8")
     return path
+
+
+def pytest_sessionfinish(session, exitstatus):
+    config = getattr(session, 'config', session)
+    option = getattr(config, 'option', None)
+    if option is not None and getattr(option, 'collectonly', False):
+        return
+
+    written = []
+    unassign_path = getattr(config, '_unassign_report_path', None)
+    unassign_items = getattr(config, '_unassign_items', None)
+    unassign_results = getattr(config, '_unassign_results', None)
+    if unassign_path is not None:
+        written.append(write_report(unassign_results or unassign_items or [], unassign_path))
+
+    swagger_results = getattr(config, '_swagger_results', {})
+    if swagger_results:
+        rootpath = getattr(config, 'rootpath', Path.cwd())
+        getoption = getattr(config, 'getoption', lambda name: None)
+        report_option = getoption('--swagger-html')
+        report_config_path = Path(__file__).resolve().with_name('config.json')
+        report_files = {}
+        try:
+            with report_config_path.open(encoding='utf-8') as config_file:
+                report_files = json.load(config_file).get('REPORT_CONFIG', {}).get('files', {})
+        except (OSError, ValueError):
+            pass
+        for name, results in swagger_results.items():
+            report_path = rootpath / report_files.get(name, f'reports/{name}.html')
+            written.append(write_report(results, report_path))
+
+    setattr(config, '_written_report_paths', written)

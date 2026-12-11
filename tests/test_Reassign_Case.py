@@ -1,7 +1,6 @@
 import json
 import os
 from pathlib import Path
-import random
 import re
 import tempfile
 import time
@@ -21,6 +20,36 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
 REASSIGN_CONFIG = CONFIG["reassign_case"]
+_LIVE_REASSIGN = json.load(open(str(PROJECT_ROOT / "config.json"), encoding="utf-8"))["LIVE_CASE_INPUTS"].get("reassign") or {}
+for _scenario, _ids in _LIVE_REASSIGN.items():
+    if _scenario in REASSIGN_CONFIG["test_cases"]:
+        REASSIGN_CONFIG["test_cases"][_scenario]["dedicated_case_ids"] = list(_ids)
+pytestmark = pytest.mark.live
+
+
+@pytest.fixture
+def api_activity(request):
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(call):
+        calls.append(call)
+
+    def append_response_message(message):
+        if not calls:
+            raise RuntimeError("Cannot add a response message before an API call.")
+        current = calls[-1].get("response_message", "")
+        calls[-1]["response_message"] = f"{current}\n{message}" if current else message
+
+    def append_inputs(inputs):
+        if not calls:
+            raise RuntimeError("Cannot add inputs before an API call.")
+        calls[-1].setdefault("inputs", {}).update(inputs)
+
+    add_call.append_response_message = append_response_message
+    add_call.append_inputs = append_inputs
+    add_call.calls = calls
+    return add_call
 
 
 def configured_test_case(test_case_id):
@@ -259,6 +288,11 @@ def select_worklist_cases(
     allowed_case_ids=None,
 ):
     config = REASSIGN_CONFIG
+    if allowed_case_ids is None:
+        pytest.skip(
+            f"Configure dedicated_case_ids for explicit {worklist} cases; "
+            "random case selection is disabled."
+        )
     cases = get_worklist_cases(context, api_activity, worklist)
     if status_value is None:
         status_value = config["case_status_value"]
@@ -294,7 +328,9 @@ def select_worklist_cases(
             next(case for case in candidates if str(get_case_id(case)) == case_id)
             for case_id in sorted(required_ids)[:case_count]
         ]
-    return random.sample(candidates, case_count)
+    pytest.skip(
+        f"No explicit case IDs were configured for {case_count} {worklist} cases."
+    )
 
 
 def get_worklist_cases(context, api_activity, worklist, timeout_seconds=None):

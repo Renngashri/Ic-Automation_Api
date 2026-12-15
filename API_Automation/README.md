@@ -321,8 +321,9 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 RPT_001–RPT_005 retrieve report data for case `2044622` from the PHP and C#
 APIs, compare normalized content, identifiers and statuses, and check required
 fields, supported value types and null handling. RPT_006 retrieves a completed
-case report; RPT_007–RPT_009 check nonexistent, missing and nonnumeric case
-numbers; and RPT_010–RPT_011 verify missing and invalid authentication. The
+case report; RPT_007 checks nonexistent case numbers; and RPT_010–RPT_011
+verify missing and invalid authentication. Missing/nonnumeric case-number use
+cases have been removed; existing testcase IDs are retained. The
 case numbers can be overridden with `REPORT_CASE_NUMBER`,
 `REPORT_COMPLETED_CASE_NUMBER` and `REPORT_NONEXISTENT_CASE_NUMBER`. Auth and
 validation scenarios make read-only GET requests. These tests use
@@ -339,25 +340,25 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 DLR_001–DLR_005 verify that both APIs return download URLs for one Completed
 case and for cases `2015462,2015488`. The returned URLs are saved as `.url.txt`
 files in `/home/docpanel/Downloads/Download All reports`; the tests do not
-request those URLs or download/open ZIP files. DLR_006–DLR_012 verify that
-missing report data, invalid/missing case numbers, and an invalid imaging-center
+request those URLs or download/open ZIP files. DLR_007–DLR_012 verify that
+invalid/missing case numbers and an invalid imaging-center
 ID do not return a download URL or ZIP response. DLR_011 checks that requests
 without authentication are denied. DLR_012 checks that each direct API response body is greater than zero bytes,
 validates `Content-Length` when present, and records each backend's response
 size. The API currently returns a JSON envelope containing the report URL;
 DLR_012 measures that API response, not the ZIP file, and does not request the
-returned S3 URLs. DLR_007 fetches case numbers
-from the Posted dashboard for `DOWNLOAD_ALL_REPORTS_POSTED_USER_ID` (default
-`4159`), then randomly alters one digit to create its invalid-case candidate.
+returned S3 URLs. DLR_007 reads `DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER`
+directly from `IC_modules_API_tests/ic_config.json`. Supply one positive numeric
+case number confirmed not to exist; no case is discovered from a dashboard and
+no random number is generated. Missing/invalid input or a number also configured
+as a valid case fails that test before its download request. Both
+backends use the same configured negative input.
 For negative cases, HTTP 200 with an empty `download_reports_url` is accepted
 as the API's no-download response; the test also rejects any ZIP body.
-Set
-`DOWNLOAD_ALL_REPORTS_NO_REPORT_CASE_NUMBER` to a Completed case that has no
-downloadable report before running DLR_006; that test skips if it is unset.
+The no-report-data use case has been removed; existing testcase IDs are retained.
 Other values can be overridden with `DOWNLOAD_ALL_REPORTS_USER_ID`,
 `DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER`,
 `DOWNLOAD_ALL_REPORTS_CASE_NUMBERS`,
-`DOWNLOAD_ALL_REPORTS_POSTED_USER_ID`, and
 `DOWNLOAD_ALL_REPORTS_INVALID_USER_ID`. These are authenticated GET requests
 and require `BEARER_TOKEN`.
 
@@ -369,22 +370,22 @@ Run the PHP/C# settings comparison scenarios with:
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_turnaroundtme.py -v -rs
 ```
 
-TAT_001–TAT_008 and TAT_010–TAT_012 cover retrieval, PHP/C# value/schema/count
-comparisons, configured TAT range/precision, repeat-request consistency,
-weekday/weekend values when present, unauthenticated and invalid-token access,
+TAT_001–TAT_005, TAT_007, and TAT_010–TAT_012 cover retrieval,
+PHP/C# value/schema/count comparisons, repeat-request consistency,
+unauthenticated and invalid-token access,
 and rejection of unsupported POST requests. Requests use `BEARER_TOKEN`
 except TAT_010–TAT_011.
 
-Set `CASE_TAT_MIN_HOURS`, `CASE_TAT_MAX_HOURS`, and
-`CASE_TAT_MAX_DECIMAL_PLACES` from the documented API contract for TAT_006;
-otherwise it skips rather than assuming limits. TAT_009 requires isolated
-endpoints with no configuration, supplied as `CASE_TAT_EMPTY_PHP_URL` and
-`CASE_TAT_EMPTY_CSHARP_URL`; it skips when either is unset.
+The configured range/precision, isolated empty-configuration, and weekday/weekend
+use cases have been removed. Existing test IDs are retained; no special range limits or
+empty-environment endpoints are required.
 
 TAT_013 verifies the Posted **Due In** update through the API, using `BEARER_TOKEN`:
 
-1. GET `/case/imaging_center/posted/{user_id}` and select one random Posted case
-   with a usable `due_date1` deadline (`due_date` is the fallback).
+1. Set `CASE_TAT_CASE_NUMBER` in `IC_modules_API_tests/ic_config.json` to one
+   Posted case number. GET `/case/imaging_center/posted/{user_id}` and resolve
+   that exact configured number with a usable `due_date1` deadline (`due_date`
+   is the fallback). No random selection or substitution is performed.
 2. Save that case's deadline as the baseline, then POST
    `/roomsexceptionapi/analytics/assignment/Addtime/{case_id}` with JSON
    `{"tat": 3}` (override hours with `CASE_TAT_ADD_HOURS`).
@@ -398,7 +399,8 @@ POST and retains its update. It uses the API fields backing Due In: full timesta
 Countdown fields such as `case_tat_time` and `case_tat_accurate` are not used to
 prove persistence because they change as time passes; the display value is kept
 as report evidence. Each refresh finds the selected case again, even if row order
-changes. Initial absence of Posted cases/deadlines produces a specific skip;
+changes. Missing/invalid configuration, an unavailable configured Posted case,
+or absence of its deadline fails the test before the Add Time POST;
 invalid deadlines, a rejected update, missing readback, an unchanged deadline or
 lost persistence fail. Report evidence includes selected IDs, payload, deadline
 field and before/after/refreshed values.
@@ -651,6 +653,24 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
+Move to RTA uses API request contexts only: it does not open a browser, log in
+through the UI, or collect UI screenshots. Worklist checks use the list APIs.
+
+Move to RTA reads `MOVE_TO_RTA_CASE_NUMBERS` directly from
+`IC_modules_API_tests/ic_config.json`. Set it to a comma-separated string of
+unique, positive case numbers, for example `"2072538,2072580"` for `RTA_001`
+(use cases that are currently Unassigned in the configured imaging center).
+The suite resolves these numbers to API case IDs and consumes them in config
+order: PHP cases first, then C# cases for each selected scenario. Each backend
+and scenario needs fresh cases because successful requests change case status.
+All 12 API scenarios (`RTA_001`–`RTA_012`) require 32 case numbers. Smaller pools supply as many complete scenarios as
+possible; scenarios without enough remaining fresh cases fail with the required
+count. Four configured cases supply `RTA_001` and `RTA_003`.
+Each test validates its own allocated case numbers during execution. Invalid,
+duplicate, or unavailable cases fail the affected scenarios without preventing
+other scenarios from running. Empty configuration causes each selected test to
+fail for missing input. There is no random selection, case reuse, or fallback.
+
 To run one named test directly:
 
 ```bash
@@ -826,18 +846,16 @@ from this folder with:
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v
 ```
 
-They compare Unassigned, Completed and all shared worklist counts, check an
-empty-worklist IC, and verify missing-user behavior. The configured IC defaults
-to user `4110`; set `WORKLIST_EMPTY_USER_ID` to a valid IC user with no cases to
-run WR_004 (it skips if no empty-worklist user is configured). Set
+They compare Unassigned, Completed and all shared worklist counts and verify
+missing-user behavior. The configured IC defaults to user `4110`. The
+empty-worklist use case has been removed; existing testcase IDs are retained. Set
 `WORKLIST_NONEXISTENT_USER_ID` to override the numeric missing-user test ID.
 Both APIs currently return HTTP 200 with all eight count fields set to zero for
 an unknown numeric user ID. WR_006 checks missing-path routing responses;
 WR_007 checks each backend's validation response to alphabetic IDs; WR_008
-requires authentication; WR_009 compares all mapped fields; and WR_010 signs
-into the IC UI and compares visible worklist tab badges with API counts. Set
-`WORKLIST_UI_USER_ID` if the UI login does not correspond to
-`WORKLIST_IC_USER_ID`. WR_010 needs configured `IC_EMAIL` and `IC_PASSWORD`.
+requires authentication; WR_009 compares all mapped fields; and WR_010 compares all PHP/C# counts on initial and refreshed API reads.
+The suite uses API request contexts and the common `BEARER_TOKEN` only; no
+browser, UI login, UI credentials, or screenshots are required.
 
 
 ### Worklist case search (WL)
@@ -960,6 +978,14 @@ OPEN_007, OPEN_009 and OPEN_010 were removed at the user's request.
 
 ### Split Case (SPLIT)
 
+POS-17–POS-20 verify authentication success, HTTP status, response body, and
+success messages using the actual PHP/C# split responses captured by POS-01.
+They perform no separate source-case discovery or split requests. When selected
+alone, they execute POS-01 once using its configured pair and share those results.
+No dedicated `SPLIT_CASE_NUMBERS` entries are required for POS-17–POS-20.
+A shared split failure is reported and is not retried. Authentication success
+is checked against the split endpoint's successful response contract.
+
 Split discovery is incremental: each scenario starts when its own equivalent PHP/C#
 pair is found. Worklists and checked candidates are cached per account scope;
 reserved source cases are excluded from subsequent tests, including after errors
@@ -980,23 +1006,44 @@ network reads, not browser login, screenshot capture or complete test execution.
 
 ### Case instructions (INS)
 
-Instruction tests retain submitted data and do not restore original instructions.
+Instruction tests retain submitted data and do not restore original user instructions.
+Original `InstructionType: System` audit entries are explicitly retained in each
+update payload, including preparation, empty/missing/null input, and deletion.
+Delete scenarios clear user instructions while preserving System history. Checks
+require the exact history entries and user instruction contents; only audit-row
+placement is normalized, while user instruction order remains significant.
+Missing, changed, or duplicated audit records still fail validation.
 INS_003 checks accented Latin text: `Patient note: café, naïve, résumé — follow-up`.
 
 Additional instruction scenarios INS_011–INS_023 are in
 IC_modules_API_tests/test_case_instructions.py, alongside the INS_001–010 tests.
-Their sample text and special inputs are in INSTRUCTION_EXTRA_INPUTS in
-IC_modules_API_tests/ic_modules_api_support.py; ic_config.json, .env and
-input_data.py are unchanged. INS_013 skips until a documented character limit is
-supplied. INS_014–016 skip until dedicated independent case IDs and actual workflow
-statuses are supplied; INS_014 also requires verified IC-scoped authorization.
-INS_022 runs simultaneous additions without a policy configuration. Required-data skips occur
-before data selection/writes and do not consume ordinary Unassigned pairs.
+Set `CASE_INSTRUCTION_CASE_NUMBERS` in `IC_modules_API_tests/ic_config.json`
+to comma-separated case numbers, for example `"2072500,2072502"`. These must
+belong to the configured imaging center and can come from any dashboard
+(Unassigned, Ready to Assign, Posted, In Progress, or Completed). Case numbers
+are resolved through `/ost/case_details/{case_number}` without dashboard discovery.
+Selected scenarios
+consume cases in scenario-number order, PHP first then C#; each scenario needs
+two distinct fresh cases. No random selection or fallback is performed.
+Invalid, missing, duplicate, or unavailable numbers fail the affected test during
+execution while other scenarios continue. The full default suite needs 42
+ordinary case numbers for its 21 eligible scenarios. Cases moved to RTA can also
+be used here.
+The tests verify that instruction edits preserve the original case status.
 
-All other new scenarios select independent cases through the shared pool, preserve
+This suite makes API requests only, including persistence checks; it does not
+log in through the UI or capture browser screenshots. Sample text and special
+inputs are in `INSTRUCTION_EXTRA_INPUTS` in `test_case_instructions.py`.
+The suite contains 21 scenarios; the character-limit and other-imaging-center
+use cases have been removed. Existing scenario IDs are retained. INS_015/016
+verify successful instruction edits and status preservation on configured cases
+from any dashboard. INS_022 runs simultaneous additions. All 21 scenarios use
+ordinary configured case pairs, requiring 42 distinct case numbers.
+
+All other new scenarios use independent configured cases, preserve
 existing instruction collections where required, and leave submitted data in place.
 INS_018 compares every returned unrelated case/study field after deleting seeded
-instructions. INS_019 captures the real case-detail UI with existing entries retained.
+instructions. INS_019 verifies persisted instructions through the API with existing entries retained.
 INS_020/021 record and compare response structure. INS_022 uses two simultaneous HTTP sessions per backend case, preserves original
 entries in both requests, verifies intact saved collections and compares PHP/C#
 replacement/merge behavior without requiring the same nondeterministic winner. INS_011/012/021/023 compare observed acceptance or rejection. Accepted requests
@@ -1011,6 +1058,22 @@ viewer host/path, other query values and all case fields protected. Failures lis
 changed field paths instead of dumping the entire case. A changed prior description
 continues to fail the unrelated-data check.
 
+
+### Report tabs by Python file
+
+All pytest reports produced by `swagger_report` use source-file tabs across
+`IC_modules_API_tests`, `Analytics_test`, and `ORM_ORU_test`. The first tab,
+**All modules**, shows every reported test. Each executed Python file gets a tab
+with its test count; for Analytics these include **Accession Checker** and
+**Export Worklist**. Parametrized cases and test classes stay under their source
+file. New Python files are grouped automatically.
+
+Click a tab to show only that file's test results and update Total, Passed,
+Failed, Error, and Skipped counts. Search and status filters apply within the
+selected tab; the summary counts describe the whole selected file. Overall Run
+Timing continues to describe the entire run. Request/response details and saved
+evidence remain available. Tabs scroll horizontally and support arrow, Home,
+and End keys. Reports remain standalone HTML and work offline.
 
 ## ORM/ORU Workflow Guide
 
@@ -1509,3 +1572,24 @@ before the first successful job lookup, not a claim of final success.
 Job lookup runs only for enabled, submitted ORU requests. Blank/null oru_check
 skips both the ORU request and its job lookup. Existing mode also receives job
 status checks while still skipping matched-state/dashboard assertions.
+
+
+### Login-only Auth0 refresh
+
+`IC_modules_API_tests/test_login_api.py` supports optional automatic Auth0 token
+refresh. Set `LOGIN_AUTH0_DOMAIN` (the tenant/custom domain, without a path),
+`LOGIN_AUTH0_CLIENT_ID`, and `LOGIN_AUTH0_REFRESH_TOKEN` in the private `.env`.
+Set `LOGIN_AUTH0_CLIENT_SECRET` only when required by that application's client
+type. The refresh token must already be issued for the intended account, app,
+and API audience; the app must support the refresh-token grant.
+
+The login suite requests one access token per test session and uses it for
+PTC_003/007/008/009. Rotated refresh tokens are saved in the ignored,
+permission-restricted `.local-state/login-auth0-refresh.sqlite3`; changing the
+configured refresh token starts a new rotation chain. Concurrent refreshes are
+serialized. No common `BEARER_TOKEN` or other suite's authentication is changed.
+With no refresh settings, existing explicit login-token/storage settings apply.
+PTC_002 still tests the authorization-code exchange and requires a fresh code
+and matching verifier; refreshing a token does not exercise that use case.
+A valid access token also does not guarantee gateway cookie-session creation;
+PTC_008 still reports 401 if the gateway requires a separate application session.

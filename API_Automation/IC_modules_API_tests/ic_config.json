@@ -1,10 +1,226 @@
 {
+  "DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER": "2010021",
+  "DOWNLOAD_ALL_REPORTS_CASE_NUMBERS": "2010021,2009032",
+  "DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER": "1234567",
   "SPLIT_COLLAB_USER_ID": "320",
   "ASSIGN_CASE_CASE_NUMBER": "2072223, 2072227, 2072228, 2072229, 2072232, 2072235, 2072247, 2072262, 2072263, 2072264, 2072266",
   "ADD_RADIOLOGIST_CASE_NUMBER": "2071794,2071941,2072233,2071862,2071925,2071944,2072077",
   "ADD_TIME_CASE_NUMBER": "2071794,2071941,2072233,2071862,2071925,2071944,2072077",
   "CASE_DETAIL_CASE_NUMBER": "2071812",
   "OPEN_DOCUMENT_CASE_NUMBER": "2066602",
+  "DOCUMENT_CASE_NUMBERS": {
+    "Unassigned": "2072538,2072580",
+    "Ready to Assign": "2072248",
+    "Posted": "2072582",
+    "In Progress": "2071874",
+    "Completed": "2072246"
+  },
+  "CASE_TAT_CASE_NUMBER": "2071941",
+  "CASE_INSTRUCTION_CASE_NUMBERS": "2072511,2072472,2072477,2072483,2072484,2072489,2072491,2072503,2072509,2072471,2072514,2072520,2072522,2072624,2072625,2072626,2071829,2071881,2071941,2072285,2072313,2000823,2072063,2072135,2072262,2072453,2066849,2071935,2072104,2072260,2009338,2010450,2024508,2070575,2071836,2071837,2071840,2071842,2071844,2071845,2071851,2071872,2071875,2071876,2071879,2071887,2071888",
+  "MOVE_TO_RTA_CASE_NUMBERS": "2072104,2072550,2072605,2072603,2072599,2072580,2072572,2072567,2072566,2072565,2072607,2072549,2072548,2072546,2072545,2072541,2072538,2072537,2072536,2072609,2072611,2072613,2072616,2072617,2072618,2072619,2072620,2072621,2072622,2072623,2072500,2072502,2072503,2072509",
+
+  "SPLIT_CASE_NUMBERS": {
+    "POS-01": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072060",
+        "source_status": "posted"
+      }
+    },
+    "POS-02": {
+      "php": {
+        "case_number": "2072603",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072060",
+        "source_status": "posted"
+      }
+    },
+    "POS-03": {
+      "php": {
+        "case_number": "2072580",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072060",
+        "source_status": "posted"
+      }
+    },
+    "POS-04": {
+      "php": {
+        "case_number": "2072607",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072580",
+        "source_status": "readytoassign"
+      }
+    },
+    "POS-05": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072588",
+        "source_status": "posted"
+      }
+    },
+    "POS-06": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-07": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-08": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-09": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-10": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-11": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-12": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-13": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-14": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-15": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-16": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    },
+    "POS-17": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071960",
+        "source_status": "readytoassign"
+      }
+    },
+    "POS-18": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072580",
+        "source_status": "readytoassign"
+      }
+    },
+    "POS-19": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2072588",
+        "source_status": "posted"
+      }
+    },
+    "POS-20": {
+      "php": {
+        "case_number": "2072538",
+        "source_status": "readytoassign"
+      },
+      "csharp": {
+        "case_number": "2071982",
+        "source_status": "unassigned"
+      }
+    }
+  },
   "CANCEL_ADDENDUM_PENDING_CASE_NUMBERS": "2071995,2072006,2072020,2072064,2072190,2072198",
   "CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS": "2002725,2002732,2002733,2002748,2004773,2005017",
   "SET_PRIORITY_CASE_NUMBERS": "2071828,2072233",

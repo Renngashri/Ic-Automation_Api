@@ -4,6 +4,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 API_ROOT="$WORKSPACE_ROOT/API_Automation"
+source "$SCRIPT_DIR/_tcms_report_args.bash"
+parse_tcms_report_args "$@" || exit $?
+set -- "${SCRIPT_ARGS[@]}"
+MODE="${1:-tests}"
 
 usage() {
     cat <<'USAGE'
@@ -16,7 +20,7 @@ Usage: run_orm_oru.sh {orm|oru|case|tests}
 USAGE
 }
 
-if [[ $# -ne 1 ]]; then
+if [[ $# -gt 1 ]]; then
     usage >&2
     exit 2
 fi
@@ -40,7 +44,7 @@ fi
 
 cd "$API_ROOT"
 
-case "$1" in
+case "$MODE" in
     orm)
         "$PYTHON" ORM_ORU_test/orm_workflow.py
         ;;
@@ -51,12 +55,16 @@ case "$1" in
         "$PYTHON" ORM_ORU_test/case_create.py
         ;;
     tests)
+        TEST_STATUS=0
         "$PYTHON" -m pytest -p swagger_report -p no:cacheprovider \
             -c /dev/null --rootdir=. --browser chromium \
             --output=test-results/artifacts -q \
+            "${TCMS_PYTEST_ARGS[@]}" \
             ORM_ORU_test/case_create.py \
             ORM_ORU_test/orm_workflow.py \
-            ORM_ORU_test/oru_workflow.py
+            ORM_ORU_test/oru_workflow.py || TEST_STATUS=$?
+        copy_tcms_html_report "$API_ROOT/test-results/report.html" || TEST_STATUS=1
+        exit "$TEST_STATUS"
         ;;
     *)
         usage >&2

@@ -3,6 +3,26 @@
 Pytest based API checks for the configured Imaging Center modules. The API URLs,
 request details, and test cases are primarily defined in `config.json`.
 
+## Run all automation scripts
+
+See [Merge_Delete.sh_README.md](Merge_Delete.sh_README.md) for the complete step-by-step setup and usage procedure. See [Automation_Runner_History.md](Automation_Runner_History.md) for the creation and execution history.
+
+From the project root, run every `tests/test_*.py` module through `Merge_Delete.sh`:
+
+```bash
+./Merge_Delete.sh
+```
+
+The runner continues through every module and returns a failure exit code if any module fails. Optional pytest arguments are forwarded to each module:
+
+```bash
+./Merge_Delete.sh --collect-only -q
+./Merge_Delete.sh -k DEL_001
+PYTHON_BIN=.venv/bin/python ./Merge_Delete.sh -m 'not live'
+```
+
+Live modules require `UAT_API_TOKEN` and any module-specific environment variables in `.env` or the shell environment.
+
 ## Setup
 
 From the project root, create and activate a virtual environment, then install
@@ -123,13 +143,13 @@ share a case store. The example IDs are disabled until `disposable` is set to
 three pairs; `DEL_004` requires no case. Invalid-ID and authentication tests
 need valid guard cases for checking that the cases remain unchanged.
 
-The Delete Case test reads `IC Modules/.env`: use `UAT_API_TOKEN` for both PHP
-and C# API requests. Set `IC_MODULES_DELETE_EXPIRED_TOKEN` only when running
+The Delete Case test reads `Ic-Automation_Api/.env`: use `UAT_API_TOKEN` for
+both PHP and C# API requests. Set `UAT_DELETE_EXPIRED_TOKEN` only when running
 the expired-token test. Do not put tokens in the case configuration. From the
-workspace root, run:
+`Ic-Automation_Api` directory, run:
 
 ```bash
-"$HOME/.venvs/ic-modules-api-testing/bin/python" -m pytest -c IC_Modules/pytest.ini -p IC_Modules.conftest "IC Modules/tests/Delete_case.py" --run-live -v --tb=short
+"$HOME/.venvs/ic-modules-api-testing/bin/python" -m pytest tests/test_Delete_case.py --run-live -v --tb=short --swagger-html=reports/Delete_case.html
 ```
 
 Live tests delete configured UAT cases. Select a scenario with `-k DEL_001`
@@ -140,18 +160,14 @@ response body. Authentication values and token query parameters are redacted.
 Future `test_*.py` modules discovered by this pytest project use the same
 per-file report plugin; call `capture_response(request.node, response, backend)`
 for each received API response to include its request and response details.
-The `IC Modules` project report also captures mocked HTTP exchanges in offline
+The legacy project report also captures mocked HTTP exchanges in offline
 Delete Case checks, including endpoint URL, redacted headers, status, and response.
-When using `IC Modules/pytest.ini`, it is written to
-`IC Modules/reports/Delete_case.html`.
+The report is written to `Ic-Automation_Api/reports/Delete_case.html` when
+`--swagger-html=reports/Delete_case.html` is used.
 
-Unassigned Delete Case scenarios check both configured cases against both the PHP and C#
-worklists before the request and verify membership again afterward. Successful
-deletions must remove the case; rejected requests must leave it present. The
-endpoint, pagination parameters, and scenario mapping are in
-`DELETE_CASE_WORKLISTS` and `DELETE_CASE_WORKLIST_SCENARIOS` in `config.json`.
-Other workflows retain their existing checks; add their verified worklist
-endpoints and scenario mappings before using the same membership check.
+Delete Case scenarios use the IDs configured in `DELETE_CASE_INPUTS`. They use
+case-detail API observations before and after the request to verify the expected
+state; worklist endpoints are not used to select or verify cases.
 
 
 DELETE CASE 
@@ -186,3 +202,11 @@ Each API (PHP and C#) is covered by these 24 live test cases:
 23	DEL_024_POST	POST method handling
 24	DEL_024_PUT	PUT method handling
 Each listed test exercises both APIs. The performance test runs three case samples for each API; that’s still one pytest test case per API.
+
+
+cd Ic-Automation_Api
+python3 -m pytest tests/test_Delete_case.py -v --tb=short
+
+
+cd "/home/docpanel/Automation/Semaa/API Testing/IC/Ic-Automation_Api"
+python3 -m pytest 'tests/test_Delete_case.py::test_delete_case[DEL_001-unassigned]' -v --tb=short

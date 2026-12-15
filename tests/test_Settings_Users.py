@@ -3,7 +3,6 @@
 import copy
 import json
 import os
-import random
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,12 +11,46 @@ import requests
 from dotenv import load_dotenv
 
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
-    CONFIG = json.load(config_file)["CONFIG"]
+    _config_file = json.load(config_file)
+CONFIG = _config_file["CONFIG"]
+_LIVE_SETTINGS = _config_file["LIVE_CASE_INPUTS"].get("settings", {})
+if _LIVE_SETTINGS.get("test_emails"):
+    CONFIG["settings_users"]["test_emails"] = _LIVE_SETTINGS["test_emails"]
+if _LIVE_SETTINGS.get("search_test_emails"):
+    CONFIG["settings_users"]["search_test_emails"] = _LIVE_SETTINGS["search_test_emails"]
+if _LIVE_SETTINGS.get("test_cases"):
+    CONFIG["settings_users"]["test_cases"] = _LIVE_SETTINGS["test_cases"]
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 SETTINGS = CONFIG["settings_users"]
 NEWLY_ADDED_USER_EMAIL = None
+pytestmark = pytest.mark.live
+
+
+@pytest.fixture
+def api_activity(request):
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(call):
+        calls.append(call)
+
+    def append_response_message(message):
+        if not calls:
+            raise RuntimeError("Cannot add a response message before an API call.")
+        current = calls[-1].get("response_message", "")
+        calls[-1]["response_message"] = f"{current}\n{message}" if current else message
+
+    def append_inputs(inputs):
+        if not calls:
+            raise RuntimeError("Cannot add inputs before an API call.")
+        calls[-1].setdefault("inputs", {}).update(inputs)
+
+    add_call.append_response_message = append_response_message
+    add_call.append_inputs = append_inputs
+    add_call.calls = calls
+    return add_call
 
 
 @pytest.fixture(autouse=True)
@@ -236,7 +269,7 @@ def configured_test_email():
         return email
     candidates = SETTINGS["test_emails"]
     assert candidates, "Configure test_emails or set SETTINGS_USERS_TEST_EMAIL"
-    return random.choice(candidates)
+    return candidates[0]
 
 
 @pytest.mark.parametrize(
@@ -333,7 +366,7 @@ def test_add_user_with_registered_email(
         "No user email was found in the admin list; the duplicate-registration "
         "request was not sent."
     )
-    email = random.choice(registered_emails)
+    email = registered_emails[0]
     record_property("duplicate_email", email)
     before_count = sum(
         1 for row in before_rows
@@ -486,7 +519,7 @@ def test_search_user(test_case_id, test_case, settings_user_context, record_prop
             )
         ]
         assert existing_values, "No configured search candidate exists in the IC user list"
-        search_value = random.choice(existing_values)
+        search_value = existing_values[0]
         matches = [
             row for row in rows if isinstance(row, dict)
             and str(row.get(search_field, "")).casefold() == search_value.casefold()
@@ -742,7 +775,7 @@ def test_delete_user(test_case_id, test_case, settings_user_context, record_prop
             "No configured disposable test user was found in the IC user list; "
             "delete request was not sent."
         )
-        target = random.choice(existing_targets)
+        target = existing_targets[0]
         target_id = user_id_from(target)
         append_activity_inputs(api_activity, {"user_id": target_id})
         payload = render_config(SETTINGS["delete_payload"], {"user_id": target_id})

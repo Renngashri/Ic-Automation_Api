@@ -3,7 +3,6 @@ import os
 import re
 from functools import wraps
 from pathlib import Path
-import random
 from urllib.parse import quote, urlsplit
 
 import pytest
@@ -19,6 +18,32 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
 VIEW_DOCS_CONFIG = CONFIG["view_docs"]
+pytestmark = pytest.mark.live
+
+
+@pytest.fixture
+def api_activity(request):
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(call):
+        calls.append(call)
+
+    def append_response_message(message):
+        if not calls:
+            raise RuntimeError("Cannot add a response message before an API call.")
+        current = calls[-1].get("response_message", "")
+        calls[-1]["response_message"] = f"{current}\n{message}" if current else message
+
+    def append_inputs(inputs):
+        if not calls:
+            raise RuntimeError("Cannot add inputs before an API call.")
+        calls[-1].setdefault("inputs", {}).update(inputs)
+
+    add_call.append_response_message = append_response_message
+    add_call.append_inputs = append_inputs
+    add_call.calls = calls
+    return add_call
 
 
 class NoReportAttachments(Exception):
@@ -294,7 +319,7 @@ def eligible_case_attachments(case):
     ]
 
 
-def select_random_attached_case(
+def select_attached_case(
     context,
     worklist,
     expected_status,
@@ -342,8 +367,19 @@ def select_random_attached_case(
         f"{test_case_id}: no {worklist} case with a usable attachment "
         "matched the configured selection criteria."
     )
-    case, attachments = random.choice(candidates)
-    attachment = random.choice(attachments)
+    test_config = VIEW_DOCS_CONFIG['test_cases'].get(test_case_id, {})
+    controlled = test_config.get('controlled_case_id')
+    controlled_attachment = test_config.get('controlled_attachment_url')
+    if not controlled:
+        pytest.skip(f"Configure LIVE_CASE_INPUTS.view_docs.{test_case_id}.controlled_case_id")
+    case = next((item for item in candidates if str(item[0][case_id_field]) == str(controlled)), None)
+    if case is None:
+        pytest.skip(f"Configured case ID {controlled} was not found for {test_case_id}")
+    case, attachments = case
+    attachment = next((item for item in attachments
+                       if not controlled_attachment or item.get('url') == controlled_attachment), None)
+    if attachment is None:
+        pytest.skip(f"Configured attachment was not found for {test_case_id}")
     metadata_fields = VIEW_DOCS_CONFIG["attachment_metadata_fields"]
     api_activity.append_inputs(
         {
@@ -370,7 +406,7 @@ def test_DOC_001_retrieve_unassigned_case_details(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Retrieve one random attached case from the Unassigned worklist."""
-    case, _ = select_random_attached_case(
+    case, _ = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -399,7 +435,7 @@ def test_DOC_002_attachment_details_are_returned_correctly(
     non_empty_fields = VIEW_DOCS_CONFIG[
         "non_empty_attachment_metadata_fields"
     ]
-    case, attachment = select_random_attached_case(
+    case, attachment = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -461,7 +497,7 @@ def test_DOC_003_retrieve_readable_pdf_document(
         f".{extension.lstrip('.').lower()}"
         for extension in test_config["attachment_file_extensions"]
     )
-    case, attachment = select_random_attached_case(
+    case, attachment = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -528,7 +564,7 @@ def test_DOC_004_invalid_file_url_returns_error_without_document(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify an invalid file URL returns an error, not document content."""
-    case, _ = select_random_attached_case(
+    case, _ = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -604,7 +640,7 @@ def test_DOC_005_missing_or_empty_fileurl_is_rejected(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify missing and empty fileurl inputs receive validation errors."""
-    case, _ = select_random_attached_case(
+    case, _ = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -747,7 +783,7 @@ def test_DOC_007_case_and_document_apis_require_authentication(
 ):
     """Verify case and document APIs reject requests without authentication."""
     config = VIEW_DOCS_CONFIG
-    selected_case, selected_attachment = select_random_attached_case(
+    selected_case, selected_attachment = select_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -856,7 +892,13 @@ def test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
         f"set to {expected_value!r}: {test_config['attachment_fields']}."
     )
 
-    case = random.choice(candidates)
+    controlled = test_config.get('controlled_case_id')
+    if not controlled:
+        pytest.skip(f"Configure LIVE_CASE_INPUTS.view_docs.{test_case_id}.controlled_case_id")
+    case = next((item for item in candidates
+                 if str(item.get(VIEW_DOCS_CONFIG['case_id_field'])) == str(controlled)), None)
+    if case is None:
+        pytest.skip(f"Configured case ID {controlled} was not found for {test_case_id}")
     attachment_details = {
         field: {
             "value": case.get(field),

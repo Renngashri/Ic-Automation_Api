@@ -29,6 +29,19 @@ TEST_CASES = [
 ]
 
 
+@pytest.fixture
+def api_activity(request):
+    """Collect API activity for this test and expose it to report hooks."""
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(activity):
+        calls.append(activity)
+
+    add_call.calls = calls
+    return add_call
+
+
 def make_payload(test_config):
     category_config = ASSIGN_CONFIG["categories"][test_config["category"]]
     case_inputs = {
@@ -36,6 +49,8 @@ def make_payload(test_config):
         for key, value in test_config["case"].items()
         if key != "worklist"
     }
+    if "worklist" in test_config["case"] and "case_status" not in case_inputs:
+        case_inputs["case_status"] = test_config["case"]["worklist"]
     case_payload = {
         **ASSIGN_CONFIG["case_defaults"],
         "assign_overflow_type": category_config["assign_overflow_type"],

@@ -113,16 +113,24 @@ class CaseTypeAPI:
         self.report_item = report_item
 
     def request(self, method, case_id, *, authenticated=True, capture=True, **kwargs):
-        base_url = os.getenv(self.config['base_url_env'], '').strip()
+        base_url_env = self.config.get('base_url_env')
+        base_url = (
+            os.getenv(base_url_env, '').strip() if base_url_env else ''
+        ) or self.config.get('base_url', '').strip()
         if not base_url:
-            pytest.fail(f'Set {self.config["base_url_env"]} in the environment')
+            pytest.fail(
+                f'Configure base_url or base_url_env for the {self.backend} API'
+            )
+        detail_path = self.config.get(
+            'detail_path', CASE_TYPE_CONFIG['detail_path']
+        ).format(case_id=case_id)
         headers = {'Accept': 'application/json'}
         if authenticated:
             headers['Authorization'] = f'Bearer {self.token}'
         try:
             response = self.session.request(
                 method,
-                base_url.rstrip('/') + CASE_TYPE_CONFIG['detail_path'].format(case_id=case_id),
+                base_url.rstrip('/') + detail_path,
                 headers=headers,
                 timeout=CASE_TYPE_CONFIG['timeout_seconds'],
                 allow_redirects=False,

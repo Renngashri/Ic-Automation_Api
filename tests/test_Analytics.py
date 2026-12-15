@@ -24,6 +24,14 @@ def analytics_session():
     session.close()
 
 
+@pytest.fixture
+def api_activity(request):
+    """Collect request/response details for the API report plugin."""
+    calls = []
+    request.node.api_activity = calls
+    return calls.append
+
+
 ANALYTICS_CASES = []
 for case_number, (endpoint, endpoint_config) in enumerate(
     ANALYTICS["endpoints"].items(),
@@ -79,7 +87,7 @@ def test_analytics_endpoint(
         record_property("endpoint", endpoint)
         record_property("request_url", url)
         record_property("request_error", str(exc))
-        return
+        pytest.fail(f"{case_id} request failed: {type(exc).__name__}: {exc}")
 
     try:
         response_body = response.text
@@ -98,3 +106,13 @@ def test_analytics_endpoint(
     record_property("endpoint", endpoint)
     record_property("request_url", url)
     record_property("http_status", response.status_code)
+
+    expected_status = ANALYTICS["expected_status"]
+    assert response.status_code == expected_status, (
+        f"{case_id} returned HTTP {response.status_code}; expected {expected_status}. "
+        f"Response: {response_body[:500]}"
+    )
+    try:
+        response.json()
+    except ValueError:
+        pytest.fail(f"{case_id} returned HTTP {response.status_code} with non-JSON response")

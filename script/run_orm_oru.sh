@@ -53,7 +53,7 @@ case "$1" in
     tests)
         "$PYTHON" -m pytest -p swagger_report -p no:cacheprovider \
             -c /dev/null --rootdir=. --browser chromium \
-            --output=test-results/artifacts -q \
+            --output=test-results/ORM_oru_results/history/artifacts -q \
             ORM_ORU_test/case_create.py \
             ORM_ORU_test/orm_workflow.py \
             ORM_ORU_test/oru_workflow.py

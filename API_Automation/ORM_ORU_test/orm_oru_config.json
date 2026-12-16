@@ -2,27 +2,27 @@
   "paths": {
     "Sample_studies_path": "Studies Folder",
     "Anonymized_studies_targetpath": "Anonymized_studies",
-    "OUTPUT_RESULT_PATH": "../test-results/ORM_ORU"
+    "OUTPUT_RESULT_PATH": "../test-results/ORM_oru_results"
   },
   "workflow_input": [
     {
-      "Patient_MRN": "PID_12DEC01",
-      "Patient_Name": "PN_12DEC01",
-      "Patient_Accession": "ACN_12DEC01",
+      "Patient_MRN": "PID_16DEC010",
+      "Patient_Name": "PN_16DEC010",
+      "Patient_Accession": "ACN_16DEC010",
       "HL7_Order": "Before",
       "oru_check": "Before"
     },
     {
-      "Patient_MRN": "PID_12DEC02",
-      "Patient_Name": "PN_12DEC02",
-      "Patient_Accession": "ACN_12DEC02",
+      "Patient_MRN": "PID_16DEC11",
+      "Patient_Name": "PN_16DEC11",
+      "Patient_Accession": "ACN_16DEC11",
       "HL7_Order": "After",
       "oru_check": "After"
     },
     {
-      "Patient_MRN": "PID_12DEC03",
-      "Patient_Name": "PN_12DEC03",
-      "Patient_Accession": "ACN_12DEC03",
+      "Patient_MRN": "PID_16DEC12",
+      "Patient_Name": "PN_16DEC12",
+      "Patient_Accession": "ACN_16DEC12",
       "HL7_Order": "Simultaneous",
       "oru_check": "Simultaneous"
     }

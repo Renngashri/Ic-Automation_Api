@@ -43,7 +43,7 @@ cd "$API_ROOT"
 run_analytics_tests() {
     "$PYTHON" -m pytest -p swagger_report -p no:cacheprovider \
         -c /dev/null --rootdir=. --browser chromium \
-        --output=test-results/artifacts "$@" -s
+        --output=test-results/Analytics_result/artifacts "$@" -s
 }
 
 case "$MODE" in

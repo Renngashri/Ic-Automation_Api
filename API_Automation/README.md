@@ -160,7 +160,7 @@ reports are ignored by Git.
 From `API_Automation` with the environment activated:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts --collect-only -q
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts --collect-only -q
 ```
 
 This checks test discovery and imports without executing test bodies or updating
@@ -176,19 +176,19 @@ suitable test accounts and data before running those scenarios.
 ### Run the complete suite
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts
 ```
 
 For terminal progress and shorter failure messages:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts -v -s --tb=short
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts -v -s --tb=short
 ```
 
 ### Run one test file
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v -s --tb=short
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v -s --tb=short
 ```
 
 ### Analytics API tests
@@ -216,22 +216,28 @@ format. Set each dashboard in `EXPORT_WORKLIST_DASHBOARDS` to `True` or
 Run Analytics tests from the `API_Automation` root:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts Analytics_test -s
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts Analytics_test/accession_checker.py -s
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts Analytics_test/export_worklist.py -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/Analytics_result/artifacts Analytics_test -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/Analytics_result/artifacts Analytics_test/accession_checker.py -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/Analytics_result/artifacts Analytics_test/export_worklist.py -s
 ```
 
 Reports are stored in the shared `test-results/` directory; Analytics has its
-own `test-results/Analytics_test/report.html`. The accession checker report
+own `test-results/Analytics_result/report.html`. The accession checker report
 contains case summaries grouped by dashboard status and No DICOM. Treat its
 identifiers as sensitive.
+The Export Worklist tab includes each dashboard's request URL, query parameters,
+HTTP status and redacted response body, including unsuccessful API responses.
+It also shows consolidated case counts for the selected export dashboards and
+date filters. The total sums exported rows across dashboards; failed or skipped
+requests show unavailable counts rather than zero.
+Offline export helper checks run normally but do not appear in the live report.
 
 ### Case-assignment API scenarios
 
 Run the case-assignment scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/assign_case.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/assign_case.py -v -s
 ```
 
 ASN_005, ASN_006, ASN_009–ASN_013 and ASN_016 send assignment requests to the
@@ -264,7 +270,7 @@ requirement such as a missing valid PMT code.
 Run the Add Time scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_addtime.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_addtime.py -v -s
 ```
 
 TAT_001–TAT_003 send one- and five-hour requests and verify the
@@ -291,7 +297,7 @@ requests persist changes.
 Run the SetPriority scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_setpriority.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_setpriority.py -v -s
 ```
 
 The tests fetch up to 500 cases from the PHP Completed dashboard for
@@ -315,7 +321,7 @@ override the nonexistent-ID value.
 Run the report comparison scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_viewreport.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_viewreport.py -v -s
 ```
 
 RPT_001–RPT_005 retrieve report data for case `2044622` from the PHP and C#
@@ -334,7 +340,7 @@ validation scenarios make read-only GET requests. These tests use
 Run the download comparison scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_downloadallreports.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_downloadallreports.py -v -s
 ```
 
 DLR_001–DLR_005 verify that both APIs return download URLs for one Completed
@@ -367,7 +373,7 @@ and require `BEARER_TOKEN`.
 Run the PHP/C# settings comparison scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_turnaroundtme.py -v -rs
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_turnaroundtme.py -v -rs
 ```
 
 TAT_001–TAT_005, TAT_007, and TAT_010–TAT_012 cover retrieval,
@@ -408,7 +414,7 @@ The case-detail endpoint does not expose these Due In values in the inspected
 responses, so this scenario uses the Posted endpoint for readback. Run it with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_turnaroundtme.py -k TAT_013 -v -s --tb=short
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_turnaroundtme.py -k TAT_013 -v -s --tb=short
 ```
 
 ### Cancel-addendum API scenarios
@@ -416,7 +422,7 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 Run the cancellation scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_canceladdendum.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_canceladdendum.py -v -s
 ```
 
 These scenarios issue state-changing POST requests and are enabled by default
@@ -459,7 +465,7 @@ CAN_011 verifies authentication rejection using a configured existing case.
 Run the addendum-request scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_requestaddendum.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_requestaddendum.py -v -s
 ```
 
 ADD_001–ADD_005 submit valid requests and compare API responses and saved data.
@@ -487,7 +493,7 @@ nonexistent-case and invalid-radiologist IDs can be overridden with
 Run the add-radiologist scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_addradiologists.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_addradiologists.py -v -s
 ```
 
 RADP_001–RADP_005 cover adding a valid radiologist with empty and non-empty
@@ -531,7 +537,7 @@ defaults with `ADD_RADIOLOGIST_NONEXISTENT_CASE_ID` and
 Run the hold-status scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_hold_case.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_hold_case.py -v -s
 ```
 
 Configure comma-separated, unique Ready To Assign case numbers in
@@ -550,7 +556,7 @@ and `HOLD_COMMENTS`.
 Run the modality-list scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_modality_dropdown.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_modality_dropdown.py -v -s
 ```
 
 The module checks PHP worklist and DICOM modality lists, the C# DICOM list,
@@ -562,7 +568,7 @@ missing PHP `type` behavior, and authentication rejection.
 Run the state-list scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_statedropdown.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_statedropdown.py -v -s
 ```
 
 STATE_001–STATE_007 compare PHP and C# USA state data; STATE_008 checks another
@@ -576,7 +582,7 @@ different supported country code is needed. The tests require `BEARER_TOKEN`.
 Run the body-part scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_bodypart.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_bodypart.py -v -s
 ```
 
 The module compares PHP and C# body-part names, IDs, counts, response structure,
@@ -592,7 +598,7 @@ verifies their data remains consistent.
 Run the read-type scenarios with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_readtype.py -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_readtype.py -v -s
 ```
 
 RT_001–RT_008 compare PHP and C# read-type values, IDs, eligible counts,
@@ -645,12 +651,12 @@ Replace the file path in the command with the module you want to run.
 ### Select scenarios by name or ID
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_login_api.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_move_to_rta.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_split_case.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_case_instructions.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_documents.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_login_api.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_move_to_rta.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_case_instructions.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_documents.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
 Move to RTA uses API request contexts only: it does not open a browser, log in
@@ -674,13 +680,13 @@ fail for missing input. There is no random selection, case reuse, or fallback.
 To run one named test directly:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py::test_WR_001_refresh_unassigned_tab_count -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py::test_WR_001_refresh_unassigned_tab_count -v
 ```
 
 To preview Split Case selections without issuing split POST requests:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_split_case.py --split-select-only -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py --split-select-only -v -s
 ```
 
 ### Show the browser during UI tests
@@ -688,7 +694,7 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 Browser tests run headless by default. On a desktop, add `--headed`:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_open_in_new_tab.py --headed -v -s
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_open_in_new_tab.py --headed -v -s
 ```
 
 ### Run without activating the environment
@@ -696,19 +702,34 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 For a local environment:
 
 ```bash
-.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v
+.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v
 ```
 
 For the existing parent environment:
 
 ```bash
-../.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v
+../.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v
 ```
 
 ## 7. View reports and artifacts
 
-- HTML execution report: `test-results/report.html`.
-- Playwright output directory: `test-results/artifacts/`.
+- Report chooser: `test-results/report.html`.
+- IC Modules API: `test-results/ic_modules_API_results/report.html`.
+- Analytics: `test-results/Analytics_result/report.html`.
+- ORM/ORU workflows: `test-results/ORM_oru_results/report.html` (Case Create, ORM, ORU tabs).
+  Every run refreshes all three tabs with that stage's requests, responses and validation results.
+  Stage outcomes are independent: a later ORU failure does not mark successful case creation as failed.
+  Disabled stages show SKIPPED; stages blocked before execution show NOT RUN. Submitted requests
+  awaiting validation show ACCEPTED. Timestamped HTML/Excel history is retained in `history/`.
+  Open only `ORM_oru_results/report.html`; supporting files and logs stay under `history/`.
+  ORM/ORU offline pytest evidence is saved in `.report-checks/orm_oru.html`.
+- Each suite updates its own report and preserves the other two. Offline report
+  checks are saved separately in `.report-checks/report.html`, outside `test-results/`.
+- Each test Python file in the selected suite has its own tab, including files
+  that were not executed. Unexecuted tabs show zero results and an explicit
+  message; totals include only results from the current run. Helper files such
+  as `input_data.py` and `ui_login.py` are not report tabs.
+- Playwright artifacts: the selected suite folder’s `artifacts/` directory; offline checks use `.report-checks/artifacts/`.
 - Screenshots captured by individual tests appear in the report where supported.
 
 On Linux, open the report after execution:
@@ -717,8 +738,12 @@ On Linux, open the report after execution:
 xdg-open test-results/report.html
 ```
 
-You can also open the HTML file directly in a browser. Each actual test run writes
-to the same report path; collection-only checks leave the previous report intact.
+You can also open any suite HTML file directly in a browser. Collection-only
+checks leave existing reports intact. A missing suite report starts with its file
+tabs and zero executed results until that suite runs. Standalone ORM/ORU workflow
+runs retain their timestamped HTML and Excel reports and refresh the matching tab in
+`test-results/ORM_oru_results/report.html`. Only the three suite folders are created
+inside `test-results/`; artifacts are kept inside their suite folder.
 The self-contained Swagger-style report supports filtering/search and expandable
 HTTP requests, response status/body, input payloads, failure/skip reasons and real
 screenshots. Credentials are redacted. Bodies over 20,000 characters are labelled
@@ -816,7 +841,7 @@ Case detail refresh scenarios REF_001–REF_015 are in `IC_modules_API_tests/tes
 Run them from this folder with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_case_detail.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_case_detail.py -v
 ```
 
 They compare PHP and C# case detail responses, check dashboard settings and OST
@@ -843,7 +868,7 @@ Worklist tab-count scenarios WR_001–WR_010 are in `IC_modules_API_tests/test_t
 from this folder with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v
 ```
 
 They compare Unassigned, Completed and all shared worklist counts and verify
@@ -864,7 +889,7 @@ Worklist case-search and dashboard-refresh checks WL_001–WL_012 are in
 `IC_modules_API_tests/test_search_for_anything.py`. Run them from this folder with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_search_for_anything.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_search_for_anything.py -v
 ```
 
 These scenarios retrieve PHP worklist rows for Unassigned, Ready to Assign,
@@ -887,7 +912,7 @@ authentication.
 
 ### Dashboard settings (CLR)
 
-Run `python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_clear.py -v`. CLR_001–CLR_015 update and read
+Run `python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_clear.py -v`. CLR_001–CLR_015 update and read
 back dashboard preferences, test validation/authentication and check isolation
 between users. `CLEAR_CONFIG` contains the primary user, sorting inputs and second
 user. Both configured users need existing dashboard preferences. CLR_006 uses the
@@ -900,7 +925,7 @@ Study information scenarios STUDY_001–STUDY_015 are in
 `IC_modules_API_tests/test_edit_study_information.py`. Run them from this folder with:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_edit_study_information.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_edit_study_information.py -v
 ```
 
 Set only the case number in `IC_modules_API_tests/input_data.py` under `STUDY_INFORMATION_CONFIG`
@@ -932,7 +957,7 @@ case GET API after saving them. No browser login is required for these scenarios
 ### Open documents (OPEN)
 
 Open-document tests OPEN_001–OPEN_006 and OPEN_008 are in `IC_modules_API_tests/test_open_in_new_tab.py`. From
-this folder run `python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_open_in_new_tab.py -v -s --tb=short`.
+this folder run `python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_open_in_new_tab.py -v -s --tb=short`.
 Configure `OPEN_DOCUMENT_CONFIG` in `IC_modules_API_tests/input_data.py`: the supplied getfilecontent
 request uses the user-confirmed POST method with JSON `fileurl` (GET returned 405);
 set `reference_location` to `query` if the
@@ -1146,10 +1171,10 @@ Equivalent direct-script commands:
   python3 oru_workflow.py
 
 Offline regression tests only (no live APIs), from the API_Automation root:
-  python3 -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts -q ORM_ORU_test
+  python3 -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ORM_oru_results/artifacts -q ORM_ORU_test
 
 Workflow reports and generated outputs use the shared folder:
-  ../test-results/ORM_ORU/
+  ../test-results/ORM_oru_results/
 
 To run CASE CREATION ONLY, leave both `HL7_Order` and `oru_check` blank/null
 in the `workflow_input` rows in `orm_oru_config.json`, then run the case

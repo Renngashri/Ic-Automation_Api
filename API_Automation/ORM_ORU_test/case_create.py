@@ -6,6 +6,8 @@ if __name__ == "__main__":
     sys.modules.setdefault("case_create", sys.modules[__name__])
 
 import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from report_layout import SUITE_FOLDERS, prepare_layout, write_workflow_report
 
 import io
 import json
@@ -141,14 +143,94 @@ def run_timing_summary(run_timing):
     }
 
 
-def write_results_html(results, destination, run_timing=None):
-    """Write atomically after every row; report renders offline without dependencies."""
+def stage_api(call):
+    """Group submission endpoints, keeping persisted-field checks shared."""
+    path = urlsplit(str(call.get('url', ''))).path.lower()
+    if path.endswith(('/hl7_request', '/update_orm_matched_state')):
+        return 'orm'
+    if path.endswith(('/post_report', '/admin/filter')):
+        return 'oru'
+    if 'get_case_routung_details' in path or '/docpanel-platformworkspace-api/api/v2/case/' in path:
+        return 'validation'
+    return 'case'
+
+
+def stage_results(results, stage):
+    """Report each stage's own outcome, independently of later workflow errors."""
+    projected = []
+    for row in results:
+        item = dict(row)
+        enabled = (row.get('Case Mode') != 'Existing' if stage == 'case' else
+                   row.get('Order Type' if stage == 'orm' else 'ORU Type') not in
+                   (None, '', 'No ORM', 'No ORU'))
+        calls = [call for call in row.get('_api_calls', [])
+                 if stage_api(call) == stage or (enabled and stage != 'case' and stage_api(call) == 'validation')]
+        item['_api_calls'] = calls
+        status = row.get('_stage_status', {}).get(stage)
+        if status is None:
+            # Old reports have no explicit stage progress. Infer only from
+            # captured evidence; never transfer another stage's failure.
+            response_key = {'case': 'Case create response', 'orm': 'ORM Response', 'oru': 'ORU Response'}[stage]
+            response = row.get(response_key)
+            attempted = any(stage_api(call) == stage and not urlsplit(str(call.get('url', ''))).path.endswith('update_orm_matched_state') for call in calls)
+            failed = any(call.get('error') or isinstance(call.get('status_code'), int) and call['status_code'] >= 400 for call in calls if stage_api(call) == stage)
+            if not enabled:
+                status = 'SKIPPED'
+            elif failed:
+                status = 'FAIL'
+            elif row.get('Execution Status') == 'PASS' and response not in (None, '', 'Not called'):
+                status = 'PASS'
+            elif attempted:
+                status = 'ACCEPTED'
+            else:
+                status = 'NOT RUN'
+        validation_key = {'orm': 'ORM Field Validation', 'oru': 'ORU Display Name Validation'}.get(stage)
+        validation = str(row.get(validation_key) or '')
+        if status == 'ACCEPTED' and row.get('Execution Status') == 'PASS':
+            status = 'PASS'
+        if enabled and status in ('PASS', 'ACCEPTED') and validation_key:
+            if validation == 'Successfully updated':
+                status = 'PASS'
+            elif validation and not validation.startswith(('Not checked', 'Skipped')):
+                status = 'FAIL'
+            elif row.get('Execution Status') != 'PASS':
+                status = 'ACCEPTED'
+        dashboard = str(row.get('Dashboard Validation') or '')
+        if stage == 'orm' and status in ('PASS', 'ACCEPTED') and dashboard and not dashboard.startswith(('PASS', 'Skipped', 'Not checked')):
+            status = 'FAIL'
+        if stage == 'oru' and str(row.get('ORU Job Status') or '').upper() in ('FAILED', 'FAILURE', 'ERROR'):
+            status = 'FAIL'
+        item['Execution Status'] = status
+        item['Error Details'] = row.get('_stage_errors', {}).get(stage, '')
+        if status == 'FAIL' and not item['Error Details']:
+            validation_error = validation if validation and validation != 'Successfully updated' and not validation.startswith(('Skipped', 'Not checked')) else ''
+            dashboard_error = dashboard if dashboard and not dashboard.startswith(('PASS', 'Skipped', 'Not checked')) else ''
+            item['Error Details'] = ((row.get('ORU Job Check Error') if stage == 'oru' else dashboard_error if stage == 'orm' else '')
+                                     or validation_error or 'This stage failed. Review its API responses and validation results.')
+        item['Validation Details'] = {
+            'Stage': {'case': 'Case Create', 'orm': 'ORM', 'oru': 'ORU'}[stage],
+            'Outcome': status,
+            'Response': row.get({'case': 'Case create response', 'orm': 'ORM Response', 'oru': 'ORU Response'}[stage]),
+        }
+        item['Total API Response Time (seconds)'] = api_response_timing_summary(calls)[1]
+        projected.append(item)
+    return projected
+
+
+def render_results_html(results, run_timing=None, stage=None):
+    """Render a full workflow or a stage without writing report files."""
     passed = sum(row.get('Execution Status') == 'PASS' for row in results)
     failed = sum(row.get('Execution Status') == 'FAIL' for row in results)
     timing = run_timing_summary(run_timing)
     cards = []
     checks = ('Case Mode', 'Case Update Validation', 'ORM Field Validation', 'ORU Display Name Validation',
               'ORM Matched State', 'Expected Dashboard', 'Routing Status', 'Dashboard Validation', 'ORU Job ID', 'ORU Job Status', 'ORU Job Checked At', 'ORU Job Check Error')
+    if stage:
+        checks = {
+            'case': ('Case Mode', 'Case create response'),
+            'orm': ('Order Type', 'Status Code', 'ORM Response', 'ORM Field Validation', 'ORM Matched State', 'Expected Dashboard', 'Routing Status', 'Dashboard Validation'),
+            'oru': ('ORU Type', 'ORU Status Code', 'ORU Response', 'ORU Display Name Validation', 'ORU Job ID', 'ORU Job Status', 'ORU Job Checked At', 'ORU Job Check Error'),
+        }[stage]
     for row in results:
         status = str(row.get('Execution Status', 'UNKNOWN'))
         label = str(row.get('Case Number') or 'Not created')
@@ -215,11 +297,35 @@ document.getElementById('collapse').onclick=()=>document.querySelectorAll('detai
             .replace('@@RUN_DURATION@@', _text(timing['duration']))
             .replace('@@REQUEST_DURATION@@', _text(timing['request_duration']))
             .replace('@@CARDS@@', ''.join(cards)))
+    if stage:
+        label = {'case': 'Case Create', 'orm': 'ORM', 'oru': 'ORU'}[stage]
+        html = html.replace('Workflow API Report', label + ' API Report').replace(
+            'Case creation, ORM, ORU and persisted-field validation',
+            label + ' requests, responses and validation results. Shared case lookup calls support validation.')
+        html = html.replace('<option>FAIL</option>', '<option>FAIL</option><option>ACCEPTED</option><option>SKIPPED</option><option>NOT RUN</option>')
+        html = html.replace('<div class="stat">Failed<b>' + str(failed) + '</b></div>',
+                            '<div class="stat">Failed<b>' + str(failed) + '</b></div><div class="stat">Other outcomes<b>' + str(len(results) - passed - failed) + '</b></div>')
+        html = html.replace('Workflow PASS requires enabled validation checks to match.',
+                            'PASS means this stage succeeded. ACCEPTED means submitted but validation is incomplete. SKIPPED means disabled or an existing case was reused. NOT RUN means execution stopped before this stage.')
+    return html
+
+
+def write_results_html(results, destination, run_timing=None):
+    """Persist the full run and refresh all three stage tabs after every row."""
+    html = render_results_html(results, run_timing)
     os.makedirs(os.path.dirname(os.path.abspath(destination)), exist_ok=True)
     temporary = str(destination) + '.tmp'
     with open(temporary, 'w', encoding='utf-8') as stream:
         stream.write(html)
     os.replace(temporary, destination)
+    match = re.match(r'^(case|orm|oru)_execution_results_', os.path.basename(destination))
+    if match:
+        report_folder = os.path.dirname(os.path.abspath(destination))
+        if os.path.basename(report_folder) == 'history':
+            report_folder = os.path.dirname(report_folder)
+        reports = {stage: render_results_html(stage_results(results, stage), run_timing, stage)
+                   for stage in ('case', 'orm', 'oru')}
+        write_workflow_report(report_folder, reports=reports)
 
 
 _REPORT_API_CALLS = None
@@ -546,9 +652,11 @@ WORKFLOW_INPUT = config.get("workflow_input", [])
 
 OUTPUT_RESULT_PATH = paths_config.get(
     "OUTPUT_RESULT_PATH",
-    "../test-results/ORM_ORU",
+    "../test-results/ORM_oru_results",
 )
 OUTPUT_RESULT_PATH = configured_path(OUTPUT_RESULT_PATH)
+if os.path.basename(OUTPUT_RESULT_PATH) == SUITE_FOLDERS['ORM_ORU_test']:
+    prepare_layout(os.path.dirname(OUTPUT_RESULT_PATH))
 ensure_dir(OUTPUT_RESULT_PATH)
 
 ic_id = api_config.get("ic_id", "")
@@ -560,6 +668,7 @@ DICOM_PATIENT_BIRTH_DATE = normalize_dicom_birth_date(dicom_config.get("Date_of_
 
 CASE_DETAILS_EXCEL = os.path.join(
     OUTPUT_RESULT_PATH,
+    "history",
     runtime_config.get("HL7_CASE_DETAILS_EXCEL", runtime_config.get("CASE_DETAILS_EXCEL", "hl7_order_execution_summary.xlsx"))
 )
 REQUEST_TIMEOUT = int(runtime_config.get("REQUEST_TIMEOUT", 180))
@@ -614,7 +723,7 @@ assert AVAILABLE_MODALITIES, "AVAILABLE_MODALITIES missing or empty in orm_oru_c
 # LOG FILES
 # ============================================================
 
-LOG_DIR = os.path.join(OUTPUT_RESULT_PATH, "logs")
+LOG_DIR = os.path.join(OUTPUT_RESULT_PATH, "history", "logs")
 RUN_TIMESTAMP = datetime.now().strftime("%Y%m%d_%H%M%S")
 MAIN_LOG_FILE = os.path.join(LOG_DIR, "test_hl7_order_flow_{}.log".format(RUN_TIMESTAMP))
 API_RESPONSE_LOG_FILE = os.path.join(LOG_DIR, "hl7_order_api_responses_{}.jsonl".format(RUN_TIMESTAMP))
@@ -2279,14 +2388,8 @@ def verify_case_updates(row, created_case_id, case_number, orm_capture, report_c
             time.sleep(min(wait_seconds, remaining, 60))
 
 def configure_workflow_entrypoint(rows, entrypoint):
-    """Disable the other integration when running a dedicated ORM or ORU entrypoint."""
-    if entrypoint == "orm":
-        for row in rows:
-            row["oru_order"] = "No ORU"
-    elif entrypoint == "oru":
-        for row in rows:
-            row["hl7_order"] = "No ORM"
-    elif entrypoint != "case":
+    """Validate the entrypoint; the configured row controls enabled integrations."""
+    if entrypoint not in ("case", "orm", "oru"):
         raise ValueError("entrypoint must be 'case', 'orm', or 'oru'")
     return rows
 
@@ -2294,8 +2397,7 @@ def configure_workflow_entrypoint(rows, entrypoint):
 def run_case_workflow(entrypoint="case"):
     """Create or reuse a case and run each integration enabled by its CSV column.
 
-    The dedicated ORM and ORU entrypoints disable the other integration;
-    the general case entrypoint honors both CSV columns.
+    Every entrypoint honors both configured integration columns.
     Existing reuses the case matched by CSV MRN/accession and skips all DICOM work.
     Before, After and Simultaneous retain the case-creation timing behavior.
     """
@@ -2316,7 +2418,7 @@ def run_case_workflow(entrypoint="case"):
     # Retain every previous run, including failed runs. A random run ID also
     # prevents collisions between concurrent runs or identical clock readings.
     run_id = "{}_{}".format(datetime.now().strftime("%Y%m%d_%H%M%S_%f"), uuid.uuid4().hex)
-    report_path = os.path.join(OUTPUT_RESULT_PATH, "{}_execution_results_{}.xlsx".format(entrypoint, run_id))
+    report_path = os.path.join(OUTPUT_RESULT_PATH, "history", "{}_execution_results_{}.xlsx".format(entrypoint, run_id))
     html_report_path = os.path.splitext(report_path)[0] + ".html"
     results = []
     _REPORT_API_CALLS = []
@@ -2327,6 +2429,8 @@ def run_case_workflow(entrypoint="case"):
             applied_orm_state = apply_orm_matched_state(orm_settings_capture)
         except Exception as error:
             results.append({"S.No": 0, "Case Number": "Setup", "Execution Status": "FAIL",
+                            "_stage_status": {'case': 'NOT RUN', 'orm': 'FAIL', 'oru': 'NOT RUN'},
+                            "_stage_errors": {'orm': str(error)},
                             "Error Details": str(error), "_api_calls": list(_REPORT_API_CALLS)})
             _REPORT_API_CALLS = None
             run_timing["end"] = datetime.now().astimezone()
@@ -2360,6 +2464,12 @@ def run_case_workflow(entrypoint="case"):
         order_type = row["hl7_order"]
         oru_order = row["oru_order"]
         existing_case = uses_existing_case(row)
+        stage_status = {
+            'case': 'SKIPPED' if existing_case else 'NOT RUN',
+            'orm': 'SKIPPED' if order_type == 'No ORM' else 'NOT RUN',
+            'oru': 'SKIPPED' if oru_order == 'No ORU' else 'NOT RUN',
+        }
+        stage_errors = {}
         logging.info(
             "Starting row=%s MRN=%s ORM=%s ORU=%s",
             index, row["patient_mrn"], order_type, oru_order,
@@ -2374,15 +2484,40 @@ def run_case_workflow(entrypoint="case"):
 
             def send_orm():
                 nonlocal orm_response, orm_status, response_message
-                orm_response = send_hl7_request(row, studies, order_timing, orm_capture)
-                orm_status = orm_response.get("_http_status_code", "")
-                response_message = get_hl7_response_message(orm_response)
-                assert_hl7_order_updated(orm_response)
+                try:
+                    orm_response = send_hl7_request(row, studies, order_timing, orm_capture)
+                    orm_status = orm_response.get("_http_status_code", "")
+                    response_message = get_hl7_response_message(orm_response)
+                    assert_hl7_order_updated(orm_response)
+                    stage_status['orm'] = 'ACCEPTED'
+                except Exception as error:
+                    stage_status['orm'] = 'FAIL'
+                    stage_errors['orm'] = str(error)
+                    raise
 
             def send_oru():
                 nonlocal report_response
-                report_response = send_report_request(row, report_timing, report_capture)
-                assert_report_post_updated(report_response)
+                try:
+                    report_response = send_report_request(row, report_timing, report_capture)
+                    assert_report_post_updated(report_response)
+                    stage_status['oru'] = 'ACCEPTED'
+                except Exception as error:
+                    stage_status['oru'] = 'FAIL'
+                    stage_errors['oru'] = str(error)
+                    raise
+
+            def create_case_with_status():
+                try:
+                    result = create_case(studies, create_capture)
+                    if is_same_study_already_assigned_response(result):
+                        raise AssertionError('Case not created: {}'.format(get_create_case_response_message(result)))
+                    extract_case_id_and_case_number(result)
+                    stage_status['case'] = 'PASS'
+                    return result
+                except Exception as error:
+                    stage_status['case'] = 'FAIL'
+                    stage_errors['case'] = str(error)
+                    raise
 
             integrations = [("ORM", order_type, send_orm), ("ORU", oru_order, send_oru)]
 
@@ -2417,7 +2552,7 @@ def run_case_workflow(entrypoint="case"):
                 simultaneous = [(name, send) for name, timing, send in integrations if timing == "Simultaneous"]
                 if simultaneous:
                     with ThreadPoolExecutor(max_workers=1 + len(simultaneous)) as pool:
-                        futures = {pool.submit(create_case, studies, create_capture): "CASE"}
+                        futures = {pool.submit(create_case_with_status): "CASE"}
                         for name, send in simultaneous:
                             futures[pool.submit(send)] = name
                         errors = []
@@ -2431,7 +2566,7 @@ def run_case_workflow(entrypoint="case"):
                     if errors:
                         raise RuntimeError(" | ".join(errors))
                 else:
-                    create_response = create_case(studies, create_capture)
+                    create_response = create_case_with_status()
 
                 if is_same_study_already_assigned_response(create_response):
                     raise AssertionError("Case not created: {}".format(get_create_case_response_message(create_response)))
@@ -2463,6 +2598,8 @@ def run_case_workflow(entrypoint="case"):
                 "S.No": index,
                 "_patient_mrn": row["patient_mrn"],
                 "_api_calls": list(_REPORT_API_CALLS),
+                "_stage_status": dict(stage_status),
+                "_stage_errors": dict(stage_errors),
                 "Case Number": str(case_number),
                 "Case Mode": "Existing" if existing_case else "Create",
                 "Order Type": order_type,
@@ -2512,6 +2649,7 @@ def run_case_workflow(entrypoint="case"):
     failures = sum(1 for item in results if item["Execution Status"] == "FAIL")
     write_stdout("HTML report: {} | Rows: {} | Failed: {}".format(html_report_path, len(results), failures))
     write_stdout("Excel report: {}".format(report_path))
+    write_stdout("Tabbed report: {}".format(os.path.join(OUTPUT_RESULT_PATH, 'report.html')))
     return results, report_path
 
 

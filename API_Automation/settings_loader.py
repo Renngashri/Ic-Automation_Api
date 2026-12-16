@@ -14,7 +14,7 @@ NAVIGATION_TIMEOUT = 90000
 VIEWPORT = {'width': 1600, 'height': 1000}
 RESULTS_DIR = PROJECT_ROOT / 'test-results'
 HTML_REPORT = RESULTS_DIR / 'report.html'
-ARTIFACTS_DIR = RESULTS_DIR / 'artifacts'
+ARTIFACTS_DIR = RESULTS_DIR / 'ic_modules_API_results' / 'artifacts'
 HTML_RESULT_COLUMNS = (
     ('actual_status_code', 'Actual Status Code'),
     ('expected_status', 'Expected Status'),

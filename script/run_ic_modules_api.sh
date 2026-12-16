@@ -48,4 +48,4 @@ fi
 cd "$API_ROOT"
 "$PYTHON" -m pytest -p swagger_report -p no:cacheprovider \
     -c /dev/null --rootdir=. --browser chromium \
-    --output=test-results/artifacts "$TEST_TARGET" -v -s --tb=short
+    --output=test-results/ic_modules_API_results/artifacts "$TEST_TARGET" -v -s --tb=short

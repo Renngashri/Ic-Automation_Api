@@ -3,22 +3,23 @@
 Pytest based API checks for the configured Imaging Center modules. The API URLs,
 request details, and test cases are primarily defined in `config.json`.
 
-## Run all automation scripts
+## Run Delete Case tests
 
-See [Merge_Delete.sh_README.md](Merge_Delete.sh_README.md) for the complete step-by-step setup and usage procedure. See [Automation_Runner_History.md](Automation_Runner_History.md) for the creation and execution history.
+See [Delete.sh_README.md](Delete.sh_README.md) for the complete step-by-step setup and usage procedure. See [Automation_Runner_History.md](Automation_Runner_History.md) for the creation and execution history.
 
-From the project root, run all tests in one pytest session:
+From the project root, run the Delete Case test module:
 
 ```bash
-./Merge_Delete.sh
+./script/Delete.sh
 ```
 
-The runner discovers and executes every `test_*.py` file under the project, including newly added files, and writes the consolidated report to `reports/All_Modules.html`. The report has an **All Modules** tab and a counted tab for each test module; selecting a tab filters the cases while keeping the results in the same report. If modules are run in separate pytest commands, the report retains the latest results for each module and replaces that module's prior results when it runs again. It keeps this consolidated report as the only HTML file in `reports/`. Optional pytest arguments are forwarded to pytest:
+The runner executes `tests/test_Delete_case.py` and forwards optional pytest arguments:
 
 ```bash
-./Merge_Delete.sh --collect-only -q
-./Merge_Delete.sh -k DEL_001
-PYTHON_BIN=.venv/bin/python ./Merge_Delete.sh -m 'not live'
+./script/Delete.sh --collect-only -q
+./script/Delete.sh -k DEL_001
+./script/Delete.sh --run-live --swagger-html=reports/Delete_case.html
+PYTHON_BIN=.venv/bin/python ./script/Delete.sh -m 'not live'
 ```
 
 You can also run pytest directly from this directory with `python3 -m pytest`;
@@ -223,3 +224,6 @@ python3 -m pytest tests/test_Analytics.py
 can u display only "AssertionError: " part under 'Failure details' in html report always? update it
 
 update the html report with display only "AssertionError: " part under 'Failure details' always? update it.
+
+
+~/Automation/Semaa/API Testing/IC/Ic-Automation_Api$ python3 -m pytest -v -s --run-live tests/test_Delete_case.py

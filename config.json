@@ -45,10 +45,10 @@
           "note": "Scenario: send the case ID as a string and verify the request is rejected while the case remains unchanged. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -58,10 +58,10 @@
           "note": "Scenario: send a negative case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -71,10 +71,10 @@
           "note": "Scenario: send case ID zero and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -84,10 +84,10 @@
           "note": "Scenario: send a decimal case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -95,12 +95,12 @@
       "DEL_009": [
         {
           "note": "Scenario: send an excessively large case ID and verify the request is rejected without changing a case. Configure suitable disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -108,12 +108,12 @@
       "DEL_010": [
         {
           "note": "Scenario: send DELETE without an authentication token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -121,12 +121,12 @@
       "DEL_011": [
         {
           "note": "Scenario: send DELETE with an invalid token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -134,12 +134,12 @@
       "DEL_012": [
         {
           "note": "Scenario: send DELETE with an expired token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs and a valid expired-token setting before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
@@ -147,12 +147,12 @@
       "DEL_013": [
         {
           "note": "Scenario: delete an assigned case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for cases in the assigned state.",
-          "disposable": false,
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "inprogress"
           }
         }
@@ -160,7 +160,7 @@
       "DEL_014": [
         {
           "note": "Scenario: delete an in-progress case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for cases in progress.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262891
           },
@@ -173,7 +173,7 @@
       "DEL_015": [
         {
           "note": "Scenario: delete a completed case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for completed cases.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262894
           },
@@ -186,7 +186,7 @@
       "DEL_017": [
         {
           "note": "Scenario: delete a case with attachments and verify the configured deletion behavior. Before each run, use fresh, distinct disposable PHP and C# case IDs with attachments.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -199,7 +199,7 @@
       "DEL_018": [
         {
           "note": "Scenario: delete a case containing multiple studies and verify the configured deletion behavior. Before each run, use fresh, distinct disposable PHP and C# case IDs with multiple studies.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -212,7 +212,7 @@
       "DEL_020": [
         {
           "note": "Scenario: compare PHP and C# DELETE responses for equivalent behavior. Configure suitable disposable case IDs for both backends before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -225,7 +225,7 @@
       "DEL_021_success": [
         {
           "note": "Scenario: compare PHP and C# response behavior when DELETE succeeds. Use fresh, distinct disposable case IDs before each run because successful deletion removes the cases.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -238,7 +238,7 @@
       "DEL_021_error": [
         {
           "note": "Scenario: compare PHP and C# response behavior when DELETE is rejected, and verify the cases remain unchanged. Configure disposable case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -251,7 +251,7 @@
       "DEL_023": [
         {
           "note": "Scenario: measure DELETE performance across the configured sample count. Configure a separate fresh, distinct disposable case pair for each sample before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -261,7 +261,7 @@
           }
         },
         {
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -271,7 +271,7 @@
           }
         },
         {
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -284,7 +284,7 @@
       "DEL_024_GET": [
         {
           "note": "Scenario: send GET to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -297,7 +297,7 @@
       "DEL_024_POST": [
         {
           "note": "Scenario: send POST to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -310,7 +310,7 @@
       "DEL_024_PUT": [
         {
           "note": "Scenario: send PUT to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },

@@ -43,6 +43,8 @@ def _collect_all_test_result(item, report):
     """Capture a completed pytest item for the consolidated report."""
     if Path(str(item.path)).resolve() == Path(__file__).resolve():
         return
+    if item.get_closest_marker('omit_from_html_report'):
+        return
 
     phases = _ALL_TEST_REPORT_PHASES.setdefault(item.nodeid, {})
     phases[report.when] = report

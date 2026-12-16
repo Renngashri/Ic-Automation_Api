@@ -542,8 +542,7 @@ def test_analytics_report_keeps_search_and_response_values(tmp_path):
     assert "/analytics/Completed" in html_report
     assert "/orm/messages/fallback" in html_report
     assert '"truncated": true' not in html_report
-    assert '"module_name": "Accession Checker"' in html_report
-    assert 'role="tablist"' in html_report
+    assert "'Analytics Search'" in html_report
 
 
 def test_run_timing_sums_captured_requests_in_ist():

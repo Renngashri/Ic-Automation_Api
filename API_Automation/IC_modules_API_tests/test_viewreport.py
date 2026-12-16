@@ -443,6 +443,10 @@ def request_missing_auth(playwright, backend, case_number):
         api.dispose()
 
 
+def request_report_without_case(api, backend):
+    endpoint = PHP_REPORT_URL if backend == "php" else CSHARP_REPORT_URL
+    response = checked_api_call(api.get,endpoint.format(case_number=""), allow_empty=True, allow_business_errors=True, max_redirects=5)
+    return response, response_json_or_none(response)
 
 
 def walk_dicts(value):
@@ -744,8 +748,44 @@ def test_RPT_007_nonexistent_case_number(report_api, record_property):
     )
 
 
+def test_RPT_008_missing_case_number(report_api, record_property):
+    results = {}
+    for backend in ("php", "csharp"):
+        response, body = request_report_without_case(report_api, backend)
+        assert_not_found_or_empty(
+            response,
+            body,
+            f"{backend.upper()} missing-case-number report",
+        )
+        assert not case_numbers_in_reports(body), (
+            f"{backend.upper()} returned report data when case number was omitted"
+        )
+        results[backend] = response.status
+    record_property("http_statuses", json.dumps(results, sort_keys=True))
+    record_property(
+        "expected_result",
+        "Both APIs rejected or returned an empty result for a missing case number",
+    )
 
 
+def test_RPT_009_non_numeric_case_number(report_api, record_property):
+    results = {}
+    for backend in ("php", "csharp"):
+        response, body = fetch_negative_case(report_api, backend, "abc")
+        assert_not_found_or_empty(
+            response,
+            body,
+            f"{backend.upper()} nonnumeric-case-number report",
+        )
+        assert not case_numbers_in_reports(body), (
+            f"{backend.upper()} returned unrelated report data for nonnumeric input"
+        )
+        results[backend] = response.status
+    record_property("http_statuses", json.dumps(results, sort_keys=True))
+    record_property(
+        "expected_result",
+        "Both APIs rejected or returned an empty result for nonnumeric case number",
+    )
 
 
 def test_RPT_010_missing_authentication(playwright, record_property):

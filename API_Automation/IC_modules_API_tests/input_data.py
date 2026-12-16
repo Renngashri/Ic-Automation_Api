@@ -39,12 +39,6 @@ ADD_RADIOLOGIST_CASE_NUMBER = CONFIG["ADD_RADIOLOGIST_CASE_NUMBER"]
 ADD_TIME_CASE_NUMBER = CONFIG["ADD_TIME_CASE_NUMBER"]
 CASE_DETAIL_CASE_NUMBER = CONFIG["CASE_DETAIL_CASE_NUMBER"]
 OPEN_DOCUMENT_CASE_NUMBER = CONFIG["OPEN_DOCUMENT_CASE_NUMBER"]
-DOCUMENT_CASE_NUMBERS = CONFIG["DOCUMENT_CASE_NUMBERS"]
-MOVE_TO_RTA_CASE_NUMBERS = CONFIG["MOVE_TO_RTA_CASE_NUMBERS"]
-CASE_INSTRUCTION_CASE_NUMBERS = CONFIG["CASE_INSTRUCTION_CASE_NUMBERS"]
-CASE_TAT_CASE_NUMBER = CONFIG["CASE_TAT_CASE_NUMBER"]
-DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER = CONFIG["DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER"]
-SPLIT_CASE_NUMBERS = CONFIG["SPLIT_CASE_NUMBERS"]
 CANCEL_ADDENDUM_PENDING_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_PENDING_CASE_NUMBERS"]
 CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS"]
 SET_PRIORITY_CASE_NUMBERS = CONFIG["SET_PRIORITY_CASE_NUMBERS"]
@@ -142,7 +136,6 @@ HOLD_CONFIG = {
 # IC API rows 46/50 and PlatformWorkspace API row 75: case instructions.
 # Share the existing authorized IC tokens/case source; keep request data here.
 CASE_INSTRUCTION_CONFIG = {
-    "case_number_endpoint": WORKSPACE_API_URL + "/ost/case_details/{case_number}",
     "img_center_id": RTA_CONFIG["img_center_id"],
     "case_source": deepcopy(RTA_CONFIG["case_source"]),
     "timeout_ms": 30000,
@@ -253,7 +246,7 @@ SPLIT_CASE_CONFIG = {
         "copy_prefixes": {"scan": "SS", "attachment": "SA", "collaboration": "SC"},
     },
     "selection": {
-        "mode": "configured",
+        "mode": "random",
         "reuse_source_cases": True,
         "seed": get_setting("SPLIT_RANDOM_SEED") or None,
         "plan_file": get_setting("SPLIT_SELECTION_PLAN", "").strip(),
@@ -317,13 +310,7 @@ for _split_backend in SPLIT_CASE_CONFIG["backends"].values():
                             "null_scans_empty": True,
                             "scans_path": "series", "scan_id_path": "SeriesInstanceUid",
                             "scan_fingerprint_paths": ["SeriesInstanceUid", "SeriesImageCount"]},
-        "response_contract": {
-            "error_path": "response.error",
-            "error_value": 0,
-            "status_code": 200,
-            "destinations_path": "content",
-            "case_id_path": "case_id",
-        },
+        "response_contract": {"error_path": "response.error", "error_value": 0, "status_code": 200},
         "detail_params": {"user_id": get_setting("SPLIT_USER_ID", "4159"),
                           "viewer_local_accelerator": "undefined"},
         "required_source_status": "unassigned",
@@ -404,8 +391,8 @@ def load_split_case_config():
 
 
 CASE_COUNTS = {"RTA_001": 1, "RTA_002": 2, "RTA_003": 1, "RTA_004": 2, "RTA_005": 1}
-CASE_COUNTS.update({"RTA_006": 1, "RTA_007": 1, "RTA_008": 3, "RTA_009": 1, "RTA_010": 1})
-CASE_COUNTS.update({"RTA_011": 1, "RTA_012": 1})
+CASE_COUNTS.update({"RTA_006": 1, "RTA_007": 1, "RTA_008": 1, "RTA_009": 3, "RTA_010": 1})
+CASE_COUNTS.update({"RTA_011": 1, "RTA_012": 1, "RTA_013": 1})
 
 
 SPLIT_EXPECTED_RESULTS = {

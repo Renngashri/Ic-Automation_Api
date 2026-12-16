@@ -1,9 +1,10 @@
-"""WR_001–WR_010: compare IC worklist tab counts through PHP and C# APIs only.
+"""WR_001–WR_010: compare IC worklist tab counts across PHP, C# and the UI.
 
 Run from this folder:
-    ../.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. IC_modules_API_tests/test_total_rows.py -v
+    ../.venv/bin/python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_total_rows.py -v
 
-Override WORKLIST_IC_USER_ID or WORKLIST_NONEXISTENT_USER_ID in this folder's .env or
+Override WORKLIST_IC_USER_ID, WORKLIST_EMPTY_USER_ID,
+WORKLIST_NONEXISTENT_USER_ID, or WORKLIST_UI_USER_ID in this folder's .env or
 process environment.
 """
 
@@ -15,10 +16,13 @@ pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
     BEARER_TOKEN,
+    IC_EMAIL,
+    IC_PASSWORD,
     MARKETPLACE_API_URL,
     WORKSPACE_API_URL,
     get_setting,
 )
+from ui_login import login_imaging_center
 
 
 # Response assertions are local to this API test module.
@@ -195,9 +199,11 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
 
 TIMEOUT_MS = 30000
 IC_USER_ID = get_setting("WORKLIST_IC_USER_ID", "4110").strip()
+EMPTY_USER_ID = get_setting("WORKLIST_EMPTY_USER_ID", "4323").strip()
 NONEXISTENT_USER_ID = get_setting(
     "WORKLIST_NONEXISTENT_USER_ID", "2147483647"
 ).strip()
+UI_USER_ID = get_setting("WORKLIST_UI_USER_ID", IC_USER_ID).strip()
 
 PHP_TAB_COUNT_URL = MARKETPLACE_API_URL + "/case/tab_count/imaging_center/{user_id}"
 CSHARP_TAB_COUNT_URL = (
@@ -213,6 +219,14 @@ EXPECTED_TABS = {
     "archived",
     "readytoassign",
     "onhold",
+}
+UI_TAB_LABELS = {
+    "unassigned": "Unassigned",
+    "readytoassign": "Ready to Assign",
+    "onhold": "On Hold",
+    "posted": "Posted",
+    "inprogress": "In Progress",
+    "completed": "Completed",
 }
 
 
@@ -319,6 +333,17 @@ def test_WR_003_retrieve_all_worklist_tab_counts(tab_count_api):
     assert_expected_response(php, csharp, label=lambda: ("PHP and C# worklist tab counts differ"))
 
 
+def test_WR_004_refresh_empty_worklist(tab_count_api):
+    if not EMPTY_USER_ID:
+        pytest.skip(
+            "Set WORKLIST_EMPTY_USER_ID to a valid IC user with an empty worklist"
+        )
+    php, csharp = compare_backend_counts(tab_count_api, EMPTY_USER_ID)
+    assert_expected_response(php, csharp, label=lambda: ("PHP and C# empty-worklist tab counts differ"))
+    nonzero = {tab: count for tab, count in php.items() if count != 0}
+    assert not nonzero, (
+        f"Expected zero counts for the configured empty worklist, got {nonzero}"
+    )
 
 
 def test_WR_005_nonexistent_user_id_follows_missing_user_behavior(tab_count_api):
@@ -442,15 +467,47 @@ def test_WR_009_compare_all_php_and_csharp_response_counts(tab_count_api):
     assert_expected_response(php, csharp, label=lambda: ("Mapped PHP and C# tab counts differ for the same IC user and unfiltered request"))
 
 
-def test_WR_010_refreshed_worklist_api_counts_match(
-    tab_count_api, record_property,
+def parse_displayed_tab_count(text, label):
+    normalized_text = " ".join(text.split())
+    prefix = re.compile(r"^" + re.escape(label) + r"(?:\s|$)", re.I)
+    assert prefix.search(normalized_text), (
+        f"Expected UI tab {label!r}, received {normalized_text!r}"
+    )
+    match = re.search(r"(?:[-:]\s*|\s+)(\d+)\s*$", normalized_text)
+    return int(match.group(1)) if match else 0
+
+
+def test_WR_010_refreshed_worklist_ui_counts_match_api(
+    tab_count_api, browser, record_property,
 ):
-    """Compare all counts on initial and refreshed API reads for the same IC."""
-    for phase in ("initial", "refreshed"):
-        php, csharp = compare_backend_counts(tab_count_api, IC_USER_ID)
-        assert_expected_response(
-            php, csharp,
-            label=lambda: f"PHP and C# {phase} worklist API counts differ",
+    if not IC_EMAIL or not IC_PASSWORD:
+        pytest.skip("Set IC_EMAIL and IC_PASSWORD for the worklist UI refresh test")
+    validate_user_id(UI_USER_ID, "WORKLIST_UI_USER_ID")
+
+    page = browser.new_page()
+    try:
+        login_imaging_center(page)
+        tabs = page.locator("a.tab-padding-left:visible")
+        assert tabs.count() > 0, (
+            f"IC worklist tabs did not load after login at {page.url}"
         )
-        record_property(f"{phase}_tab_counts", str(php))
-    record_property("expected_result", "PHP/C# worklist counts match on initial and refreshed API reads")
+        php, csharp = compare_backend_counts(tab_count_api, UI_USER_ID)
+        assert_expected_response(php, csharp, label=lambda: ("PHP and C# counts differ before checking the UI"))
+        texts = tabs.all_inner_texts()
+
+        checked = {}
+        for tab, label in UI_TAB_LABELS.items():
+            matching = [
+                text for text in texts
+                if re.match(r"^" + re.escape(label) + r"(?:\s|$)", " ".join(text.split()), re.I)
+            ]
+            if not matching:
+                continue
+            assert len(matching) == 1, f"UI contains duplicate {label} tabs"
+            displayed = parse_displayed_tab_count(matching[0], label)
+            assert_expected_response(displayed, php[tab], label=lambda: (f"UI {label} count {displayed} differs from API count {php[tab]}"))
+            checked[tab] = displayed
+        assert checked, "No supported worklist tabs were visible in the IC UI"
+        record_property("ui_tab_counts", str(checked))
+    finally:
+        page.close()

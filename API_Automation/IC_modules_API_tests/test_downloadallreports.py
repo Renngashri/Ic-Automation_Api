@@ -1,7 +1,9 @@
 """DLR_001–DLR_012: Download All Reports API response checks."""
 
 import json
+import random
 import re
+import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,7 +15,6 @@ from input_data import (
     BEARER_TOKEN,
     MARKETPLACE_API_URL,
     WORKSPACE_API_URL,
-    DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER,
     get_setting,
 )
 from settings_loader import TIMEOUT
@@ -203,7 +204,11 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
 
 PHP_DOWNLOAD_URL = MARKETPLACE_API_URL + "/case/download_reports/{user_id}/All/{case_numbers}"
 CSHARP_DOWNLOAD_URL = WORKSPACE_API_URL + "/case/download_reports/{user_id}/All/{case_numbers}"
+POSTED_CASE_LIST_URL = MARKETPLACE_API_URL + "/case/imaging_center/posted/{user_id}"
 USER_ID = get_setting("DOWNLOAD_ALL_REPORTS_USER_ID", "4110").strip()
+POSTED_DASHBOARD_USER_ID = get_setting(
+    "DOWNLOAD_ALL_REPORTS_POSTED_USER_ID", "4159"
+).strip()
 SINGLE_CASE_NUMBER = get_setting(
     "DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER", "2015462"
 ).strip()
@@ -214,6 +219,9 @@ MULTIPLE_CASE_NUMBERS = tuple(
     ).split(",")
     if value.strip()
 )
+NO_REPORT_CASE_NUMBER = get_setting(
+    "DOWNLOAD_ALL_REPORTS_NO_REPORT_CASE_NUMBER", ""
+).strip()
 INVALID_USER_ID = get_setting(
     "DOWNLOAD_ALL_REPORTS_INVALID_USER_ID", "0"
 ).strip()
@@ -270,18 +278,90 @@ def unauthenticated_download_api(playwright):
         context.dispose()
 
 
-def configured_invalid_case_number():
-    value = DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER
-    if not isinstance(value, str) or not value.strip().isdigit() or int(value.strip()) <= 0:
-        pytest.fail(
-            "Set DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER in ic_config.json "
-            "to one positive numeric case number confirmed not to exist",
-            pytrace=False,
-        )
-    number = value.strip()
-    if number in {SINGLE_CASE_NUMBER, *MULTIPLE_CASE_NUMBERS}:
-        pytest.fail("DOWNLOAD_ALL_REPORTS_INVALID_CASE_NUMBER must differ from configured valid case numbers", pytrace=False)
-    return number
+@pytest.fixture(scope="module")
+def posted_case_numbers(download_api):
+    """Fetch numeric case numbers from the Posted dashboard."""
+    if not POSTED_DASHBOARD_USER_ID.isdigit() or int(POSTED_DASHBOARD_USER_ID) <= 0:
+        pytest.fail("DOWNLOAD_ALL_REPORTS_POSTED_USER_ID must be positive and numeric")
+
+    token = BEARER_TOKEN.strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+
+    response = checked_api_call(download_api.get,
+        POSTED_CASE_LIST_URL.format(user_id=POSTED_DASHBOARD_USER_ID),
+        params={
+            "date_sort": "desc",
+            "limit": 5000,
+            "offset": 0,
+            "tag_order": "",
+            "fetch_sequence": "true",
+            "token": token,
+            "correlationId": str(uuid.uuid4()),
+        },
+        max_redirects=0,
+    )
+    assert response.status == 200, (
+        f"Posted dashboard returned HTTP {response.status}"
+    )
+
+    content_type = response.headers.get("content-type", "").lower()
+    if "text/event-stream" in content_type:
+        documents = []
+        data_lines = []
+        for line in response.text().splitlines() + [""]:
+            if not line:
+                data = "\n".join(data_lines).strip()
+                data_lines = []
+                if data and data != "[DONE]":
+                    try:
+                        documents.append(json.loads(data))
+                    except json.JSONDecodeError as error:
+                        pytest.fail(
+                            f"Posted dashboard returned invalid event JSON: {error}"
+                        )
+            elif line.startswith("data:"):
+                data_lines.append(line[5:].lstrip())
+    else:
+        try:
+            documents = [response.json()]
+        except ValueError as error:
+            pytest.fail(f"Posted dashboard returned invalid JSON: {error}")
+
+    case_numbers = set()
+    for document in documents:
+        for record in walk_dicts(document):
+            fields = {
+                normalized_key(key): value for key, value in record.items()
+            }
+            raw_number = fields.get("casenumber", fields.get("caseno"))
+            number = str(raw_number or "").strip()
+            if number.isdigit() and int(number) > 0:
+                case_numbers.add(number)
+
+    if not case_numbers:
+        pytest.skip("Posted dashboard returned no numeric case numbers")
+    return case_numbers
+
+
+def random_invalid_case_number(case_numbers):
+    """Alter a random Posted case number to a different number absent from the list."""
+    source = random.SystemRandom().choice(sorted(case_numbers))
+    candidates = set()
+    for index, digit in enumerate(source):
+        for replacement in "0123456789":
+            if replacement == digit:
+                continue
+            candidate = source[:index] + replacement + source[index + 1:]
+            if candidate[0] != "0" and candidate not in case_numbers:
+                candidates.add(candidate)
+    if candidates:
+        return random.SystemRandom().choice(sorted(candidates))
+
+    candidate = source + "0"
+    while candidate in case_numbers:
+        candidate += "0"
+    return candidate
 
 
 def get_download_url(body):
@@ -509,17 +589,30 @@ def test_DLR_005_verify_api_response_headers(multiple_case_downloads):
         )
 
 
+@pytest.mark.parametrize("backend", ("php", "csharp"))
+def test_DLR_006_response_when_report_data_is_unavailable(download_api, backend):
+    """A case with no report data must return an error, not a download URL."""
+    if not NO_REPORT_CASE_NUMBER:
+        pytest.skip(
+            "DLR_006 needs a Completed case with no downloadable report; set "
+            "DOWNLOAD_ALL_REPORTS_NO_REPORT_CASE_NUMBER to that case number"
+        )
+    result = request_download_response(
+        download_api, backend, (NO_REPORT_CASE_NUMBER,)
+    )
+    assert_no_report_download(result, backend, "no-report case")
 
 
 @pytest.mark.parametrize("backend", ("php", "csharp"))
 def test_DLR_007_response_for_invalid_case_number(
-    download_api, backend
+    download_api, posted_case_numbers, backend
 ):
-    """The configured nonexistent case number must not return a URL."""
-    invalid_case_number = configured_invalid_case_number()
+    """A random dashboard-derived invalid case number must not return a URL."""
+    invalid_case_number = random_invalid_case_number(posted_case_numbers)
     result = request_download_response(
         download_api, backend, (invalid_case_number,)
     )
+    assert invalid_case_number not in posted_case_numbers
     assert_no_report_download(result, backend, "invalid case number")
 
 

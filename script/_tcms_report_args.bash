@@ -40,3 +40,12 @@ copy_tcms_html_report() {
     mkdir -p -- "$(dirname -- "$TCMS_HTML_REPORT")"
     cp -- "$source" "$TCMS_HTML_REPORT"
 }
+
+run_api_tests() {
+    local target="$1"
+    shift
+    parse_tcms_report_args "$@" || return $?
+    export IC_REPORT_DESTINATION="${TCMS_HTML_REPORT:-${QA_HTML_REPORT:-}}"
+    exec "$PYTHON_BIN" -m pytest "$target" --run-live -v --tb=short \
+        --swagger-html=reports/All_Modules.html "${TCMS_PYTEST_ARGS[@]}" "${SCRIPT_ARGS[@]}"
+}

@@ -1238,6 +1238,14 @@ def pytest_sessionfinish(session, exitstatus):
                 old_report.unlink()
 
     written = [report_path] if all_test_results else []
+    if written:
+        destination = os.environ.get('IC_REPORT_DESTINATION')
+        if destination and Path(destination).resolve() != report_path.resolve():
+            output = Path(destination)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(report_path.read_bytes())
+            written.append(output)
+        print(f'API HTML report saved to {report_path}')
     setattr(config, '_written_report_paths', written)
 
 

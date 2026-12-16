@@ -30,16 +30,10 @@ if [[ ! -d "$API_ROOT/ORM_ORU_test" ]]; then
     exit 1
 fi
 
-if [[ -x "$API_ROOT/.venv/bin/python" ]]; then
-    PYTHON="$API_ROOT/.venv/bin/python"
-elif [[ -x "$WORKSPACE_ROOT/.venv/bin/python" ]]; then
-    PYTHON="$WORKSPACE_ROOT/.venv/bin/python"
-else
-    PYTHON="$(command -v python3 || true)"
-    if [[ -z "$PYTHON" ]]; then
-        printf 'Python 3 was not found. Install Python or create a project virtual environment.\n' >&2
-        exit 1
-    fi
+PYTHON="$API_ROOT/.venv/bin/python"
+if [[ ! -x "$PYTHON" ]]; then
+    printf 'Project virtual environment missing: %s\n' "$PYTHON" >&2
+    exit 1
 fi
 
 cd "$API_ROOT"

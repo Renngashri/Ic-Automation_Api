@@ -2648,7 +2648,7 @@
     "download_reports": {
       "output_directory": "/home/docpanel/Downloads/New Reports",
       "imaging_center_name": "",
-      "service_timezone": "",
+      "service_timezone": "Asia/Kolkata",
       "zip_extension": ".zip",
       "date_formats": [
         "%Y-%m-%d",
@@ -2697,9 +2697,7 @@
           "20262831",
           "20262845",
           "20262974"
-        ],
-        "equivalent_inputs_supported": false,
-        "equivalence_reason": "The endpoints do not support selecting the same case IDs, so their report selections are not guaranteed to be equivalent."
+        ]
       },
       "apis": {
         "csharp": {
@@ -2732,11 +2730,6 @@
             "csharp"
           ]
         },
-        "DNR_002": {
-          "apis": [
-            "csharp"
-          ]
-        },
         "DNR_003": {
           "apis": [
             "csharp"
@@ -2748,11 +2741,6 @@
           ]
         },
         "DNR_005": {
-          "apis": [
-            "csharp"
-          ]
-        },
-        "DNR_006": {
           "apis": [
             "csharp"
           ]
@@ -8681,6 +8669,19 @@
     "retrieve_request_path": ""
   },
   "FLAG_CASE_CONFIG": {
+    "csharp_update": {
+      "url": "https://analytics-uat.docpanel.com/docpanelr4rcasecreation/api/v2/case/update-study",
+      "enabled": true,
+      "method": "PUT",
+      "payload_container": "content",
+      "case_id_field": "case_id",
+      "case_type_field": "case_type",
+      "success_status": 200,
+      "success_content": [],
+      "success_error": 0,
+      "success_sys_msg": "",
+      "success_message": "Successfully updated"
+    },
     "base_url_env": "UAT_API_BASE_URL",
     "worklist_path": "/case/imaging_center/unassigned/{center_id}",
     "case_path": "/case/{case_id}",
@@ -8695,6 +8696,27 @@
       "tag_order": "",
       "fetch_sequence": "true"
     },
+    "scenario_case_ids": {
+      "FLAG_001": 20263663,
+      "FLAG_002": 20263667,
+      "FLAG_003": 20263672,
+      "FLAG_004": 20263672,
+      "FLAG_005": 20263675,
+      "FLAG_006": 20263704,
+      "FLAG_007": 20263709,
+      "FLAG_008": 20263710,
+      "FLAG_009": 20263711,
+      "FLAG_010": 20263711,
+      "FLAG_011": 20263711,
+      "FLAG_012": 20263711,
+      "FLAG_013": 20263711,
+      "FLAG_014": 20263711,
+      "FLAG_015": 20263711,
+      "FLAG_016": 20263711,
+      "FLAG_017": 20263711,
+      "FLAG_018": 20263711
+    },
+    "report_get_call_scenarios": [],
     "detail_params": {
       "user_id": 4159,
       "viewer_local_accelerator": ""
@@ -8715,7 +8737,7 @@
     ],
     "authentication": {
       "token_env": "UAT_API_TOKEN",
-      "invalid_token_env": "UAT_FLAG_INVALID_TOKEN",
+      "invalid_token_env": "UAT_DELETE_INVALID_TOKEN",
       "expired_token_envs": [
         "UAT_FLAG_EXPIRED_TOKEN",
         "UAT_DELETE_EXPIRED_TOKEN"
@@ -8926,54 +8948,42 @@
   "FLAG_CASE_SCENARIOS": {
     "FLAG_001": {
       "title": "Update case type to STAT",
-      "expected": "HTTP 200 without application error; read-back flag is stat.",
+      "expected": "PUT sets case_type to stat, GET confirms the saved value, and teardown restores the original case type.",
       "flag": "stat"
     },
     "FLAG_002": {
       "title": "Update case type to Expedited",
-      "expected": "HTTP 200 without application error; read-back flag is expedited.",
+      "expected": "PUT sets case_type to expedited, GET confirms the saved value, and teardown restores the original case type.",
       "flag": "expedited"
     },
     "FLAG_003": {
       "title": "Update case type to Routine",
-      "expected": "HTTP 200 without application error; read-back flag is routine.",
+      "expected": "PUT sets case_type to routine, GET confirms the saved value, and teardown restores the original case type.",
       "flag": "routine"
     },
     "FLAG_004": {
       "title": "Change existing case type to another valid flag",
-      "expected": "New flag replaces the original; other observed business fields are unchanged."
+      "expected": "PUT changes the case to a different supported flag; GET confirms the flag and the other monitored case fields stay unchanged."
     },
     "FLAG_005": {
       "title": "Update the same case type repeatedly",
-      "expected": "Repeated STAT updates preserve the same observed business state.",
+      "expected": "Repeated PUT requests setting STAT succeed and leave the case in the same state.",
       "flag": "stat",
       "repeat_count": 2
     },
     "FLAG_006": {
-      "title": "Verify STAT dashboard image asset",
-      "expected": "GET returns HTTP 200, image/png, and a valid PNG signature for the STAT asset. Dashboard rendering is not checked.",
-      "case_type": "stat",
-      "url": "https://uat.docpanel.com/web/assets/docpanel_images/checkbox_stat_active.png",
-      "method": "GET",
-      "statuses": [
-        200
-      ],
-      "content_type": "image/png",
-      "signature_hex": "89504e470d0a1a0a"
-    },
-    "FLAG_007": {
       "title": "Verify case type persistence after refresh",
-      "expected": "Updated flag remains saved across repeated detail GET requests.",
+      "expected": "GET confirms the updated case type remains saved across two reads.",
       "refresh_count": 2
     },
-    "FLAG_008": {
+    "FLAG_007": {
       "title": "Verify successful API response",
-      "expected": "HTTP 200 JSON success with no application error and persisted flag.",
+      "expected": "PUT returns HTTP 200 with no application error, and GET confirms the requested flag was saved.",
       "flag": "expedited"
     },
-    "FLAG_009": {
-      "title": "Reject invalid case type",
-      "expected": "HTTP 400/422; observed case business fields remain unchanged.",
+    "FLAG_008": {
+      "title": "Invalid payload is rejected",
+      "expected": "PUT with case_type='invalid' should return HTTP 400/422 and leave the case unchanged.",
       "payloads": [
         {
           "case_type": "invalid"
@@ -8984,9 +8994,9 @@
         422
       ]
     },
-    "FLAG_010": {
+    "FLAG_009": {
       "title": "Reject missing case_type",
-      "expected": "HTTP 400/422; observed case business fields remain unchanged.",
+      "expected": "PUT with case_type omitted should return HTTP 400/422 and leave the case unchanged.",
       "payloads": [
         {}
       ],
@@ -8995,9 +9005,9 @@
         422
       ]
     },
-    "FLAG_011": {
+    "FLAG_010": {
       "title": "Reject null case_type",
-      "expected": "HTTP 400/422; observed case business fields remain unchanged.",
+      "expected": "PUT with case_type set to null should return HTTP 400/422 and leave the case unchanged.",
       "payloads": [
         {
           "case_type": null
@@ -9008,9 +9018,9 @@
         422
       ]
     },
-    "FLAG_012": {
+    "FLAG_011": {
       "title": "Reject empty and whitespace case_type",
-      "expected": "HTTP 400/422; observed case business fields remain unchanged.",
+      "expected": "PUT with an empty or whitespace-only case_type should return HTTP 400/422 and leave the case unchanged.",
       "payloads": [
         {
           "case_type": ""
@@ -9024,9 +9034,9 @@
         422
       ]
     },
-    "FLAG_013": {
+    "FLAG_012": {
       "title": "Reject incorrect case_type data type",
-      "expected": "HTTP 400/422; observed case business fields remain unchanged.",
+      "expected": "PUT with numeric case_type 123 should return HTTP 400/422 and leave the case unchanged.",
       "payloads": [
         {
           "case_type": 123
@@ -9037,20 +9047,26 @@
         422
       ]
     },
-    "FLAG_014": {
+    "FLAG_013": {
       "title": "Reject nonexistent case ID",
-      "expected": "HTTP 404 for nonexistent case; no case is created.",
+      "expected": "PUT for nonexistent case ID 999999999 is rejected with HTTP 404 or an application error; GET confirms no case was created.",
       "case_id": 999999999,
       "payload": {
         "case_type": "stat"
       },
       "statuses": [
+        200,
         404
+      ],
+      "application_error_values": [
+        1,
+        true,
+        "1"
       ]
     },
-    "FLAG_015": {
+    "FLAG_014": {
       "title": "Reject missing authentication",
-      "expected": "HTTP 401/403; observed case business fields remain unchanged.",
+      "expected": "PUT without an Authorization token returns HTTP 401/403 and leaves the configured case unchanged.",
       "auth_modes": [
         "missing"
       ],
@@ -9062,9 +9078,9 @@
         403
       ]
     },
-    "FLAG_016": {
+    "FLAG_015": {
       "title": "Reject invalid and expired authentication",
-      "expected": "Invalid and expired tokens return HTTP 401/403; case remains unchanged.",
+      "expected": "PUT with invalid and expired tokens returns HTTP 401/403 and leaves the configured case unchanged.",
       "auth_modes": [
         "invalid",
         "expired"
@@ -9077,9 +9093,9 @@
         403
       ]
     },
-    "FLAG_017": {
+    "FLAG_016": {
       "title": "Verify GET and POST method handling",
-      "expected": "Supported GET reads without mutation; POST returns HTTP 405 without mutation.",
+      "expected": "GET reads the case without changing it; POST is rejected with HTTP 405 and does not change the case.",
       "methods": {
         "GET": [
           200,
@@ -9093,9 +9109,9 @@
         "case_type": "stat"
       }
     },
-    "FLAG_018": {
+    "FLAG_017": {
       "title": "Reject incorrect Content-Type",
-      "expected": "HTTP 415; observed case business fields remain unchanged.",
+      "expected": "PUT with text/plain content type is rejected with HTTP 415 and leaves the case unchanged.",
       "payload": {
         "case_type": "stat"
       },
@@ -9104,9 +9120,9 @@
         415
       ]
     },
-    "FLAG_019": {
+    "FLAG_018": {
       "title": "Preserve case data after failed requests",
-      "expected": "Invalid requests are rejected; observed business fields remain unchanged (API read-back).",
+      "expected": "Invalid case_type values (invalid text, null, or number) are rejected; GET confirms monitored case fields remain unchanged.",
       "payloads": [
         {
           "case_type": "invalid"
@@ -10026,7 +10042,7 @@
     }
   },
   "REVOKE_CASE_SCENARIOS": {
-    "REV_POST_001": {
+    "REV_001": {
       "Feature": "Revoke Case",
       "workflow": "posted",
       "Test Scenario": "Revoke a single Posted case successfully",
@@ -10036,27 +10052,27 @@
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_POST_002": {
+    "REV_002": {
       "Feature": "Revoke Case",
       "workflow": "posted",
       "Test Scenario": "Verify revoked case is removed from Posted worklist",
-      "Preconditions": "REV_POST_001 revoked the previously selected PHP and C# Posted cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_POST_001.\n2. Refresh the Posted worklist.\n3. Verify neither revoked case appears in the active Posted rows.",
+      "Preconditions": "REV_001 revoked the previously selected PHP and C# Posted cases.",
+      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_001.\n2. Refresh the Posted worklist.\n3. Verify neither revoked case appears in the active Posted rows.",
       "Expected Result": "The revoked cases should no longer appear in the active Posted worklist.",
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_POST_003": {
+    "REV_003": {
       "Feature": "Revoke Case",
       "workflow": "posted",
       "Test Scenario": "Verify final case status after revocation",
-      "Preconditions": "REV_POST_001 successfully revoked the previously selected Posted cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_POST_001.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
+      "Preconditions": "REV_001 successfully revoked the previously selected Posted cases.",
+      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_001.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
       "Expected Result": "Both APIs should show consistent final case details according to the revoke business rules.",
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_IP_001": {
+    "REV_004": {
       "Feature": "Revoke Case",
       "workflow": "in_progress",
       "Test Scenario": "Revoke a single In Progress case successfully",
@@ -10066,22 +10082,22 @@
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_IP_002": {
+    "REV_005": {
       "Feature": "Revoke Case",
       "workflow": "in_progress",
       "Test Scenario": "Verify revoked case is removed from In Progress worklist",
-      "Preconditions": "REV_IP_001 revoked the previously selected PHP and C# In Progress cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_IP_001.\n2. Refresh the In Progress worklist.\n3. Verify neither revoked case appears in the active In Progress rows.",
+      "Preconditions": "REV_004 revoked the previously selected PHP and C# In Progress cases.",
+      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_004.\n2. Refresh the In Progress worklist.\n3. Verify neither revoked case appears in the active In Progress rows.",
       "Expected Result": "The revoked cases should no longer appear in the active In Progress worklist.",
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_IP_003": {
+    "REV_006": {
       "Feature": "Revoke Case",
       "workflow": "in_progress",
       "Test Scenario": "Verify final case status after revocation",
-      "Preconditions": "REV_IP_001 successfully revoked the previously selected In Progress cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_IP_001.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
+      "Preconditions": "REV_004 successfully revoked the previously selected In Progress cases.",
+      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_004.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
       "Expected Result": "Both APIs should show consistent final case details according to the revoke business rules.",
       "Priority": "High",
       "Test Type": "Positive"

@@ -32,6 +32,19 @@ def _assertion_error_summary(report):
     return _assertion_error_text(getattr(report, 'longreprtext', ''))
 
 
+def _omit_response_content_lists(value):
+    """Remove potentially large content arrays from report response bodies."""
+    if isinstance(value, dict):
+        return {
+            key: _omit_response_content_lists(child)
+            for key, child in value.items()
+            if not (key.casefold() == 'content' and isinstance(child, list))
+        }
+    if isinstance(value, list):
+        return [_omit_response_content_lists(child) for child in value]
+    return value
+
+
 def pytest_configure(config):
     config._swagger_results = getattr(config, '_swagger_results', {})
     config._all_test_results = []
@@ -71,6 +84,9 @@ def _collect_all_test_result(item, report):
         if parameter_id:
             title = f'{title} · {parameter_id}'
     activity = []
+    is_flag_case = Path(str(item.path)).name == 'test_flag_case.py'
+    is_revoke_case = Path(str(item.path)).name == 'test_revoke_case.py'
+    show_flag_gets = properties.get('show_get_calls', False)
     for call_data in getattr(item, 'api_activity', []) or []:
         if not isinstance(call_data, dict):
             continue
@@ -94,23 +110,74 @@ def _collect_all_test_result(item, report):
             'response_body': raw_body,
             'inputs': safe_body(call_data.get('inputs', {})),
         })
-    if not activity:
+    if is_flag_case and not activity:
+        for response in getattr(item, '_api_responses', []) or []:
+            if not isinstance(response, dict):
+                continue
+            method = str(response.get('method', 'GET')).upper()
+            if method == 'GET' and not show_flag_gets:
+                continue
+            raw_body = response.get('response_body') or response.get('body') or ''
+            try:
+                parsed_body = json.loads(raw_body) if isinstance(raw_body, str) else raw_body
+            except (TypeError, ValueError):
+                parsed_body = None
+            if parsed_body is not None:
+                parsed_body = _omit_response_content_lists(parsed_body)
+                raw_body = json.dumps(parsed_body, ensure_ascii=False, indent=2)
+            backend_label = {'php': 'PHP', 'csharp': 'C#'}.get(
+                str(response.get('backend', '')).lower()
+            )
+            activity.append({
+                'operation': (
+                    f'Flag Case API ({backend_label}) · {method}'
+                    if backend_label else f'Flag Case API · {method}'
+                ),
+                'method': method,
+                'url': redact(str(response.get('url') or '')),
+                'http_status': response.get('status'),
+                'response_message': redact(str(
+                    response.get('summary_message') or response.get('response_message') or ''
+                )),
+                'response_body': redact(str(raw_body)),
+                'inputs': safe_body(response.get('inputs', {})),
+            })
+    if not activity and not is_flag_case:
         for response in getattr(item, '_api_responses', []) or []:
             if not isinstance(response, dict):
                 continue
             backend = str(response.get('backend', '')).lower()
             backend_label = {'php': 'PHP', 'csharp': 'C#'}.get(backend, 'API')
+            response_body = response.get('response_body') or response.get('body') or ''
+            if is_revoke_case:
+                try:
+                    parsed_body = json.loads(response_body) if isinstance(response_body, str) else response_body
+                except (TypeError, ValueError):
+                    parsed_body = None
+                if parsed_body is not None:
+                    parsed_body = _omit_response_content_lists(parsed_body)
+                    response_body = json.dumps(parsed_body, ensure_ascii=False, indent=2)
             activity.append({
-                'operation': f'Case Type API ({backend_label})',
+                'operation': (
+                    f'Revoke Case API ({backend_label})' if is_revoke_case
+                    else f'Case Type API ({backend_label})'
+                ),
                 'method': response.get('method', 'PUT'),
                 'url': redact(str(response.get('url') or '')),
                 'http_status': response.get('status'),
                 'response_message': redact(str(
                     response.get('summary_message') or response.get('response_message') or ''
                 )),
-                'response_body': redact(str(response.get('response_body') or response.get('body') or '')),
+                'response_body': redact(str(response_body)),
                 'inputs': safe_body(response.get('inputs', {})),
             })
+    # Case Type reports should show only update calls, across the consolidated
+    # report and every case type scenario. Reads are test setup/verification.
+    if Path(str(item.path)).name == 'test_case_type.py':
+        activity = [
+            entry for entry in activity
+            if str(entry.get('method', '')).upper() == 'PUT'
+        ]
     status_values = [entry.get('http_status') for entry in activity
                      if entry.get('http_status') not in (None, '')]
     actual = ', '.join(f'HTTP {status}' for status in status_values)
@@ -118,8 +185,8 @@ def _collect_all_test_result(item, report):
         'nodeid': item.nodeid,
         'case_id': case_id,
         'title': str(title),
-        'name': item.name,
-        'description': str(properties.get('Scenario') or title),
+        'name': str(properties.get('report_description') or item.name),
+        'description': str(properties.get('report_description') or properties.get('Scenario') or title),
         'section': _module_label(item.path),
         'method': activity[-1].get('method', 'TEST') if activity else 'TEST',
         'expected': str(properties.get('expected', '')),
@@ -166,9 +233,15 @@ def pytest_runtest_makereport(item, call):
         description = scenario
         expected = 'Case type request matches the configured API behavior'
         captured = getattr(item, '_api_responses', [])
-        api_activity = [
-            {
-                'operation': f"Case Type API ({response.get('backend', '').upper()})",
+        api_activity = []
+        for response in captured:
+            # Keep setup/verification GETs out of all Case Type report cards.
+            if response.get('method', '').upper() != 'PUT':
+                continue
+            backend = str(response.get('backend', '')).lower()
+            backend_label = {'php': 'PHP', 'csharp': 'C#'}.get(backend, backend.upper())
+            activity = {
+                'operation': f"Case Type API ({backend_label})",
                 'method': response.get('method', 'PUT'),
                 'url': response.get('url', ''),
                 'http_status': response.get('status'),
@@ -176,8 +249,7 @@ def pytest_runtest_makereport(item, call):
                 'response_body': response.get('body', ''),
                 'inputs': response.get('inputs', {}),
             }
-            for response in captured
-        ]
+            api_activity.append(activity)
         method = 'PUT'
         statuses = [str(call['http_status']) for call in api_activity
                     if call.get('http_status') is not None]
@@ -545,8 +617,24 @@ def _duration_label(seconds):
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
+def _report_case_id(test):
+    """Return a canonical case ID, preferring one embedded in the scenario title."""
+    title = str(test.get("title") or test.get("name") or "").strip()
+    match = re.match(r"^([A-Za-z][A-Za-z0-9]*[-_]\d+)(?=$|[-_ ])", title)
+    if match:
+        return match.group(1)
+    return str(test.get("case_id") or "").strip()
+
+
 def _summary_title(test):
-    return str(test.get("title") or test.get("name") or "Test").strip()
+    title = str(test.get("title") or test.get("name") or "Test").strip()
+    case_id = _report_case_id(test)
+    if case_id:
+        title = re.sub(rf"(?<![A-Za-z0-9]){re.escape(case_id)}(?![A-Za-z0-9])", "", title, flags=re.IGNORECASE)
+        title = re.sub(r"\s+([:|])\s+", r"\1 ", title)
+        title = re.sub(r"^[\s·–—:|_-]+|[\s·–—:|_-]+$", "", title)
+        title = re.sub(r"\s+", " ", title)
+    return title or str(test.get("name") or "Test").strip()
 
 
 def _report_tabs(results):
@@ -850,6 +938,17 @@ def render_report(results, report_name="Test"):
                 }
                 for call in item['responses']
             ]
+        # Enforce PUT-only display at render time too, including cached report
+        # results created before the pytest collection filter was applied.
+        if (
+            'test_case_type.py' in str(item.get('nodeid', ''))
+            or str(item.get('section', '')).casefold() == 'case type'
+        ):
+            item['api_activity'] = [
+                call for call in item['api_activity']
+                if str(call.get('method', '')).upper() == 'PUT'
+            ]
+            item['method'] = 'PUT'
         item.setdefault('case_id', item.get('nodeid', 'TEST').rsplit('::', 1)[-1].split('[', 1)[0])
         item.setdefault('name', item['title'])
         item.setdefault('description', item.get('actual') or item['title'])
@@ -1006,9 +1105,8 @@ def render_report(results, report_name="Test"):
                 + "<summary>"
                 + f'<span class="badge">{label}</span>'
                 + (
-                    f'<span class="testcase">{_cell(test["case_id"])}</span>'
-                    if not str(test.get("case_id", "")).strip().isdecimal()
-                    and str(test.get("case_id", "")).strip() not in str(test["title"])
+                    f'<span class="testcase">{_cell(_report_case_id(test))}</span>'
+                    if _report_case_id(test)
                     else ""
                 )
                 + f'<span class="test-title">{_cell(_summary_title(test))}</span>'

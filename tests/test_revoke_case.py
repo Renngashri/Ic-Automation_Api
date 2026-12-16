@@ -13,6 +13,10 @@ with (Path(__file__).resolve().parents[1] / 'config.json').open(encoding='utf-8'
     _config = json.load(config_file)
 REVOKE_CASE_CONFIG = _config['REVOKE_CASE_CONFIG']
 REVOKE_CASE_SCENARIOS = _config['REVOKE_CASE_SCENARIOS']
+REVOKE_WORKLIST_SCENARIOS = {'REV_002': 'posted', 'REV_005': 'in_progress'}
+REVOKE_DETAIL_SCENARIOS = {'REV_003', 'REV_006'}
+REVOKE_DEPENDENT_SCENARIOS = set(REVOKE_WORKLIST_SCENARIOS) | REVOKE_DETAIL_SCENARIOS
+REVOKE_START_SCENARIOS = {'posted': 'REV_001', 'in_progress': 'REV_004'}
 UNASSIGN_CONFIG = _config['UNASSIGN_CONFIG']
 CONTROLLED_REVOKE_CASES = _config['LIVE_CASE_INPUTS'].get('revoke') or {}
 from swagger_report import capture_response
@@ -245,6 +249,8 @@ def test_revoke_posted_case(
     request.node.user_properties.extend((
         ('TestCase ID', scenario),
         ('Test Scenario', spec['Test Scenario']),
+        ('Scenario', spec['Test Scenario']),
+        ('report_description', spec['Test Scenario']),
         ('Preconditions', spec['Preconditions']),
         ('Test Steps', spec['Test Steps']),
         ('Expected Result', spec['Expected Result']),
@@ -258,11 +264,13 @@ def test_revoke_posted_case(
         REVOKE_CASE_CONFIG['case_id_field']
     ], 'PHP and C# must use distinct randomly selected cases'
 
-    if scenario.endswith(('_002', '_003')):
+    if scenario in REVOKE_DEPENDENT_SCENARIOS:
         if workflow not in revoke_run_state['completed_workflows']:
-            pytest.skip(f'Run the {workflow} REV_001 scenario first')
+            pytest.skip(
+                f'Run the {REVOKE_START_SCENARIOS[workflow]} scenario first'
+            )
 
-    if scenario.endswith('_002'):
+    if scenario in REVOKE_WORKLIST_SCENARIOS:
         current_ids = {
             str(row[REVOKE_CASE_CONFIG['case_id_field']])
             for row in dashboard_rows(posted_dashboard, workflow)
@@ -273,7 +281,7 @@ def test_revoke_posted_case(
             for case in cases.values()
         }
         assert not current_ids.intersection(revoked_ids), (
-            'A revoked case is still present in the active Posted worklist'
+            f'A revoked case is still present in the active {workflow} worklist'
         )
         return
 
@@ -281,7 +289,7 @@ def test_revoke_posted_case(
     assert token, f'Set {REVOKE_CASE_CONFIG["token_env"]} in ~/ic-modules.env'
     with requests.Session() as session:
         api = RevokeCaseAPI(session, token, request.node)
-        if scenario.endswith('_003'):
+        if scenario in REVOKE_DETAIL_SCENARIOS:
             for case in cases.values():
                 php_rows = api.read_case(case['case_id'], backend='php')
                 csharp_rows = api.read_case(case['case_id'], backend='csharp')
@@ -314,7 +322,8 @@ def test_revoke_posted_case(
                 normalized_status(row.get(REVOKE_CASE_CONFIG['status_field']))
                 == normalized_status(REVOKE_CASE_CONFIG['worklists'][workflow]['status'])
                 for row in before
-            ), f'{backend.upper()} selected case is not Posted according to PHP details'
+            ), (f'{backend.upper()} selected case is not in the configured '
+                f'{workflow} status according to case details')
 
         php_response, php_body = api.revoke('php', php_case['case_id'])
         csharp_response, csharp_body = api.revoke('csharp', csharp_case['case_id'])
@@ -368,8 +377,8 @@ def test_revoke_posted_case(
 
 def test_revoke_case_helpers_and_contract():
     assert tuple(REVOKE_CASE_SCENARIOS) == (
-        'REV_POST_001', 'REV_POST_002', 'REV_POST_003',
-        'REV_IP_001', 'REV_IP_002', 'REV_IP_003',
+        'REV_001', 'REV_002', 'REV_003',
+        'REV_004', 'REV_005', 'REV_006',
     )
     cases = eligible_workflow_cases([
         {'case_id': 1, 'case_number': 101, 'case_status': 'Posted'},

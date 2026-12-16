@@ -32,8 +32,6 @@ def api_activity(request):
     def add_call(activity):
         calls.append(activity)
 
-    # Keep the list available to tests that add comparison metadata afterward.
-    add_call.calls = calls
     return add_call
 
 
@@ -319,7 +317,7 @@ def download_configured_apis(test_case_id, context, api_activity):
     apis = DOWNLOAD_CONFIG["test_cases"][test_case_id]["apis"]
     # Positive checks inspect the same response and file throughout this run.
     # Negative and workflow tests must still make their own requests.
-    if test_case_id in {"DNR_001", "DNR_002", "DNR_003", "DNR_004", "DNR_005", "DNR_006"}:
+    if test_case_id in {"DNR_001", "DNR_003", "DNR_004", "DNR_005"}:
         return {
             api_name: report_snapshot(context, api_name, test_case_id, api_activity)
             for api_name in apis
@@ -511,49 +509,6 @@ def test_DNR_001_download_new_reports_from_csharp(
 
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
-    [configured_test_case("DNR_002")],
-)
-@pytest.mark.skip(reason="PHP comparison is disabled; download tests use only C#.")
-def test_DNR_002_php_and_csharp_download_results_are_consistent(
-    test_case_id, test_config, download_context, api_activity
-):
-    """Compare exact HTTP and business-response contracts for both APIs."""
-    results = download_configured_apis(test_case_id, download_context, api_activity)
-    php, csharp = results["php"], results["csharp"]
-    rows = []
-
-    def check(label, php_value, csharp_value, passed):
-        rows.append({"label": label, "php": str(php_value),
-                     "csharp": str(csharp_value),
-                     "status": "PASS" if passed else "FAIL"})
-
-    check("HTTP Response Code", php["status_code"], csharp["status_code"],
-          php["status_code"] == csharp["status_code"] == DOWNLOAD_CONFIG["expected_success_status"])
-    valid = {name: isinstance(result["body"], dict) and bool(result["body"])
-             for name, result in results.items()}
-    check("Response Body", "Valid, non-empty JSON" if valid["php"] else "Invalid or empty JSON",
-          "Valid, non-empty JSON" if valid["csharp"] else "Invalid or empty JSON", all(valid.values()))
-    check("Business Error Code", php["error"], csharp["error"],
-          php["error"] == csharp["error"] == DOWNLOAD_CONFIG["expected_success_error"])
-    check("Business Message", php["message"], csharp["message"],
-          php["message"] == csharp["message"] == DOWNLOAD_CONFIG["expected_success_message"])
-    for label, key, suffix in (("Response Size", "response_size", "bytes"),
-                               ("Response Duration", "duration_ms", "ms")):
-        rows.append({"label": label, "php": f"{php[key]:,.0f} {suffix}",
-                     "csharp": f"{csharp[key]:,.0f} {suffix}", "status": "INFO"})
-    rows.append({"label": "Imaging Center", "php": str(request_config(test_case_id, "php")["img_center_id"]),
-                 "csharp": str(request_config(test_case_id, "csharp")["img_center_id"]),
-                 "status": "INFO"})
-    functional_passed = all(row["status"] != "FAIL" for row in rows)
-    api_activity.calls[0]["comparison_checks"] = "PHP and C# download response comparison"
-    api_activity.calls[0]["comparison_table"] = {"functional_passed": functional_passed, "rows": rows}
-    assert functional_passed, "PHP and C# response comparison failed: " + ", ".join(
-        row["label"] for row in rows if row["status"] == "FAIL"
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
     [configured_test_case("DNR_003")],
 )
 def test_DNR_003_downloaded_zip_exists_and_is_not_empty(
@@ -574,11 +529,12 @@ def test_DNR_004_zip_filename_has_current_date_and_center_name(
     test_case_id, test_config, download_context, api_activity
 ):
     """Verify ZIP filenames contain today's service-local date and center name."""
-    configured_filename_metadata()
     results = download_configured_apis(
         test_case_id, download_context, api_activity
     )
     assert_zip_downloads(results)
+    # Make the download request before checking optional filename metadata
+    # configuration, so a metadata skip still records the API call in the report.
     assert_filename_metadata(results)
 
 
@@ -599,46 +555,6 @@ def test_DNR_005_downloaded_zip_archives_are_not_corrupted(
             continue
         entries = read_zip_entries(result["file_path"])
         assert entries, f"{api_name} ZIP archive contains no report files."
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DNR_006")],
-)
-@pytest.mark.skip(reason="PHP comparison is disabled; download tests use only C#.")
-def test_DNR_006_php_and_csharp_zip_contents_match(
-    test_case_id, test_config, download_context, api_activity
-):
-    """Compare ZIP contents only when both API selections are equivalent."""
-    selection = DOWNLOAD_CONFIG["selection"]
-    if not selection["equivalent_inputs_supported"]:
-        pytest.skip(selection["equivalence_reason"])
-    apis = test_config["apis"]
-    if not all(
-        DOWNLOAD_CONFIG["apis"][api_name]["case_ids_supported"]
-        for api_name in apis
-    ):
-        pytest.skip(
-            "Configure equivalent case-ID selection for every API before ZIP parity."
-        )
-
-    results = download_configured_apis(
-        test_case_id, download_context, api_activity
-    )
-    assert_zip_downloads(results)
-    entries = {
-        api_name: read_zip_entries(result["file_path"])
-        for api_name, result in results.items()
-    }
-    for api_name, api_entries in entries.items():
-        assert api_entries, f"{api_name} ZIP archive contains no report files."
-    assert entries["php"].keys() == entries["csharp"].keys(), (
-        "PHP and C# ZIP archives contain different report names or case IDs."
-    )
-    for report_name in entries["php"]:
-        assert entries["php"][report_name] == entries["csharp"][report_name], (
-            f"Report contents differ for {report_name}."
-        )
 
 
 @pytest.mark.parametrize(

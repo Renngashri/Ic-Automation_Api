@@ -136,11 +136,10 @@ class CaseTypeAPI:
                 allow_redirects=False,
                 **kwargs,
             )
-            if (
-                capture
-                and method.upper() == CASE_TYPE_CONFIG['update_method']
-                and self.report_item is not None
-            ):
+            # Record every live request, including the initial GETs. A test can
+            # fail during its read/precondition phase before it reaches the PUT;
+            # omitting GETs made those failures look like no API call happened.
+            if capture and self.report_item is not None:
                 capture_case_type_response(self.report_item, response, self.backend)
             return response
         except requests.RequestException as exc:
@@ -306,13 +305,20 @@ def configured_api_pair(session, token, report_item):
 
 def read_pair(apis, scenario):
     originals = {}
+    failures = []
     for backend, api in apis.items():
-        case_id = CASE_TYPE_CONFIG['apis'][backend]['case_ids'][scenario]
-        original = api.read(case_id)
-        assert len(normalized_case_types(original['case_types'])) == 1, (
-            f'{backend} study rows have inconsistent case types'
-        )
-        originals[backend] = (case_id, original)
+        try:
+            case_id = CASE_TYPE_CONFIG['apis'][backend]['case_ids'][scenario]
+            original = api.read(case_id)
+            assert len(normalized_case_types(original['case_types'])) == 1, (
+                f'{backend} study rows have inconsistent case types'
+            )
+            originals[backend] = (case_id, original)
+        except Exception as exc:
+            # Still send the paired backend's read so the report captures both
+            # API outcomes, then fail before any update if a precondition failed.
+            failures.append(f'{backend} precondition read failed: {exc}')
+    assert not failures, '; '.join(failures)
     return originals
 
 

@@ -10,7 +10,12 @@ import requests
 from dotenv import load_dotenv
 
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
-    CONFIG = json.load(config_file)["CONFIG"]
+    _config_file = json.load(config_file)
+CONFIG = _config_file["CONFIG"]
+_LIVE_VIEW_DOCS = _config_file["LIVE_CASE_INPUTS"].get("view_docs") or {}
+for _scenario, _input in _LIVE_VIEW_DOCS.items():
+    if _scenario in CONFIG["view_docs"]["test_cases"]:
+        CONFIG["view_docs"]["test_cases"][_scenario].update(_input)
 
 # Unassigned
 
@@ -371,7 +376,7 @@ def select_attached_case(
     controlled = test_config.get('controlled_case_id')
     controlled_attachment = test_config.get('controlled_attachment_url')
     if not controlled:
-        pytest.skip(f"Configure LIVE_CASE_INPUTS.view_docs.{test_case_id}.controlled_case_id")
+        pytest.skip(f"Configure controlled_view_docs.{test_case_id}.controlled_case_id")
     case = next((item for item in candidates if str(item[0][case_id_field]) == str(controlled)), None)
     if case is None:
         pytest.skip(f"Configured case ID {controlled} was not found for {test_case_id}")
@@ -406,7 +411,7 @@ def test_DOC_001_retrieve_unassigned_case_details(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Retrieve one random attached case from the Unassigned worklist."""
-    case, _ = select_attached_case(
+    case, _ = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -435,7 +440,7 @@ def test_DOC_002_attachment_details_are_returned_correctly(
     non_empty_fields = VIEW_DOCS_CONFIG[
         "non_empty_attachment_metadata_fields"
     ]
-    case, attachment = select_attached_case(
+    case, attachment = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -497,7 +502,7 @@ def test_DOC_003_retrieve_readable_pdf_document(
         f".{extension.lstrip('.').lower()}"
         for extension in test_config["attachment_file_extensions"]
     )
-    case, attachment = select_attached_case(
+    case, attachment = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -564,7 +569,7 @@ def test_DOC_004_invalid_file_url_returns_error_without_document(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify an invalid file URL returns an error, not document content."""
-    case, _ = select_attached_case(
+    case, _ = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -640,7 +645,7 @@ def test_DOC_005_missing_or_empty_fileurl_is_rejected(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify missing and empty fileurl inputs receive validation errors."""
-    case, _ = select_attached_case(
+    case, _ = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -783,7 +788,7 @@ def test_DOC_007_case_and_document_apis_require_authentication(
 ):
     """Verify case and document APIs reject requests without authentication."""
     config = VIEW_DOCS_CONFIG
-    selected_case, selected_attachment = select_attached_case(
+    selected_case, selected_attachment = select_random_attached_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -894,7 +899,7 @@ def test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
 
     controlled = test_config.get('controlled_case_id')
     if not controlled:
-        pytest.skip(f"Configure LIVE_CASE_INPUTS.view_docs.{test_case_id}.controlled_case_id")
+        pytest.skip(f"Configure controlled_view_docs.{test_case_id}.controlled_case_id")
     case = next((item for item in candidates
                  if str(item.get(VIEW_DOCS_CONFIG['case_id_field'])) == str(controlled)), None)
     if case is None:

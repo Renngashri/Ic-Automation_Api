@@ -18,9 +18,11 @@ The runner executes `tests/test_Delete_case.py` and forwards optional pytest arg
 ```bash
 ./script/Delete.sh --collect-only -q
 ./script/Delete.sh -k DEL_001
-./script/Delete.sh --run-live --swagger-html=reports/Delete_case.html
-PYTHON_BIN=.venv/bin/python ./script/Delete.sh -m 'not live'
+./script/Delete.sh --swagger-html=reports/Delete_case.html
+PYTHON_BIN=.venv/bin/python ./script/Delete.sh -k DEL_001
 ```
+
+The module runners under `script/` enable live UAT requests automatically. Configure valid test data and credentials before running them.
 
 You can also run pytest directly from this directory with `python3 -m pytest`;
 it uses the same automatic discovery and consolidated report.
@@ -89,16 +91,18 @@ The download tests use `UAT_API_TOKEN` and optionally
 `UAT_AUTH_SCHEME` (defaults to `Bearer`). Test inputs and endpoint paths are
 configured under `download_reports` in `config.json`.
 
-Run all Download New Reports tests from the project root:
+Run the C# Download New Reports tests from the project root:
 
 ```bash
-python3 -m pytest -v tests/Download_NewReports.py
+./script/Download_NewReports.sh
 ```
 
 The tests call only the C# API. Its returned `fileurl` is sent in an
 authenticated `POST` to the configured `getfilecontent` endpoint to retrieve
 the ZIP. Positive checks reuse the first response and downloaded file within a
-test run. PHP comparison checks and the PHP worklist workflow check are skipped.
+test run. The suite contains C# validation scenarios only; PHP/C# comparison
+scenarios have been removed. DNR_008 remains skipped because its workflow check
+needs a worklist endpoint outside the configured download endpoints.
 
 Filename metadata validation requires the service timezone and imaging-center
 name to be set in `config.json` or in `.env` as
@@ -227,3 +231,17 @@ update the html report with display only "AssertionError: " part under 'Failure 
 
 
 ~/Automation/Semaa/API Testing/IC/Ic-Automation_Api$ python3 -m pytest -v -s --run-live tests/test_Delete_case.py
+
+
+./script/Analytics.sh
+./script/Assign_cases.sh
+
+./script/case_type.sh
+./script/Settings_Users.sh
+./script/Download_NewReports.sh
+
+
+
+docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC$ cd Ic-Automation_Api/
+docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC/Ic-Automation_Api$ cd script/
+docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC/Ic-Automation_Api/script$ ./Assign_cases.sh 

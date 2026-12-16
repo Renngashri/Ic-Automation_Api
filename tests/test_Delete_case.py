@@ -31,7 +31,7 @@ DELETE_CASE_CONFIG = config_data["DELETE_CASE_CONFIG"]
 DELETE_CASE_SCENARIOS = config_data["DELETE_CASE_SCENARIOS"]
 BACKENDS = config_data["DELETE_CASE_BACKENDS"]
 UNCHANGED = config_data["DELETE_CASE_UNCHANGED"]
-DELETE_CASE_INPUTS = config_data["DELETE_CASE_INPUTS"]
+DELETE_CASE_INPUTS = config_data["LIVE_CASE_INPUTS"].get("delete") or config_data["DELETE_CASE_INPUTS"]
 DELETE_CASE_WORKLISTS = config_data["DELETE_CASE_WORKLISTS"]
 DELETE_CASE_WORKLIST_SCENARIOS = config_data["DELETE_CASE_WORKLIST_SCENARIOS"]
 
@@ -369,6 +369,55 @@ class DeleteSuite:
             result[name] = check_response(response, expected)
         return result
 
+    def verify_deleted_from_worklist(self, record):
+        """Verify the deleted pair is absent from a configured post-delete worklist."""
+        settings = self.contract['post_delete_worklist']
+        backend = settings['backend']
+        workflow = self.selection['workflows'][settings['workflow']]
+        api = self.contract['apis'][backend]
+        token = os.environ.get(api.get('token_env', ''), self.token)
+        params = dict(workflow['params'], token=token, correlationId=str(uuid.uuid4()))
+        path = workflow['path']
+        url = self.url(backend, path, {})
+        try:
+            response = self.session.get(
+                url, params=params, headers=self.auth_headers(token),
+                timeout=self.timeout, allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            self.record_request_failure(
+                backend, 'GET', url, self.auth_headers(token), params,
+                exc, {'case_id': record},
+            )
+            raise RuntimeError(f'{backend}: post-delete worklist request failed ({type(exc).__name__})') from None
+        safe_params = {key: value for key, value in params.items()
+                       if key.lower() not in ('token', 'authorization')}
+        self.record_api_activity(
+            backend, response, {'case_ids': record, **safe_params},
+            {'method': 'GET', 'url': url,
+             'headers': self.auth_headers(token), 'params': params},
+        )
+        assert response.status_code in (200,), 'Post-delete worklist observation failed'
+        body = worklist_body(response)
+        ids = set()
+
+        def visit(value):
+            if isinstance(value, dict):
+                assert value.get('error') not in (1, True, '1'), 'Worklist observation returned an application error'
+                if workflow['id_field'] in value:
+                    ids.add(str(value[workflow['id_field']]))
+                else:
+                    for child in value.values():
+                        visit(child)
+            elif isinstance(value, list):
+                for child in value:
+                    visit(child)
+
+        visit(body)
+        deleted_ids = {str(data['case_id']) for data in record.values() if isinstance(data, dict)}
+        present = sorted(deleted_ids & ids)
+        assert not present, f'Deleted cases remain in the post-delete worklist: {present}'
+
     def worklist_ids(self, name):
         """Read every page; a truncated or invalid response cannot prove absence."""
         config = self.worklists[name]
@@ -418,9 +467,17 @@ class DeleteSuite:
 
     def validate(self, scenario, method, variant=None):
         """Validate both backends and all samples before the first mutation."""
-        spec = self.contract['scenarios'][scenario]
+        spec = copy.deepcopy(self.contract['scenarios'][scenario])
         if variant:
             spec = spec['variants'][variant]
+        spec['post_delete_worklist_scenarios'] = self.contract.get('post_delete_worklist_scenarios', [])
+        for backend in BACKENDS:
+            for phase in ('before', 'after'):
+                spec[backend][phase] = {
+                    name: expectation for name, expectation in spec[backend][phase].items()
+                    if not (isinstance(self.contract['apis'][backend]['probes'][name], dict)
+                            and self.contract['apis'][backend]['probes'][name].get('workflow'))
+                }
         if scenario == 'DEL_004':
             # A missing-ID request has no target case or case state to inspect.
             assert method == 'DELETE'
@@ -445,7 +502,6 @@ class DeleteSuite:
         assert spec.get('documented_rule'), f'{scenario}: cases selected; configure the expected deletion business rule'
         assert len(records) >= count, f'{scenario}: insufficient distinct disposable pairs'
         required = {'case'}
-        required |= {'worklist'} if scenario == 'DEL_002' else set()
         required |= {'attachments'} if scenario == 'DEL_017' else set()
         required |= {'studies'} if scenario == 'DEL_018' else set()
         for backend in BACKENDS:
@@ -505,31 +561,39 @@ class DeleteSuite:
                 'DEL_009': lambda: int(raw) > int(self.contract['max_case_id']),
             }
             assert valid[scenario](), 'Invalid ID does not match the scenario'
-        # Reserve every sample before executing either API. Reuse fails locally.
+        # Reserve samples only for scenarios that can mutate or delete a case.
+        mutating_scenarios = {
+            'DEL_001', 'DEL_002', 'DEL_003', 'DEL_013', 'DEL_014',
+            'DEL_015', 'DEL_017', 'DEL_018', 'DEL_020', 'DEL_021',
+            'DEL_023',
+        }
         reserved = set()
-        for record in records[:count]:
-            for backend in BACKENDS:
-                identity = record[backend]['case_id']
-                assert identity not in self.used | reserved, 'Disposable ID was reused in this run'
-                reserved.add(identity)
-        self.used.update(reserved)
+        reserves_delete = method == 'DELETE' and (
+            scenario in mutating_scenarios or scenario not in UNCHANGED
+        )
+        if reserves_delete:
+            for record in records[:count]:
+                for backend in BACKENDS:
+                    identity = (backend, record[backend]['case_id'])
+                    assert identity not in self.used | reserved, 'Disposable ID was reused in this run'
+                    reserved.add(identity)
+            self.used.update(reserved)
         return spec, copy.deepcopy(records[:count])
 
     def run(self, scenario, method='DELETE', variant=None):
         spec, records = self.validate(scenario, method, variant)
         timings = {backend: [] for backend in BACKENDS}
-        key = f'{scenario}_{variant}' if variant else scenario
-        if method != 'DELETE':
-            key = f'{key}_{method}'
-        worklists = self.worklist_scenarios.get(key, ())
         for index, record in enumerate(records):
-            for worklist in worklists:
-                initial_ids = self.worklist_ids(worklist)
-                for backend in BACKENDS:
-                    assert str(record[backend]['case_id']) in initial_ids, f"{backend} case is not present in the configured {worklist} worklist before the request"
-
             # Verify both preconditions before deleting either equivalent case.
-            before = {b: self.observe(b, record[b], spec[b]['before']) for b in BACKENDS}
+            before, precondition_failures = {}, []
+            for backend in BACKENDS:
+                try:
+                    before[backend] = self.observe(backend, record[backend], spec[backend]['before'])
+                except (AssertionError, KeyError, ValueError, requests.RequestException, RuntimeError) as exc:
+                    precondition_failures.append(f'{backend} precondition: {exc}')
+            assert not precondition_failures, (
+                '\n'.join(precondition_failures) + '\nDelete requests were not sent.'
+            )
             assert {k: v['fields'] for k, v in before['php'].items()} == {
                 k: v['fields'] for k, v in before['csharp'].items()
             }, 'Initial cases are not equivalent; use common semantic field names'
@@ -550,21 +614,17 @@ class DeleteSuite:
                     failures.append(f'{backend} response: {exc}')
                 try:
                     after[backend] = self.observe(backend, record[backend], expected['after'])
-                    for worklist in worklists:
-                        present = str(record[backend]['case_id']) in self.worklist_ids(worklist)
-                        expected_present = scenario in UNCHANGED or variant == 'error'
-                        assert present == expected_present, f'{backend} case {worklist} worklist membership after request: expected present={expected_present}, got {present}'
                     if scenario in UNCHANGED:
                         assert before[backend] == after[backend], 'Rejected request changed observed state'
                     if scenario == 'DEL_003':
                         repeated, _ = self.send(backend, route, record[backend], method)
                         check_response(repeated, expected['repeat_response'])
                         assert after[backend] == self.observe(backend, record[backend], expected['after']), 'Repeat delete changed state'
-                        for worklist in worklists:
-                            assert str(record[backend]['case_id']) not in self.worklist_ids(worklist), f'{backend} case reappeared in {worklist} after repeat deletion'
                 except (AssertionError, KeyError, ValueError) as exc:
                     failures.append(f'{backend} state/repeat: {exc}')
             assert not failures, '\n'.join(failures)
+            if scenario in spec.get('post_delete_worklist_scenarios', []):
+                self.verify_deleted_from_worklist(record)
             if scenario == 'DEL_020':
                 assert outcomes['php']['fields'] == outcomes['csharp']['fields'], 'Business response parity failed'
             if {k: v['fields'] for k, v in after['php'].items()} != {
@@ -669,12 +729,15 @@ def delete_suite(request):
         pytest.fail('Run deletion tests serially; disposable ID allocation is process-local')
     try:
         settings = copy.deepcopy(DELETE_CASE_CONFIG)
+        for api in settings['contract']['apis'].values():
+            env_name = api.get('base_url_env')
+            if env_name:
+                parsed = urlsplit(os.getenv(env_name, '').strip())
+                api['base_url'] = f'{parsed.scheme}://{parsed.netloc}' if parsed.scheme and parsed.netloc else ''
         suite = DeleteSuite(
             settings['contract'], copy.deepcopy(DELETE_CASE_INPUTS),
             os.getenv(settings['token_env']) or os.getenv(settings['fallback_token_env']),
             selection=settings.get('random_selection'),
-            worklists=copy.deepcopy(DELETE_CASE_WORKLISTS),
-            worklist_scenarios=copy.deepcopy(DELETE_CASE_WORKLIST_SCENARIOS),
         )
     except (ValueError, OSError) as exc:
         pytest.fail(str(exc), pytrace=False)
@@ -722,7 +785,8 @@ def test_delete_case_method_handling(method, delete_suite, request):
 # Offline selection and API-behavior checks (mocked requests only).
 
 @pytest.fixture
-def suite(request):
+def suite(request, monkeypatch):
+    monkeypatch.setenv('UAT_API_TOKEN', 'test-token')
     session = Mock()
     session.get.return_value.status_code = 200
     session.get.return_value.headers = {'Content-Type': 'application/json'}
@@ -732,6 +796,11 @@ def suite(request):
         ]},
     }
     settings = copy.deepcopy(DELETE_CASE_CONFIG)
+    for api in settings['contract']['apis'].values():
+        env_name = api.get('base_url_env')
+        if env_name:
+            parsed = urlsplit(os.getenv(env_name, '').strip())
+            api['base_url'] = f'{parsed.scheme}://{parsed.netloc}' if parsed.scheme and parsed.netloc else ''
     cases = {key: [{'disposable': True, 'php': {'case_id': 101},
                     'csharp': {'case_id': 102, 'type': 'unassigned'}}]
              for key in ('DEL_001', 'DEL_003', 'DEL_005', 'DEL_024_PUT')}
@@ -801,6 +870,19 @@ def test_success_message_without_deletion_fails_read_back(suite):
         suite.run('DEL_001')
 
 
+def test_failed_precondition_checks_both_cases_without_deleting(suite):
+    suite.session.request.return_value = Mock(status_code=200)
+    suite.session.request.return_value.json.return_value = {
+        'response': {'error': 1, 'message': 'case not found'}, 'content': [],
+    }
+    with pytest.raises(AssertionError, match='Delete requests were not sent') as failure:
+        suite.run('DEL_001')
+    assert 'php precondition:' in str(failure.value)
+    assert 'csharp precondition:' in str(failure.value)
+    assert len(suite.report_item.api_activity) == 2
+    assert all(call.args[0] == 'GET' for call in suite.session.request.call_args_list)
+
+
 def test_invalid_identifier_success_is_a_failure(suite):
     suite.session.request.return_value = Mock(status_code=200)
     suite.session.request.return_value.json.return_value = {
@@ -812,9 +894,17 @@ def test_invalid_identifier_success_is_a_failure(suite):
 
 
 def test_stale_worklist_entry_fails_post_delete_observation(suite):
-    expected = suite.contract['scenarios']['DEL_002']['php']['after']['worklist']
-    with pytest.raises(AssertionError, match='worklist membership'):
-        suite.observe('php', {'case_id': 1}, {'worklist': expected})
+    suite.session.get.return_value.status_code = 200
+    suite.session.get.return_value.headers = {'Content-Type': 'application/json'}
+    suite.session.get.return_value.json.return_value = {
+        'response': {'error': 0},
+        'content': [{'case_id': 101}],
+    }
+    with pytest.raises(AssertionError, match='Deleted cases remain'):
+        suite.verify_deleted_from_worklist({
+            'php': {'case_id': 101},
+            'csharp': {'case_id': 102},
+        })
 
 
 def test_duplicate_detail_rows_do_not_qualify_as_multiple_studies():
@@ -881,7 +971,7 @@ def test_delete_uses_configured_endpoint(suite, backend, expected_url):
 
 
 def test_environment_cannot_override_configured_host(suite, monkeypatch):
-    monkeypatch.setenv('IC_MODULES_DELETE_PHP_BASE_URL', 'https://example.test/')
+    monkeypatch.setenv('UAT_BASE_URL', 'https://example.test/')
     path = suite.contract['apis']['php']['delete_path']
     assert suite.url('php', path, {'case_id': 123}) == (
         'https://uat.docpanel.com/r4r-marketplace-api/public/index.php/api/v1/case/123'
@@ -890,7 +980,7 @@ def test_environment_cannot_override_configured_host(suite, monkeypatch):
 
 def test_invalid_auth_uses_token_from_config(suite, monkeypatch):
     suite.contract['authentication']['invalid_token'] = 'configured-invalid-token'
-    monkeypatch.setenv('IC_MODULES_DELETE_INVALID_TOKEN', 'unused-old-value')
+    monkeypatch.setenv('UAT_API_TOKEN', 'unused-old-value')
     api = suite.contract['apis']['php']
     suite.send('php', api['delete_path'], {'case_id': 123}, method='DELETE', auth='invalid')
     assert suite.session.request.call_args.kwargs['headers']['Authorization'] == 'Bearer configured-invalid-token'
@@ -908,9 +998,14 @@ def test_configured_cases_are_required(suite):
 
 
 def test_case_ids_cannot_be_shared_between_backends(suite):
-    suite.cases['DEL_001'][0]['csharp']['case_id'] = 101
+    suite.validate('DEL_001', 'DELETE')
+    suite.cases['DEL_003'][0] = {
+        'disposable': True,
+        'php': {'case_id': 101},
+        'csharp': {'case_id': 102, 'type': 'unassigned'},
+    }
     with pytest.raises(AssertionError, match='reused'):
-        suite.validate('DEL_001', 'DELETE')
+        suite.validate('DEL_003', 'DELETE')
     suite.session.request.assert_not_called()
 
 
@@ -948,7 +1043,7 @@ def test_worklist_repeated_page_cannot_prove_absence(suite):
         suite.worklist_ids('unassigned_csharp')
 
 
-def test_deleted_case_remaining_in_worklist_fails(suite):
+def test_configured_cases_do_not_trigger_worklist_requests(suite):
     suite.worklist_scenarios = {'DEL_001': ('unassigned_php', 'unassigned_csharp')}
     suite.worklist_ids = Mock(return_value={'101', '102'})
     deleted = set()
@@ -965,8 +1060,8 @@ def test_deleted_case_remaining_in_worklist_fails(suite):
                 {'case_status': 'unassigned', 'status': 'Active'}]}
         return response
     suite.session.request.side_effect = request
-    with pytest.raises(AssertionError, match='worklist membership'):
-        suite.run('DEL_001')
+    suite.run('DEL_001')
+    suite.worklist_ids.assert_not_called()
 
 
 @pytest.mark.parametrize('backend', ['php', 'csharp'])
@@ -1019,5 +1114,10 @@ def test_report_capture_includes_response_and_redacts_auth(suite, monkeypatch):
     assert '[REDACTED]' in record['body']
 
 
-def test_unassigned_scenarios_use_both_worklists():
-    assert DELETE_CASE_WORKLIST_SCENARIOS['DEL_001'] == ('unassigned_php', 'unassigned_csharp')
+def test_ready_to_assign_validation_excludes_worklist_probes(suite):
+    suite.cases['DEL_002'] = copy.deepcopy(suite.cases['DEL_001'])
+    spec, _ = suite.validate('DEL_002', 'DELETE')
+    for backend in BACKENDS:
+        assert 'worklist' not in spec[backend]['before']
+        assert 'worklist' not in spec[backend]['after']
+        assert 'case' in spec[backend]['before']

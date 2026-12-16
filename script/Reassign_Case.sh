@@ -6,4 +6,4 @@ PROJECT_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 PYTHON_BIN=${PYTHON_BIN:-python3}
 
 cd "$PROJECT_ROOT"
-exec "$PYTHON_BIN" -m pytest tests/test_Reassign_Case.py --run-live -v --tb=short "$@"
+exec "$PYTHON_BIN" -m pytest tests/test_Reassign_Case.py --run-live -v --tb=short --swagger-html=reports/All_Modules.html "$@"

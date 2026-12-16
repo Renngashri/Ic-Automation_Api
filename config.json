@@ -2652,9 +2652,11 @@
       "zip_extension": ".zip",
       "date_formats": [
         "%Y-%m-%d",
-        "%Y%m%d"
+        "%Y%m%d",
+        "%m-%d-%Y"
       ],
       "analytics_base_url": "https://analytics-uat.docpanel.com",
+      "uat_base_url": "https://uat.docpanel.com",
       "download_url_allowed_hosts": [
         "s3.amazonaws.com"
       ],
@@ -2715,6 +2717,7 @@
       },
       "worklist": {
         "method": "GET",
+        "base_url_key": "uat_base_url",
         "path": "/r4r-marketplace-api/public/index.php/api/v1/case/imaging_center/completed/{img_center_id}",
         "img_center_id": 4159,
         "query_params": {
@@ -2777,17 +2780,16 @@
           "expected_download_url": ""
         },
         "DNR_010": {
-          "scenario": "invalid_case_ids",
-          "enabled": false,
-          "reason": "Set the API's verified status, response error, and message before enabling.",
+          "scenario": "invalid_imaging_center_id",
+          "enabled": true,
+          "reason": "",
+          "assert_no_downloadable_result": true,
           "apis": [
             "csharp"
           ],
           "api_overrides": {
             "csharp": {
-              "case_ids": [
-                "999999999"
-              ]
+              "img_center_id": 999999999
             }
           },
           "expected_http_status": null,
@@ -2797,8 +2799,9 @@
         },
         "DNR_011": {
           "scenario": "invalid_report_type",
-          "enabled": false,
-          "reason": "Set the API's verified status, response error, and message before enabling.",
+          "enabled": true,
+          "reason": "",
+          "assert_no_downloadable_result": true,
           "apis": [
             "csharp"
           ],
@@ -2815,7 +2818,7 @@
         "DNR_012": {
           "scenario": "partial_failure",
           "enabled": false,
-          "reason": "Enable only after the API's partial-success response contract is confirmed.",
+          "reason": "The configured C# download endpoint does not accept case_ids, so mixed valid and invalid IDs cannot exercise partial success. Enable only after an endpoint or request contract that supports per-case results is configured.",
           "apis": [
             "csharp"
           ],

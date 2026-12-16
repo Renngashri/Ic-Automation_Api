@@ -60,6 +60,10 @@ def download_context():
             "ANALYTICS_UAT_BASE_URL",
             DOWNLOAD_CONFIG["analytics_base_url"],
         ),
+        "uat_base_url": os.getenv(
+            "UAT_BASE_URL",
+            DOWNLOAD_CONFIG.get("uat_base_url", "https://uat.docpanel.com"),
+        ),
     }
 
 
@@ -278,8 +282,9 @@ def download_from_api(
 
 def get_completed_cases(context, api_activity):
     worklist = DOWNLOAD_CONFIG["worklist"]
+    base_url = context[worklist.get("base_url_key", "uat_base_url")]
     url = (
-        f"{context['base_url'].rstrip('/')}/"
+        f"{base_url.rstrip('/')}/"
         f"{worklist['path'].format(img_center_id=worklist['img_center_id']).lstrip('/')}"
     )
     response = context["session"].request(
@@ -593,7 +598,6 @@ def test_DNR_007_download_without_authentication_is_rejected(
     ("test_case_id", "test_config"),
     [configured_test_case("DNR_008")],
 )
-@pytest.mark.skip(reason="Workflow verification requires a worklist endpoint outside the configured download endpoints.")
 def test_DNR_008_download_does_not_change_case_workflow(
     test_case_id, test_config, download_context, api_activity
 ):
@@ -661,6 +665,33 @@ def test_DNR_configured_negative_download_scenarios(
     """Run configured empty-result and negative download-contract scenarios."""
     if not test_config["enabled"]:
         pytest.skip(test_config["reason"])
+    if test_config.get("assert_no_downloadable_result"):
+        results = {
+            api_name: download_from_api(
+                download_context,
+                api_name,
+                test_case_id,
+                api_activity,
+                save_response=False,
+            )
+            for api_name in test_config["apis"]
+        }
+        for api_name, result in results.items():
+            assert result["status_code"] < 500, (
+                f"{api_name} returned server error HTTP {result['status_code']} "
+                f"for {test_case_id}."
+            )
+            assert result["body"] is not None, (
+                f"{api_name} returned no JSON response for {test_case_id}."
+            )
+            assert not result["download_url"], (
+                f"{api_name} returned a download URL for {test_case_id}: "
+                f"{result['download_url']!r}."
+            )
+            assert result["file_path"] is None, (
+                f"{api_name} produced a file for {test_case_id}."
+            )
+        return
     assert test_config["expected_http_status"] is not None, (
         f"Configure an exact expected HTTP status before enabling {test_case_id}."
     )

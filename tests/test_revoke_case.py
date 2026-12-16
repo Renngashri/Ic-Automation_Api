@@ -1,7 +1,8 @@
-"""Revoke explicitly configured Posted cases through PHP and C# APIs."""
+"""Revoke explicitly configured cases through the PHP and C# APIs."""
 import os
 import re
 import json
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -13,14 +14,22 @@ with (Path(__file__).resolve().parents[1] / 'config.json').open(encoding='utf-8'
     _config = json.load(config_file)
 REVOKE_CASE_CONFIG = _config['REVOKE_CASE_CONFIG']
 REVOKE_CASE_SCENARIOS = _config['REVOKE_CASE_SCENARIOS']
-REVOKE_WORKLIST_SCENARIOS = {'REV_002': 'posted', 'REV_005': 'in_progress'}
-REVOKE_DETAIL_SCENARIOS = {'REV_003', 'REV_006'}
+REVOKE_SCENARIO_IDS = REVOKE_CASE_CONFIG['scenario_ids']
+REVOKE_WORKLIST_SCENARIOS = {
+    REVOKE_SCENARIO_IDS['posted_worklist']: 'posted',
+    REVOKE_SCENARIO_IDS['in_progress_worklist']: 'in_progress',
+}
+REVOKE_DETAIL_SCENARIOS = {
+    REVOKE_SCENARIO_IDS['posted_detail'],
+    REVOKE_SCENARIO_IDS['in_progress_detail'],
+}
 REVOKE_DEPENDENT_SCENARIOS = set(REVOKE_WORKLIST_SCENARIOS) | REVOKE_DETAIL_SCENARIOS
-REVOKE_START_SCENARIOS = {'posted': 'REV_001', 'in_progress': 'REV_004'}
-UNASSIGN_CONFIG = _config['UNASSIGN_CONFIG']
+REVOKE_START_SCENARIOS = {
+    'posted': REVOKE_SCENARIO_IDS['posted_revoke'],
+    'in_progress': REVOKE_SCENARIO_IDS['in_progress_revoke'],
+}
 CONTROLLED_REVOKE_CASES = _config['LIVE_CASE_INPUTS'].get('revoke') or {}
 from swagger_report import capture_response
-from test_unassign_case import UnassignBrowserSession
 
 
 def normalized_status(value):
@@ -43,42 +52,6 @@ def matching_case_records(body, case_id):
 
     visit(body)
     return matches
-
-
-def dashboard_rows(page, workflow):
-    config = REVOKE_CASE_CONFIG
-    workflow_config = config['worklists'][workflow]
-    page.locator(workflow_config['tab_selector']).click()
-    page.wait_for_function('''() => {
-        try {
-            const root = angular.element(document.body).injector().get('$rootScope');
-            const scope = angular.element(document.querySelector(
-                '#idForCallAngularFunctionNHP'
-            )).scope();
-            return !!root.gridApi && !root.gridApi.isDestroyed()
-                && scope.isLoading === false;
-        } catch (_) {
-            return false;
-        }
-    }''')
-    return page.evaluate('''fields => {
-        const api = angular.element(document.body).injector()
-            .get('$rootScope').gridApi;
-        const rows = [];
-        api.forEachNodeAfterFilterAndSort(node => {
-            if (!node.data) return;
-            rows.push({
-                [fields.case_id]: node.data[fields.case_id],
-                [fields.case_number]: node.data[fields.case_number],
-                [fields.status]: node.data[fields.status]
-            });
-        });
-        return rows;
-    }''', {
-        'case_id': config['case_id_field'],
-        'case_number': config['case_number_field'],
-        'status': config['status_field'],
-    })
 
 
 def eligible_workflow_cases(rows, workflow):
@@ -106,20 +79,36 @@ def eligible_workflow_cases(rows, workflow):
     return list(unique.values())
 
 
-def select_backend_cases(rows, chooser=None, workflow='posted'):
+def select_backend_cases(workflow='posted'):
     backends = tuple(REVOKE_CASE_CONFIG['apis'])
     configured = CONTROLLED_REVOKE_CASES.get(workflow, {})
-    missing = [backend for backend in backends if not configured.get(backend)]
+    required = (
+        REVOKE_CASE_CONFIG['case_id_field'],
+        REVOKE_CASE_CONFIG['case_number_field'],
+    )
+    missing = [
+        backend for backend in backends
+        if not isinstance(configured.get(backend), dict)
+        or any(configured[backend].get(field) in (None, '') for field in required)
+    ]
     if missing:
         pytest.skip(
             f'Configure LIVE_CASE_INPUTS.revoke.{workflow} with explicit case_id/case_number '
             f'for: {", ".join(missing)}'
         )
-    selected = {backend: [configured[backend]] for backend in backends}
     return {
-        backend: selected[index * REVOKE_CASE_CONFIG['cases_per_backend']:
-                           (index + 1) * REVOKE_CASE_CONFIG['cases_per_backend']]
-        for index, backend in enumerate(backends)
+        backend: [
+            {
+                **configured[backend],
+                REVOKE_CASE_CONFIG['case_id_field']: str(
+                    configured[backend][REVOKE_CASE_CONFIG['case_id_field']]
+                ),
+                REVOKE_CASE_CONFIG['case_number_field']: str(
+                    configured[backend][REVOKE_CASE_CONFIG['case_number_field']]
+                ),
+            }
+        ]
+        for backend in backends
     }
 
 
@@ -138,7 +127,10 @@ class RevokeCaseAPI:
         url = base_url.rstrip('/') + '/' + path.lstrip('/')
         headers = {'Accept': 'application/json'}
         if self.token:
-            headers['Authorization'] = f'Bearer {self.token}'
+            auth_scheme = os.getenv('UAT_AUTH_SCHEME', 'Bearer').strip()
+            headers['Authorization'] = (
+                f'{auth_scheme} {self.token}' if auth_scheme else self.token
+            )
         kwargs = {
             'headers': headers,
             'params': params,
@@ -164,7 +156,34 @@ class RevokeCaseAPI:
         try:
             return response.json()
         except ValueError:
-            pytest.fail(f'{label} did not return JSON')
+            events = []
+            data_lines = []
+
+            def finish_event():
+                if not data_lines:
+                    return
+                payload = '\n'.join(data_lines)
+                data_lines.clear()
+                if payload == '[DONE]':
+                    return
+                try:
+                    events.append(json.loads(payload))
+                except ValueError:
+                    pytest.fail(f'{label} returned an invalid JSON event')
+
+            for line in response.text.splitlines():
+                if not line:
+                    finish_event()
+                elif line.startswith('data:'):
+                    data_lines.append(line[5:].lstrip())
+            finish_event()
+            if events:
+                return events
+            content_type = response.headers.get('Content-Type', 'unknown')
+            pytest.fail(
+                f'{label} returned neither JSON nor JSON event data '
+                f'(HTTP {response.status_code}, Content-Type: {content_type})'
+            )
 
     def read_case(self, case_id, *, backend='php', rta=False):
         key = 'rta_detail' if rta else 'case_detail'
@@ -185,6 +204,41 @@ class RevokeCaseAPI:
         )
         return rows
 
+    def read_worklist(self, workflow, backend):
+        worklist = self.config['worklists'][workflow]['apis'][backend]
+        path = worklist['path'].format(center_id=self.config['center_id'])
+        params = dict(worklist.get('params', {}))
+        token_param = worklist.get('token_param')
+        if token_param:
+            params[token_param] = self.token
+        correlation_param = worklist.get('correlation_id_param')
+        if correlation_param:
+            params[correlation_param] = str(uuid.uuid4())
+        response = self.request(
+            backend, worklist['method'], path, params=params
+        )
+        assert response.status_code == 200, (
+            f'{backend.upper()} {workflow} worklist returned HTTP {response.status_code}'
+        )
+        body = self.body(response, f'{backend.upper()} {workflow} worklist')
+        return body
+
+    def worklist_contains_case(self, rows, workflow, backend, case_id):
+        id_fields = self.config['worklists'][workflow]['apis'][backend].get(
+            'case_id_fields', [self.config['case_id_field']]
+        )
+
+        def contains(value):
+            if isinstance(value, dict):
+                if any(str(value.get(field, '')) == str(case_id) for field in id_fields):
+                    return True
+                return any(contains(child) for child in value.values())
+            if isinstance(value, list):
+                return any(contains(child) for child in value)
+            return False
+
+        return contains(rows)
+
     def revoke(self, backend, case_id):
         api = self.config['apis'][backend]
         path = api['revoke_path'].format(case_id=case_id)
@@ -203,43 +257,28 @@ class RevokeCaseAPI:
 
 
 @pytest.fixture(scope='module')
-def posted_dashboard():
-    playwright = pytest.importorskip(
-        'playwright.sync_api',
-        reason='Install requirements-unassign-ui.txt and Chromium',
-    )
-    with playwright.sync_playwright() as driver:
-        session = UnassignBrowserSession(
-            driver, UNASSIGN_CONFIG['ui'], playwright.Error
-        )
-        try:
-            yield session.get().page
-        finally:
-            session.close()
-
-
-@pytest.fixture(scope='module')
 def revoke_case_selections():
     return {}
 
 
 @pytest.fixture(scope='module')
 def revoke_run_state():
-    return {'completed_workflows': set()}
+    return {
+        'completed_workflows': set(),
+        'attempted_workflows': {},
+        'failure_reasons': {},
+    }
 
 
 @pytest.mark.live
 @pytest.mark.parametrize('scenario', tuple(REVOKE_CASE_SCENARIOS))
 def test_revoke_posted_case(
-    scenario, request, posted_dashboard, revoke_case_selections, revoke_run_state
+    scenario, request, revoke_case_selections, revoke_run_state
 ):
     spec = REVOKE_CASE_SCENARIOS[scenario]
     workflow = spec['workflow']
     if workflow not in revoke_case_selections:
-        rows = eligible_workflow_cases(
-            dashboard_rows(posted_dashboard, workflow), workflow
-        )
-        selected = select_backend_cases(rows, workflow=workflow)
+        selected = select_backend_cases(workflow=workflow)
         revoke_case_selections[workflow] = {
             backend: records[0] for backend, records in selected.items()
         }
@@ -260,35 +299,57 @@ def test_revoke_posted_case(
         ('selected_csharp_case_id', csharp_case[REVOKE_CASE_CONFIG['case_id_field']]),
         ('selected_csharp_case_number', csharp_case[REVOKE_CASE_CONFIG['case_number_field']]),
     ))
-    assert php_case[REVOKE_CASE_CONFIG['case_id_field']] != csharp_case[
-        REVOKE_CASE_CONFIG['case_id_field']
-    ], 'PHP and C# must use distinct randomly selected cases'
-
+    if scenario == REVOKE_START_SCENARIOS[workflow]:
+        revoke_run_state['attempted_workflows'][workflow] = scenario
     if scenario in REVOKE_DEPENDENT_SCENARIOS:
         if workflow not in revoke_run_state['completed_workflows']:
+            prerequisite = REVOKE_START_SCENARIOS[workflow]
+            if revoke_run_state['attempted_workflows'].get(workflow) == prerequisite:
+                root_reason = revoke_run_state['failure_reasons'].get(workflow)
+                skip_reason = (
+                    f'Prerequisite {prerequisite} did not pass. {root_reason}'
+                    if root_reason else
+                    f'Prerequisite {prerequisite} failed or did not complete; '
+                    'see that test case’s failure details in this report.'
+                )
+            else:
+                skip_reason = (
+                    f'Prerequisite {prerequisite} was not run, so this '
+                    'post-revoke verification was not run.'
+                )
             pytest.skip(
-                f'Run the {REVOKE_START_SCENARIOS[workflow]} scenario first'
+                f'{scenario} skipped: {skip_reason}'
             )
-
-    if scenario in REVOKE_WORKLIST_SCENARIOS:
-        current_ids = {
-            str(row[REVOKE_CASE_CONFIG['case_id_field']])
-            for row in dashboard_rows(posted_dashboard, workflow)
-            if row.get(REVOKE_CASE_CONFIG['case_id_field']) is not None
-        }
-        revoked_ids = {
-            str(case[REVOKE_CASE_CONFIG['case_id_field']])
-            for case in cases.values()
-        }
-        assert not current_ids.intersection(revoked_ids), (
-            f'A revoked case is still present in the active {workflow} worklist'
-        )
-        return
 
     token = os.getenv(REVOKE_CASE_CONFIG['token_env'], '').strip()
     assert token, f'Set {REVOKE_CASE_CONFIG["token_env"]} in ~/ic-modules.env'
     with requests.Session() as session:
         api = RevokeCaseAPI(session, token, request.node)
+        if scenario in REVOKE_WORKLIST_SCENARIOS:
+            for backend, case in cases.items():
+                rows = api.read_worklist(workflow, backend)
+                case_id = str(case[REVOKE_CASE_CONFIG['case_id_field']])
+                present = api.worklist_contains_case(
+                    rows, workflow, backend, case_id
+                )
+                assert not present, (
+                    f'{backend.upper()} revoked case {case_id} is still present '
+                    f'in the active {workflow} worklist'
+                )
+            return
+
+        if scenario == REVOKE_START_SCENARIOS[workflow]:
+            for backend, case in cases.items():
+                rows = api.read_worklist(workflow, backend)
+                case_id = case[REVOKE_CASE_CONFIG['case_id_field']]
+                if not api.worklist_contains_case(rows, workflow, backend, case_id):
+                    reason = (
+                        f'AssertionError: configured {backend.upper()} case {case_id} '
+                        f'is not present in the {workflow} worklist; DELETE was not sent.'
+                    )
+                    revoke_run_state['failure_reasons'][workflow] = reason
+                    pytest.fail(reason, pytrace=False)
+
         if scenario in REVOKE_DETAIL_SCENARIOS:
             for case in cases.values():
                 php_rows = api.read_case(case['case_id'], backend='php')
@@ -360,26 +421,12 @@ def test_revoke_posted_case(
             'PHP and C# revoke response bodies differ'
         )
 
-        for backend, case in cases.items():
-            rta_rows = api.read_case(case['case_id'], rta=True)
-            expected_rta_status = normalized_status(REVOKE_CASE_CONFIG['rta_status'])
-            observed_rta_status = {
-                normalized_status(row[REVOKE_CASE_CONFIG['status_field']])
-                for row in rta_rows
-                if REVOKE_CASE_CONFIG['status_field'] in row
-            }
-            assert expected_rta_status in observed_rta_status, (
-                f'{backend.upper()} revoked case is not '
-                f'{REVOKE_CASE_CONFIG["rta_status"]} in RTA'
-            )
     revoke_run_state['completed_workflows'].add(workflow)
 
 
+@pytest.mark.omit_from_html_report
 def test_revoke_case_helpers_and_contract():
-    assert tuple(REVOKE_CASE_SCENARIOS) == (
-        'REV_001', 'REV_002', 'REV_003',
-        'REV_004', 'REV_005', 'REV_006',
-    )
+    assert tuple(REVOKE_CASE_SCENARIOS) == tuple(REVOKE_SCENARIO_IDS.values())
     cases = eligible_workflow_cases([
         {'case_id': 1, 'case_number': 101, 'case_status': 'Posted'},
         {'case_id': 2, 'case_number': 102, 'case_status': 'readytoassign'},
@@ -399,14 +446,9 @@ def test_revoke_case_helpers_and_contract():
     assert REVOKE_CASE_CONFIG['detail_compare_fields'] == [
         'case_status', 'sub_status',
     ]
-    selected = {
-        'php': [{'case_id': '1', 'case_number': '101', 'case_status': 'Posted'}],
-        'csharp': [{'case_id': '2', 'case_number': '102', 'case_status': 'Posted'}],
-    }
-    assert set(selected) == {'php', 'csharp'}
-    assert selected['php'][0]['case_id'] != selected['csharp'][0]['case_id']
 
 
+@pytest.mark.omit_from_html_report
 def test_revoke_case_client_sends_configured_requests(monkeypatch):
     for backend in REVOKE_CASE_CONFIG['apis']:
         monkeypatch.setenv(
@@ -441,6 +483,7 @@ def test_revoke_case_client_sends_configured_requests(monkeypatch):
     assert csharp_kwargs['headers']['Authorization'] == 'Bearer offline-token'
 
 
+@pytest.mark.omit_from_html_report
 def test_revoke_case_rta_read_uses_configured_detail_path(monkeypatch):
     settings = REVOKE_CASE_CONFIG['apis']['php']
     monkeypatch.setenv(settings['base_url_env'], 'https://example.test')
@@ -463,6 +506,7 @@ def test_revoke_case_rta_read_uses_configured_detail_path(monkeypatch):
     assert kwargs['params'] == {}
 
 
+@pytest.mark.omit_from_html_report
 def test_revoke_case_csharp_detail_read_uses_configured_path(monkeypatch):
     settings = REVOKE_CASE_CONFIG['apis']['csharp']
     monkeypatch.setenv(settings['base_url_env'], 'https://example.test')

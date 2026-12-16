@@ -32,6 +32,22 @@ def _assertion_error_summary(report):
     return _assertion_error_text(getattr(report, 'longreprtext', ''))
 
 
+def _skip_reason_summary(report):
+    if report is None:
+        return ''
+    detail = str(
+        getattr(report, 'longreprtext', '')
+        or getattr(report, 'longrepr', '')
+        or ''
+    )
+    for line in reversed(detail.splitlines()):
+        for marker in ('Skipped:', 'Skipped: '):
+            position = line.find(marker)
+            if position >= 0:
+                return line[position:].strip()
+    return detail.strip()
+
+
 def _omit_response_content_lists(value):
     """Remove potentially large content arrays from report response bodies."""
     if isinstance(value, dict):
@@ -66,7 +82,8 @@ def _collect_all_test_result(item, report):
 
     phase_reports = list(phases.values())
     failed = next((phase for phase in phase_reports if phase.outcome == 'failed'), None)
-    skipped = any(phase.outcome == 'skipped' for phase in phase_reports)
+    skipped_report = next((phase for phase in phase_reports if phase.outcome == 'skipped'), None)
+    skipped = skipped_report is not None
     result = 'failed' if failed else 'skipped' if skipped else 'passed'
     properties = dict(getattr(item, 'user_properties', []))
     callspec = getattr(item, 'callspec', None)
@@ -193,7 +210,7 @@ def _collect_all_test_result(item, report):
         'actual': actual,
         'result': result,
         'duration': sum(phase.duration for phase in phase_reports),
-        'error': _assertion_error_summary(failed),
+        'error': _assertion_error_summary(failed) or _skip_reason_summary(skipped_report),
         'properties': properties,
         'api_activity': activity,
     })
@@ -1119,8 +1136,9 @@ def render_report(results, report_name="Test"):
                 f"{api_table_columns}</colgroup><thead><tr>{api_table_headers}"
                 + f"</tr></thead><tbody>{_api_rows(activity, show_body, resolve_style, report_name == 'Delete_case', True)}</tbody></table></div>"
                 + (
-                    f'<h3>Failure details</h3><div class="failure"><pre>{_cell(error)}</pre></div>'
-                    if error and test["result"] in {"failed", "error"}
+                    f'<h3>{"Skip reason" if test["result"] == "skipped" else "Failure details"}</h3>'
+                    f'<div class="failure"><pre>{_cell(error)}</pre></div>'
+                    if error and test["result"] in {"failed", "error", "skipped"}
                     else ""
                 )
                 + (_comparison_checks(activity) if len(activity) != 2 else "")

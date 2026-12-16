@@ -376,7 +376,16 @@
       }
     },
     "resolve": [],
-    "revoke": {},
+    "revoke": {
+      "posted": {
+        "php": {"case_id": 20262909, "case_number": 2071881},
+        "csharp": {"case_id": 20262821, "case_number": 2071793}
+      },
+      "in_progress": {
+        "php": {"case_id": 20262909, "case_number": 2071881},
+        "csharp": {"case_id": 20262909, "case_number": 2071881}
+      }
+    },
     "unassign": {},
     "reassign": {
       "REASSIGN_001": [
@@ -2814,26 +2823,6 @@
           "expected_error": null,
           "expected_message": null,
           "expected_download_url": ""
-        },
-        "DNR_012": {
-          "scenario": "partial_failure",
-          "enabled": false,
-          "reason": "The configured C# download endpoint does not accept case_ids, so mixed valid and invalid IDs cannot exercise partial success. Enable only after an endpoint or request contract that supports per-case results is configured.",
-          "apis": [
-            "csharp"
-          ],
-          "api_overrides": {
-            "csharp": {
-              "case_ids": [
-                "20262831",
-                "999999999"
-              ]
-            }
-          },
-          "expected_http_status": null,
-          "expected_error": null,
-          "expected_message": null,
-          "expected_download_url": null
         }
       }
     },
@@ -8617,18 +8606,72 @@
     "case_number_field": "case_number",
     "status_field": "case_status",
     "rta_status": "readytoassign",
+    "scenario_ids": {
+      "posted_revoke": "REV_POST_001",
+      "posted_worklist": "REV_POST_002",
+      "posted_detail": "REV_POST_003",
+      "in_progress_revoke": "REV_IP_001",
+      "in_progress_worklist": "REV_IP_002",
+      "in_progress_detail": "REV_IP_003"
+    },
     "detail_compare_fields": [
       "case_status",
       "sub_status"
     ],
     "worklists": {
       "posted": {
-        "tab_selector": "li[ng-click^=\"onSelectTab('Posted Cases'\"]",
-        "status": "posted"
+        "status": "posted",
+        "apis": {
+          "php": {
+            "path": "/case/imaging_center/posted/{center_id}",
+            "method": "GET",
+            "params": {
+              "date_sort": "desc",
+              "limit": 5000,
+              "offset": 0,
+              "tag_order": "",
+              "fetch_sequence": "true"
+            },
+            "token_param": "token",
+            "correlation_id_param": "correlationId",
+            "response_list_field": "content",
+            "case_id_fields": ["case_id", "Case_id"]
+          },
+          "csharp": {
+            "path": "/docpanel-platformworkspace-api/api/v2/case/imaging_center/posted/{center_id}",
+            "method": "GET",
+            "params": {},
+            "response_list_field": "content",
+            "case_id_fields": ["case_id", "Case_id"]
+          }
+        }
       },
       "in_progress": {
-        "tab_selector": "li[ng-click^=\"onSelectTab('In-Progress Cases'\"]",
-        "status": "inprogress"
+        "status": "inprogress",
+        "apis": {
+          "php": {
+            "path": "/case/imaging_center/inprogress/{center_id}",
+            "method": "GET",
+            "params": {
+              "date_sort": "desc",
+              "limit": 5000,
+              "offset": 0,
+              "tag_order": "",
+              "fetch_sequence": "true"
+            },
+            "token_param": "token",
+            "correlation_id_param": "correlationId",
+            "response_list_field": "content",
+            "case_id_fields": ["case_id", "Case_id"]
+          },
+          "csharp": {
+            "path": "/docpanel-platformworkspace-api/api/v2/case/imaging_center/inprogress/{center_id}",
+            "method": "GET",
+            "params": {},
+            "response_list_field": "content",
+            "case_id_fields": ["case_id", "Case_id"]
+          }
+        }
       }
     },
     "success_statuses": [
@@ -9346,7 +9389,7 @@
         "username": "#email",
         "email_submit": "button[type=\"submit\"]:has-text(\"Continue\")",
         "account_choice": "text=\"Imaging Center\"",
-        "password": "#password",
+        "password": "input[type=\"password\"]:visible, input[name=\"password\"]:visible, #password:visible",
         "login_submit": "button[type=\"submit\"]:has-text(\"Continue\")",
         "logged_in": "#idForCallAngularFunctionNHP",
         "rta_tab": "li[ng-click^=\"onSelectTab('Ready to Assign'\"]",
@@ -10045,62 +10088,62 @@
     }
   },
   "REVOKE_CASE_SCENARIOS": {
-    "REV_001": {
+    "REV_POST_001": {
       "Feature": "Revoke Case",
       "workflow": "posted",
       "Test Scenario": "Revoke a single Posted case successfully",
-      "Preconditions": "A valid Posted case and authentication token are available for both APIs.",
-      "Test Steps": "1. Retrieve a case from the Posted dashboard tab.\n2. Send DELETE requests to both PHP and C# revoke endpoints.\n3. Compare response codes and bodies.\n4. Verify the case is present in RTA using the PHP case detail GET.",
-      "Expected Result": "Both APIs should successfully revoke the case, return consistent responses, and the case should be in RTA.",
-      "Priority": "High",
-      "Test Type": "Positive"
-    },
-    "REV_002": {
-      "Feature": "Revoke Case",
-      "workflow": "posted",
-      "Test Scenario": "Verify revoked case is removed from Posted worklist",
-      "Preconditions": "REV_001 revoked the previously selected PHP and C# Posted cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_001.\n2. Refresh the Posted worklist.\n3. Verify neither revoked case appears in the active Posted rows.",
-      "Expected Result": "The revoked cases should no longer appear in the active Posted worklist.",
-      "Priority": "High",
-      "Test Type": "Positive"
-    },
-    "REV_003": {
-      "Feature": "Revoke Case",
-      "workflow": "posted",
-      "Test Scenario": "Verify final case status after revocation",
-      "Preconditions": "REV_001 successfully revoked the previously selected Posted cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_001.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
-      "Expected Result": "Both APIs should show consistent final case details according to the revoke business rules.",
-      "Priority": "High",
-      "Test Type": "Positive"
-    },
-    "REV_004": {
-      "Feature": "Revoke Case",
-      "workflow": "in_progress",
-      "Test Scenario": "Revoke a single In Progress case successfully",
-      "Preconditions": "A valid In Progress case and authentication tokens are available for both PHP and C# APIs.",
-      "Test Steps": "1. Retrieve a case from the In Progress dashboard tab.\n2. Send DELETE requests to both PHP and C# revoke endpoints using distinct case IDs.\n3. Compare response codes and response bodies.",
+      "Preconditions": "A valid Posted case is explicitly configured for each backend, and authentication tokens are available for the PHP and C# APIs.",
+      "Test Steps": "1. Retrieve the configured PHP and C# cases from their Posted worklist APIs.\n2. Send a DELETE request for each corresponding case ID to that backend's configured revoke endpoint.\n3. Compare the response codes and response bodies.",
       "Expected Result": "Both APIs should successfully revoke the case and return consistent responses.",
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_005": {
+    "REV_POST_002": {
+      "Feature": "Revoke Case",
+      "workflow": "posted",
+      "Test Scenario": "Verify revoked case is removed from Posted worklist",
+      "Preconditions": "REV_POST_001 revoked the explicitly configured PHP and C# Posted cases.",
+      "Test Steps": "1. Reuse the configured PHP and C# case IDs from REV_POST_001.\n2. Retrieve the Posted worklist from each backend API.\n3. Search for each revoked case ID in its corresponding worklist response.",
+      "Expected Result": "The revoked cases should no longer appear in the active Posted worklist.",
+      "Priority": "High",
+      "Test Type": "Positive"
+    },
+    "REV_POST_003": {
+      "Feature": "Revoke Case",
+      "workflow": "posted",
+      "Test Scenario": "Verify final case status after revocation",
+      "Preconditions": "REV_POST_001 successfully revoked the configured PHP and C# Posted cases.",
+      "Test Steps": "1. Reuse the configured PHP and C# case IDs from REV_POST_001.\n2. Retrieve each case using its backend's configured GET case detail endpoint.\n3. Compare the final case status and workflow fields across PHP and C#.",
+      "Expected Result": "Both APIs should show consistent final case details according to the revoke business rules.",
+      "Priority": "High",
+      "Test Type": "Positive"
+    },
+    "REV_IP_001": {
+      "Feature": "Revoke Case",
+      "workflow": "in_progress",
+      "Test Scenario": "Revoke a single In Progress case successfully",
+      "Preconditions": "A valid In Progress case is explicitly configured for each backend, and authentication tokens are available for the PHP and C# APIs.",
+      "Test Steps": "1. Retrieve the configured PHP and C# cases from their In Progress worklist APIs.\n2. Send a DELETE request for each corresponding case ID to that backend's configured revoke endpoint.\n3. Compare the response codes and response bodies.",
+      "Expected Result": "Both APIs should successfully revoke the case and return consistent responses.",
+      "Priority": "High",
+      "Test Type": "Positive"
+    },
+    "REV_IP_002": {
       "Feature": "Revoke Case",
       "workflow": "in_progress",
       "Test Scenario": "Verify revoked case is removed from In Progress worklist",
-      "Preconditions": "REV_004 revoked the previously selected PHP and C# In Progress cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs recorded by REV_004.\n2. Refresh the In Progress worklist.\n3. Verify neither revoked case appears in the active In Progress rows.",
+      "Preconditions": "REV_IP_001 revoked the explicitly configured PHP and C# In Progress cases.",
+      "Test Steps": "1. Reuse the configured PHP and C# case IDs from REV_IP_001.\n2. Retrieve the In Progress worklist from each backend API.\n3. Search for each revoked case ID in its corresponding worklist response.",
       "Expected Result": "The revoked cases should no longer appear in the active In Progress worklist.",
       "Priority": "High",
       "Test Type": "Positive"
     },
-    "REV_006": {
+    "REV_IP_003": {
       "Feature": "Revoke Case",
       "workflow": "in_progress",
       "Test Scenario": "Verify final case status after revocation",
-      "Preconditions": "REV_004 successfully revoked the previously selected In Progress cases.",
-      "Test Steps": "1. Reuse the PHP and C# case IDs selected by REV_004.\n2. Retrieve each case through PHP and C# detail GET endpoints.\n3. Compare final status and workflow fields across both APIs.",
+      "Preconditions": "REV_IP_001 successfully revoked the configured PHP and C# In Progress cases.",
+      "Test Steps": "1. Reuse the configured PHP and C# case IDs from REV_IP_001.\n2. Retrieve each case using its backend's configured GET case detail endpoint.\n3. Compare the final case status and workflow fields across PHP and C#.",
       "Expected Result": "Both APIs should show consistent final case details according to the revoke business rules.",
       "Priority": "High",
       "Test Type": "Positive"

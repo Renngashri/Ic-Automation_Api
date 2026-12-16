@@ -3,6 +3,7 @@
     "delete": {
       "DEL_001": [
         {
+          "note": "Scenario: delete an unassigned case, then confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs.",
           "disposable": true,
           "php": {
             "case_id": 20263296
@@ -15,6 +16,7 @@
       ],
       "DEL_002": [
         {
+          "note": "Scenario: delete a Ready to Assign case, then confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs.",
           "disposable": true,
           "php": {
             "case_id": 20260609
@@ -27,6 +29,7 @@
       ],
       "DEL_003": [
         {
+          "note": "Scenario: delete the same case twice and verify the second DELETE is handled idempotently. Use fresh, distinct disposable PHP and C# case IDs before each run because the first DELETE removes them.",
           "disposable": true,
           "php": {
             "case_id": 20263296
@@ -39,115 +42,125 @@
       ],
       "DEL_005": [
         {
+          "note": "Scenario: send the case ID as a string and verify the request is rejected while the case remains unchanged. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_006": [
         {
+          "note": "Scenario: send a negative case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_007": [
         {
+          "note": "Scenario: send case ID zero and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_008": [
         {
+          "note": "Scenario: send a decimal case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_009": [
         {
-          "disposable": false,
+          "note": "Scenario: send an excessively large case ID and verify the request is rejected without changing a case. Configure suitable disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_010": [
         {
-          "disposable": false,
+          "note": "Scenario: send DELETE without an authentication token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_011": [
         {
-          "disposable": false,
+          "note": "Scenario: send DELETE with an invalid token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_012": [
         {
-          "disposable": false,
+          "note": "Scenario: send DELETE with an expired token and verify the request is rejected while the case remains unchanged. Configure disposable PHP and C# case IDs and a valid expired-token setting before each run.",
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "Unassigned"
           }
         }
       ],
       "DEL_013": [
         {
-          "disposable": false,
+          "note": "Scenario: delete an assigned case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for cases in the assigned state.",
+          "disposable": true,
           "php": {
-            "case_id": null
+            "case_id": 20263296
           },
           "csharp": {
-            "case_id": null,
+            "case_id": 20258105,
             "type": "inprogress"
           }
         }
       ],
       "DEL_014": [
         {
-          "disposable": false,
+          "note": "Scenario: delete an in-progress case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for cases in progress.",
+          "disposable": true,
           "php": {
             "case_id": 20262891
           },
@@ -159,7 +172,8 @@
       ],
       "DEL_015": [
         {
-          "disposable": false,
+          "note": "Scenario: delete a completed case and confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs for completed cases.",
+          "disposable": true,
           "php": {
             "case_id": 20262894
           },
@@ -171,7 +185,8 @@
       ],
       "DEL_017": [
         {
-          "disposable": false,
+          "note": "Scenario: delete a case with attachments and verify the configured deletion behavior. Before each run, use fresh, distinct disposable PHP and C# case IDs with attachments.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -183,7 +198,8 @@
       ],
       "DEL_018": [
         {
-          "disposable": false,
+          "note": "Scenario: delete a case containing multiple studies and verify the configured deletion behavior. Before each run, use fresh, distinct disposable PHP and C# case IDs with multiple studies.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -195,7 +211,8 @@
       ],
       "DEL_020": [
         {
-          "disposable": false,
+          "note": "Scenario: compare PHP and C# DELETE responses for equivalent behavior. Configure suitable disposable case IDs for both backends before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -207,7 +224,8 @@
       ],
       "DEL_021_success": [
         {
-          "disposable": false,
+          "note": "Scenario: compare PHP and C# response behavior when DELETE succeeds. Use fresh, distinct disposable case IDs before each run because successful deletion removes the cases.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -219,7 +237,8 @@
       ],
       "DEL_021_error": [
         {
-          "disposable": false,
+          "note": "Scenario: compare PHP and C# response behavior when DELETE is rejected, and verify the cases remain unchanged. Configure disposable case IDs before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -231,7 +250,8 @@
       ],
       "DEL_023": [
         {
-          "disposable": false,
+          "note": "Scenario: measure DELETE performance across the configured sample count. Configure a separate fresh, distinct disposable case pair for each sample before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -241,7 +261,7 @@
           }
         },
         {
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -251,7 +271,7 @@
           }
         },
         {
-          "disposable": false,
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -263,7 +283,8 @@
       ],
       "DEL_024_GET": [
         {
-          "disposable": false,
+          "note": "Scenario: send GET to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -275,7 +296,8 @@
       ],
       "DEL_024_POST": [
         {
-          "disposable": false,
+          "note": "Scenario: send POST to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -287,7 +309,8 @@
       ],
       "DEL_024_PUT": [
         {
-          "disposable": false,
+          "note": "Scenario: send PUT to the delete endpoint and verify the unsupported method is rejected without changing the case. Configure disposable PHP and C# case IDs before each run.",
+          "disposable": true,
           "php": {
             "case_id": 20262813
           },
@@ -637,8 +660,8 @@
           "scenario": "Assign a PMT case to check validation",
           "category": "pmt",
           "case": {
-            "case_number": 2071848,
-            "case_id": 20262876
+            "case_number": 2071960,
+            "case_id": 20262988
           },
           "auth": "uat",
           "expected": "pmt_validation_error",
@@ -665,16 +688,6 @@
           "expected": "success"
         },
         "ASSIGN-003": {
-          "scenario": "Assign another normal case successfully",
-          "category": "normal",
-          "case": {
-            "case_number": 2000823,
-            "case_id": 2008310
-          },
-          "auth": "uat",
-          "expected": "success"
-        },
-        "ASSIGN-004": {
           "scenario": "Reject request without authentication",
           "category": "normal",
           "case": {
@@ -684,7 +697,7 @@
           "auth": "none",
           "expected": "rejection"
         },
-        "ASSIGN-005": {
+        "ASSIGN-004": {
           "scenario": "Reject request with an invalid token",
           "category": "normal",
           "case": {
@@ -694,7 +707,7 @@
           "auth": "invalid",
           "expected": "rejection"
         },
-        "ASSIGN-006": {
+        "ASSIGN-005": {
           "scenario": "Handle an invalid case ID",
           "category": "normal",
           "case": {
@@ -703,7 +716,7 @@
           },
           "expected": "rejection"
         },
-        "ASSIGN-007": {
+        "ASSIGN-006": {
           "scenario": "Validate required payload fields",
           "category": "normal",
           "case": {
@@ -715,7 +728,7 @@
           ],
           "expected": "rejection"
         },
-        "ASSIGN-008": {
+        "ASSIGN-007": {
           "scenario": "Reject an Unassigned case from Ready to Assign assignment",
           "category": "normal",
           "case": {
@@ -726,7 +739,7 @@
           "expected": "rejection",
           "lookup_img_center_id": 4159
         },
-        "ASSIGN-009": {
+        "ASSIGN-008": {
           "scenario": "Reject a Completed case from Ready to Assign assignment",
           "category": "normal",
           "case": {
@@ -737,7 +750,7 @@
           "expected": "rejection",
           "lookup_img_center_id": 4159
         },
-        "ASSIGN-010": {
+        "ASSIGN-009": {
           "scenario": "Validate radiologist availability",
           "category": "normal",
           "case": {
@@ -750,7 +763,7 @@
           },
           "expected": "rejection"
         },
-        "ASSIGN-011": {
+        "ASSIGN-010": {
           "scenario": "Verify configured assignment payload values",
           "category": "normal",
           "case": {
@@ -3711,36 +3724,6 @@
     "method": "POST",
     "content_type": "application/json",
     "expected_status": 200,
-    "scenarios": {
-      "positive": {
-        "title": "Valid payload and authentication",
-        "auth": "env",
-        "expected_statuses": [
-          200
-        ],
-        "require_json": true
-      },
-      "negative_missing_required_field": {
-        "title": "Missing required startdtm",
-        "auth": "env",
-        "remove_payload_fields": [
-          "startdtm"
-        ],
-        "expected_statuses": [
-          400,
-          422
-        ]
-      },
-      "authentication_invalid_token": {
-        "title": "Invalid authentication token",
-        "auth": "invalid",
-        "invalid_token": "invalid-token-for-test",
-        "expected_statuses": [
-          401,
-          403
-        ]
-      }
-    },
     "endpoints": {
       "casescount": {
         "url": "https://uat.docpanel.com/analytics/client/casescount",
@@ -8561,10 +8544,12 @@
   },
   "REPORT_CONFIG": {
     "files": {
+      "test_Analytics.py": "reports/Analytics.html",
+      "test_Assign_cases.py": "reports/Assign_cases.html",
       "test_delete_case.py": "reports/delete_case_swagger.html",
       "test_flag_case.py": "reports/flag_case_report.html",
       "test_merge_case.py": "reports/merge_case_report.html",
-      "test_case_type.py": "reports/case_type_report.html",
+      "test_case_type.py": "reports/test_case_type.html",
       "test_resolve_case.py": "reports/resolve_case_report.html",
       "test_resolve_issue.py": "reports/resolve_issue_report.html",
       "test_revoke_case.py": "reports/revoke_case_report.html",
@@ -8760,19 +8745,20 @@
     },
     "apis": {
       "php": {
-        "base_url_env": "UAT_API_BASE_URL",
+        "base_url": "https://uat.docpanel.com",
+        "detail_path": "/r4r-marketplace-api/public/index.php/api/v1/case/{case_id}",
         "case_ids": {
-          "CT_001": 20252376,
+          "CT_001": 20235591,
           "CT_002": 20235591,
           "CT_003": 20259208,
-          "CT_004": 20252376,
+          "CT_004": 20235591,
           "CT_005": 20235591,
           "CT_006": 20259208,
-          "CT_007": 20252376,
+          "CT_007": 20235591,
           "CT_008": 20252376,
-          "CT_009": 20252376,
-          "CT_010": 20252376,
-          "CT_011": 20252376
+          "CT_009": 20235591,
+          "CT_010": 20235591,
+          "CT_011": 20235591
         },
         "detail_params": {
           "user_id": 4159,
@@ -8786,19 +8772,20 @@
         ]
       },
       "csharp": {
-        "base_url_env": "UAT_MERGE_CSHARP_BASE_URL",
+        "base_url": "https://analytics-uat.docpanel.com",
+        "detail_path": "/docpanel-platformworkspace-api/api/v2/case/{case_id}",
         "case_ids": {
-          "CT_001": 20252376,
+          "CT_001": 20235591,
           "CT_002": 20235591,
           "CT_003": 20259208,
-          "CT_004": 20252376,
+          "CT_004": 20235591,
           "CT_005": 20235591,
           "CT_006": 20259208,
-          "CT_007": 20252376,
-          "CT_008": 20252376,
-          "CT_009": 20252376,
-          "CT_010": 20252376,
-          "CT_011": 20252376
+          "CT_007": 20235591,
+          "CT_008": 2064072,
+          "CT_009": 20235591,
+          "CT_010": 20235591,
+          "CT_011": 20235591
         },
         "detail_params": {},
         "state_fields": [

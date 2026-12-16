@@ -23,6 +23,20 @@ load_dotenv(PROJECT_ROOT / ".env")
 DOWNLOAD_CONFIG = CONFIG["download_reports"]
 
 
+@pytest.fixture
+def api_activity(request):
+    """Collect request details for the consolidated API report."""
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(activity):
+        calls.append(activity)
+
+    # Keep the list available to tests that add comparison metadata afterward.
+    add_call.calls = calls
+    return add_call
+
+
 def configured_test_case(test_case_id):
     return pytest.param(
         test_case_id,

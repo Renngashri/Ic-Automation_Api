@@ -5,6 +5,9 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 API_ROOT="$WORKSPACE_ROOT/API_Automation"
 TEST_TARGET="IC_modules_API_tests"
+source "$SCRIPT_DIR/_tcms_report_args.bash"
+parse_tcms_report_args "$@" || exit $?
+set -- "${SCRIPT_ARGS[@]}"
 
 usage() {
     cat <<'USAGE'
@@ -46,6 +49,10 @@ else
 fi
 
 cd "$API_ROOT"
+TEST_STATUS=0
 "$PYTHON" -m pytest -p swagger_report -p no:cacheprovider \
     -c /dev/null --rootdir=. --browser chromium \
-    --output=test-results/ic_modules_API_results/artifacts "$TEST_TARGET" -v -s --tb=short
+    --output=test-results/ic_modules_API_results/artifacts "$TEST_TARGET" -v -s --tb=short \
+    "${TCMS_PYTEST_ARGS[@]}" || TEST_STATUS=$?
+copy_tcms_html_report "$API_ROOT/test-results/ic_modules_API_results/report.html" || TEST_STATUS=1
+exit "$TEST_STATUS"

@@ -745,6 +745,13 @@ def delete_suite(request):
     suite.close()
 
 
+@pytest.fixture(autouse=True)
+def omit_offline_regressions_from_html_report(request):
+    """Keep mocked helper checks out of the report of the 24 live cases."""
+    if 'live' not in request.node.keywords:
+        request.node.add_marker('omit_from_html_report')
+
+
 @pytest.fixture
 def selected_cases_in_report(delete_suite, record_property):
     delete_suite.last_selection = None

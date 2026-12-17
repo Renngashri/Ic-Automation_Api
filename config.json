@@ -365,7 +365,7 @@
         },
         "VAL-01": {
           "php": {
-            "parent_case_id": 20260943,
+            "parent_case_id": 20263369,
             "child_case_id": 20251965
           },
           "csharp": {
@@ -378,12 +378,12 @@
     "resolve": [],
     "revoke": {
       "posted": {
-        "php": {"case_id": 20262909, "case_number": 2071881},
-        "csharp": {"case_id": 20262821, "case_number": 2071793}
+        "php": {"case_id": 20262882},
+        "csharp": {"case_id": 20263628}
       },
       "in_progress": {
-        "php": {"case_id": 20262909, "case_number": 2071881},
-        "csharp": {"case_id": 20262909, "case_number": 2071881}
+        "php": {"case_id": 20263091},
+        "csharp": {"case_id": 20263173}
       }
     },
     "unassign": {},
@@ -8665,6 +8665,14 @@
       200,
       204
     ],
+    "expected_success_response": {
+      "content": [],
+      "response": {
+        "error": 0,
+        "sys_msg": "",
+        "message": "Case has been successfully revoked"
+      }
+    },
     "response_parity_ignored_fields": [],
     "apis": {
       "php": {
@@ -10080,7 +10088,7 @@
       "workflow": "posted",
       "Test Scenario": "Revoke a single Posted case successfully",
       "Preconditions": "A valid Posted case is explicitly configured for each backend, and authentication tokens are available for the PHP and C# APIs.",
-      "Test Steps": "1. Retrieve the configured PHP and C# cases from their Posted worklist APIs.\n2. Send a DELETE request for each corresponding case ID to that backend's configured revoke endpoint.\n3. Compare the response codes and response bodies.",
+      "Test Steps": "1. Send a DELETE request for each explicitly configured PHP and C# case ID to that backend's configured revoke endpoint.\n2. Compare the response codes and response bodies.",
       "Expected Result": "Both APIs should successfully revoke the case and return consistent responses.",
       "Priority": "High",
       "Test Type": "Positive"
@@ -10110,7 +10118,7 @@
       "workflow": "in_progress",
       "Test Scenario": "Revoke a single In Progress case successfully",
       "Preconditions": "A valid In Progress case is explicitly configured for each backend, and authentication tokens are available for the PHP and C# APIs.",
-      "Test Steps": "1. Retrieve the configured PHP and C# cases from their In Progress worklist APIs.\n2. Send a DELETE request for each corresponding case ID to that backend's configured revoke endpoint.\n3. Compare the response codes and response bodies.",
+      "Test Steps": "1. Send a DELETE request for each explicitly configured PHP and C# case ID to that backend's configured revoke endpoint.\n2. Compare the response codes and response bodies.",
       "Expected Result": "Both APIs should successfully revoke the case and return consistent responses.",
       "Priority": "High",
       "Test Type": "Positive"

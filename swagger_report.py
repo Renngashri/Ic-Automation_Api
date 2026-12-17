@@ -19,10 +19,10 @@ _ALL_TEST_REPORT_PHASES = {}
 def _assertion_error_text(details):
     details = str(details or '')
     for line in reversed(details.splitlines()):
-        marker = 'AssertionError:'
-        position = line.find(marker)
-        if position >= 0:
-            return line[position:].strip()
+        for marker in ('AssertionError:', 'Failed:'):
+            position = line.find(marker)
+            if position >= 0:
+                return line[position:].strip()
     return ''
 
 
@@ -91,7 +91,8 @@ def _collect_all_test_result(item, report):
     function_name = item.name.split('[', 1)[0]
     parameter_id = getattr(callspec, 'id', '') if callspec else ''
     case_id = (
-        properties.get('case_id') or properties.get('test_id')
+        properties.get('report_case_id') or properties.get('case_number')
+        or properties.get('case_id') or properties.get('test_id')
         or params.get('test_id') or params.get('case_id') or parameter_id
         or function_name.removeprefix('test_')
     )
@@ -176,7 +177,11 @@ def _collect_all_test_result(item, report):
                     response_body = json.dumps(parsed_body, ensure_ascii=False, indent=2)
             activity.append({
                 'operation': (
-                    f'Revoke Case API ({backend_label})' if is_revoke_case
+                    (
+                        f'Revoke Case Verification ({backend_label})'
+                        if str(response.get('method', 'GET')).upper() == 'GET'
+                        else f'Revoke Case API ({backend_label})'
+                    ) if is_revoke_case
                     else f'Case Type API ({backend_label})'
                 ),
                 'method': response.get('method', 'PUT'),
@@ -187,6 +192,13 @@ def _collect_all_test_result(item, report):
                 )),
                 'response_body': redact(str(response_body)),
                 'inputs': safe_body(response.get('inputs', {})),
+                # Show revoke mutation responses so the report contains the actual
+                # API result. Keep GET verification bodies omitted because they can
+                # include full case details.
+                'omit_response_content': (
+                    is_revoke_case
+                    and str(response.get('method', 'GET')).upper() == 'GET'
+                ),
             })
     # Case Type reports should show only update calls, across the consolidated
     # report and every case type scenario. Reads are test setup/verification.
@@ -686,6 +698,12 @@ def _api_rows(
     )
 
     def response_content(call):
+        if call.get('omit_response_content'):
+            message = call.get('summary_message') or call.get('response_message')
+            return (
+                _cell(redact(str(message))).replace('\n', '<br>')
+                if message else 'Response omitted from report'
+            )
         if delete_case:
             return _cell(redact(call.get("response_message") or "No response message")).replace("\n", "<br>")
         if hide_delete_csharp_body and (
@@ -1076,6 +1094,15 @@ def render_report(results, report_name="Test"):
                     )
             label, css_class = _status(test["result"])
             activity = test.get("api_activity", [])
+            if test["result"] == "skipped" and not activity:
+                activity = [{
+                    "operation": "No API request sent",
+                    "method": "—",
+                    "response_message": (
+                        "No API calls were made because this scenario was skipped."
+                    ),
+                    "inputs": {},
+                }]
             error = test.get("error")
             secondary_title = test.get("description") or test.get("name") or ""
             if secondary_title and secondary_title in str(test.get("title", "")):
@@ -1146,7 +1173,7 @@ def render_report(results, report_name="Test"):
                 f"{api_table_columns}</colgroup><thead><tr>{api_table_headers}"
                 + f"</tr></thead><tbody>{_api_rows(activity, show_body, resolve_style, report_name == 'Delete_case', True, section == 'Delete Case')}</tbody></table></div>"
                 + (
-                    f'<h3>{"Skip reason" if test["result"] == "skipped" else "Failure details"}</h3>'
+                    '<h3>Failure details</h3>'
                     f'<div class="failure"><pre>{_cell(error)}</pre></div>'
                     if error and test["result"] in {"failed", "error", "skipped"}
                     else ""

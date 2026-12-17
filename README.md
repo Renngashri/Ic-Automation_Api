@@ -24,6 +24,27 @@ PYTHON_BIN=.venv/bin/python ./script/Delete.sh -k DEL_001
 
 The module runners under `script/` enable live UAT requests automatically. Configure valid test data and credentials before running them.
 
+## Run IC module tests
+
+These runners load credentials from the project `.env` file where needed and
+write the current consolidated Swagger-style report to
+`reports/All_Modules.html`. Pass `--html=path/to/report.html` to copy it to an
+additional location.
+
+```bash
+./script/Ic_resolve_issue.sh
+./script/Merge_case.sh
+./script/Search_Radiologist.sh
+./script/Settings_Users.sh
+./script/Unassign_case.sh
+./script/Update_Physicians.sh
+./script/View_Docs.sh
+```
+
+The Settings Users and Update Physicians runners enable their module-specific
+`RUN_SETTINGS_USERS` and `RUN_UPDATE_PHYSICIANS` flags. Other pytest arguments
+such as `-k CRI_001` can be passed through to the selected module runner.
+
 You can also run pytest directly from this directory with `python3 -m pytest`;
 it uses the same automatic discovery and consolidated report.
 

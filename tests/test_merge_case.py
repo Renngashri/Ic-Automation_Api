@@ -13,6 +13,9 @@ from unittest.mock import Mock
 
 import pytest
 import requests
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 
 with (Path(__file__).resolve().parents[1] / 'config.json').open(encoding='utf-8') as config_file:
     _config = json.load(config_file)

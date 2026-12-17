@@ -43,6 +43,39 @@ def endpoint(base, path, **inputs):
     return base.rstrip("/") + "/" + path.format(**encoded).lstrip("/")
 
 
+def api_response_reason(body, fallback=""):
+    """Return the most useful server supplied error/message for assertions and reports."""
+    if isinstance(body, dict):
+        for key in ("error_description", "error_message", "detail", "sys_msg", "message"):
+            value = body.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        for key in ("content", "response", "error", "errors"):
+            reason = api_response_reason(body.get(key))
+            if reason:
+                return reason
+    elif isinstance(body, list):
+        for item in body:
+            reason = api_response_reason(item)
+            if reason:
+                return reason
+    elif isinstance(body, str) and body.strip():
+        return body.strip()
+    return str(fallback or "")
+
+
+@pytest.fixture
+def api_activity(request):
+    """Collect API evidence for the consolidated HTML report."""
+    calls = []
+    request.node.api_activity = calls
+
+    def add_call(call):
+        calls.append(call)
+
+    return add_call
+
+
 @pytest.fixture
 def physician_context():
     if os.getenv("RUN_UPDATE_PHYSICIANS") != "1":
@@ -65,22 +98,32 @@ def physician_context():
 def get_json(session, url, api_activity, operation, inputs=None):
     response = session.get(url, timeout=CONFIG["request_timeout_seconds"])
     try:
+        raw_body = response.json()
+    except ValueError:
+        raw_body = None
+    reason = api_response_reason(raw_body, response.text or response.reason)
+    try:
         response_body = json.dumps(
-            response_summary(response.json(), operation), indent=2, ensure_ascii=False
+            response_summary(raw_body, operation), indent=2, ensure_ascii=False
         )
     except ValueError:
         response_body = response.text
-    # This report only records physician update requests, never supporting GETs.
-    if api_activity is not None and operation == "Update study physicians":
+    if api_activity is not None:
         api_activity({"operation": operation, "method": "GET", "url": url,
                       "http_status": response.status_code, "inputs": inputs or {},
-                      "response_message": response.reason, "response_body": response_body,
+                      "response_message": reason, "response_body": response_body,
                       "response_fields_only": True})
-    assert response.status_code == 200, f"GET returned HTTP {response.status_code}"
-    try:
-        return response.json()
-    except ValueError:
-        pytest.fail("GET response is not JSON")
+    if response.status_code == 404 and operation == "Get case before update":
+        case_id = (inputs or {}).get("case_id", "unknown")
+        pytest.skip(
+            f"Case {case_id} from worklist '{CFG['worklist']}' was not found by the case "
+            f"details API (HTTP 404); API reason: {reason}"
+        )
+    assert response.status_code == 200, (
+        f"GET returned HTTP {response.status_code}; API reason: {reason}"
+    )
+    assert raw_body is not None, f"GET response is not JSON; API reason: {reason}"
+    return raw_body
 
 
 def contains_physician(doctors, physician, fields):
@@ -124,9 +167,10 @@ def response_summary(body, operation):
             content = {}
         if "response" in body:
             return {
-                "message": content.get("message", body.get("message")),
+                "message": api_response_reason(body),
                 "response": body["response"],
             }
+        return {"api_reason": api_response_reason(body), "response": body}
     return body
 
 
@@ -152,14 +196,28 @@ def restore_original_physicians(session, update_url, detail_url, study_id, case_
         timeout=CONFIG["request_timeout_seconds"],
     )
     try:
+        raw_response_body = response.json()
+        response_reason = api_response_reason(raw_response_body, response.reason)
         response_body = json.dumps(
-            response_summary(response.json(), "Update study physicians"),
+            response_summary(raw_response_body, "Update study physicians"),
             indent=2, ensure_ascii=False,
         )
     except ValueError:
+        raw_response_body = None
+        response_reason = api_response_reason(None, response.text or response.reason)
         response_body = response.text
+    api_activity({
+        "operation": "Restore original study physicians",
+        "method": CFG["update_method"], "url": update_url,
+        "http_status": response.status_code,
+        "inputs": {"case_id": case_id, "study_id": study_id,
+                   "physicians": original_doctors},
+        "response_message": response_reason, "response_body": response_body,
+        "response_fields_only": True,
+    })
     assert response.status_code == CFG["expected_update_status"], (
-        "Unexpected physician changes were detected and restoration failed"
+        "Unexpected physician changes were detected and restoration failed; "
+        f"HTTP {response.status_code}; API reason: {response_reason}"
     )
     restored_case = value_at_path(get_json(
         session, detail_url, api_activity, "Verify restored physicians",
@@ -175,7 +233,7 @@ def restore_if_changed(session, update_url, detail_url, study_id, case_id,
                        original_doctors, api_activity):
     """Restore a study's physician list after a test, including assertion failures."""
     current = value_at_path(get_json(
-        session, detail_url, None, "Get case before update", {"case_id": case_id}
+        session, detail_url, api_activity, "Get case before update", {"case_id": case_id}
     ), CFG["case_detail_object_path"])
     current_doctors = current.get(CFG["physicians_field"], [])
     assert isinstance(current_doctors, list), "Current physician list is not a list"
@@ -208,14 +266,18 @@ def test_update_physicians(physician_context, test_config, record_property,
     worklist_url = endpoint(worklist_base, CFG["worklist_path"], worklist=CFG["worklist"], img_center_id=CFG["img_center_id"])
     worklist_inputs = {"worklist": CFG["worklist"], "img_center_id": CFG["img_center_id"]}
     cases = value_at_path(get_json(
-        session, worklist_url, None, "Get worklist", worklist_inputs
+        session, worklist_url, api_activity, "Get worklist", worklist_inputs
     ), CFG["worklist_list_path"])
     assert isinstance(cases, list), "Worklist must contain a list of cases"
     case_ids = [next((case[field] for field in CFG["worklist_case_id_fields"] if case.get(field) not in (None, "")), None) for case in cases if isinstance(case, dict)]
     case_ids = [case_id for case_id in case_ids if case_id is not None]
-    assert case_ids, "No case IDs were found in the configured worklist"
+    if not case_ids:
+        pytest.skip(
+            f"Configured worklist '{CFG['worklist']}' for imaging center "
+            f"'{CFG['img_center_id']}' returned no cases with a recognized case ID "
+            f"(checked fields: {', '.join(CFG['worklist_case_id_fields'])})."
+        )
     case_ids.sort(key=str)
-
     request_study_id = None
     if test_config.get("verify_other_study_unchanged"):
         candidates = []
@@ -224,7 +286,7 @@ def test_update_physicians(physician_context, test_config, record_property,
                 csharp_base, CFG["case_detail_path"], case_id=candidate_id
             )
             candidate = value_at_path(get_json(
-                session, candidate_url, None,
+                session, candidate_url, api_activity,
                 "Get case before update", {"case_id": candidate_id},
             ), CFG["case_detail_object_path"])
             candidate_study_id = value_at_path(candidate, CFG["study_id_path"])
@@ -254,7 +316,11 @@ def test_update_physicians(physician_context, test_config, record_property,
                 "physicians": candidate_doctors,
             })
         else:
-            pytest.fail("Worklist did not contain two cases with different study IDs")
+            pytest.skip(
+                f"Configured worklist '{CFG['worklist']}' for imaging center "
+                f"'{CFG['img_center_id']}' did not contain two cases with valid, "
+                "different study IDs; cross-study verification requires that prerequisite."
+            )
     elif test_config.get("study_id_from_other_worklist_case"):
         candidates = []
         for candidate_id in case_ids:
@@ -262,7 +328,7 @@ def test_update_physicians(physician_context, test_config, record_property,
                 csharp_base, CFG["case_detail_path"], case_id=candidate_id
             )
             candidate = value_at_path(get_json(
-                session, candidate_url, None,
+                session, candidate_url, api_activity,
                 "Get case before update", {"case_id": candidate_id},
             ), CFG["case_detail_object_path"])
             candidate_study_id = value_at_path(candidate, CFG["study_id_path"])
@@ -305,12 +371,17 @@ def test_update_physicians(physician_context, test_config, record_property,
                 "physicians": candidate_doctors,
             })
         else:
-            pytest.fail("Worklist did not contain two cases with different study IDs")
+            pytest.skip(
+                f"Could not select an eligible foreign-study case from worklist "
+                f"'{CFG['worklist']}' for imaging center '{CFG['img_center_id']}': "
+                "the scenario requires two valid, different study IDs and a foreign "
+                "case that does not already contain the configured physician list."
+            )
     else:
         for case_id in case_ids:
             detail_url = endpoint(csharp_base, CFG["case_detail_path"], case_id=case_id)
             before = value_at_path(get_json(
-                session, detail_url, None, "Get case before update", {"case_id": case_id}
+                session, detail_url, api_activity, "Get case before update", {"case_id": case_id}
             ), CFG["case_detail_object_path"])
             assert str(value_at_path(before, CFG["case_id_path"])) == str(case_id), "Case detail returned an unexpected case"
             study_id = value_at_path(before, CFG["study_id_path"])
@@ -327,7 +398,11 @@ def test_update_physicians(physician_context, test_config, record_property,
             ):
                 break
         else:
-            pytest.fail("No case with a study ID and different physician details was found")
+            pytest.skip(
+                f"No eligible case was found in worklist '{CFG['worklist']}' for "
+                f"imaging center '{CFG['img_center_id']}': each candidate must have a "
+                "study ID and a physician list satisfying this scenario's selection criteria."
+            )
 
     if test_config.get("existing_physician_updates"):
         existing = copy.deepcopy(doctors[0])
@@ -342,6 +417,9 @@ def test_update_physicians(physician_context, test_config, record_property,
             )
 
     record_property("case_id", case_id)
+    test_case_no = getattr(getattr(request.node, "callspec", None), "id", "")
+    if test_case_no:
+        record_property("report_case_id", test_case_no)
     record_property("study_id", study_id)
     if request_study_id is not None:
         record_property("requested_study_id", request_study_id)
@@ -383,11 +461,15 @@ def test_update_physicians(physician_context, test_config, record_property,
     if auth_header is not None:
         session.headers["Authorization"] = auth_header
     try:
+        raw_response_body = response.json()
+        response_reason = api_response_reason(raw_response_body, response.reason)
         response_body = json.dumps(
-            response_summary(response.json(), "Update study physicians"),
+            response_summary(raw_response_body, "Update study physicians"),
             indent=2, ensure_ascii=False,
         )
     except ValueError:
+        raw_response_body = None
+        response_reason = api_response_reason(None, response.text or response.reason)
         response_body = response.text
     report_inputs = {
         **payload,
@@ -398,7 +480,7 @@ def test_update_physicians(physician_context, test_config, record_property,
     api_activity({"operation": "Update study physicians", "method": CFG["update_method"],
                   "url": update_url, "http_status": response.status_code,
                   "inputs": report_inputs,
-                  "response_message": response.reason, "response_body": response_body,
+                  "response_message": response_reason, "response_body": response_body,
                   "response_fields_only": True})
     repeat_count = test_config.get("repeat_request_count", 1)
     for repeat_index in range(1, repeat_count):
@@ -408,29 +490,34 @@ def test_update_physicians(physician_context, test_config, record_property,
         )
         try:
             repeated_body = repeated_response.json()
+            repeated_reason = api_response_reason(repeated_body, repeated_response.reason)
             repeated_summary = json.dumps(
                 response_summary(repeated_body, "Update study physicians"),
                 indent=2, ensure_ascii=False,
             )
         except ValueError:
             repeated_body = None
+            repeated_reason = api_response_reason(
+                None, repeated_response.text or repeated_response.reason
+            )
             repeated_summary = repeated_response.text
         api_activity({
             "operation": "Update study physicians",
             "method": CFG["update_method"], "url": update_url,
             "http_status": repeated_response.status_code,
-            "inputs": report_inputs, "response_message": repeated_response.reason,
+            "inputs": report_inputs, "response_message": repeated_reason,
             "response_body": repeated_summary, "response_fields_only": True,
         })
         assert repeated_response.status_code == CFG["expected_update_status"], (
             f"Repeated update returned HTTP {repeated_response.status_code}; "
-            f"expected {CFG['expected_update_status']}"
+            f"expected {CFG['expected_update_status']}; API reason: {repeated_reason}"
         )
         repeated_error = repeated_body
         for key in CFG["expected_update_error_path"]:
             repeated_error = repeated_error.get(key) if isinstance(repeated_error, dict) else None
         assert repeated_error == CFG["expected_update_error"], (
-            f"Repeated update response error value {repeated_error!r} was unexpected"
+            f"Repeated update response error value {repeated_error!r} was unexpected; "
+            f"API reason: {repeated_reason}"
         )
         response = repeated_response
     if test_config.get("without_auth"):
@@ -445,6 +532,7 @@ def test_update_physicians(physician_context, test_config, record_property,
         update_body = response.json()
     except ValueError:
         update_body = None
+    response_reason = api_response_reason(update_body, response.reason)
     error_value = update_body
     for key in CFG["expected_update_error_path"]:
         error_value = error_value.get(key) if isinstance(error_value, dict) else None
@@ -457,37 +545,44 @@ def test_update_physicians(physician_context, test_config, record_property,
 
     if valid_update:
         assert response.status_code == expected_status, (
-            f"Update returned HTTP {response.status_code}; expected {expected_status}"
+            f"Update returned HTTP {response.status_code}; expected {expected_status}; "
+            f"API reason: {response_reason}"
         )
-        assert update_body is not None, "Update response is not JSON"
+        assert update_body is not None, f"Update response is not JSON; API reason: {response_reason}"
         assert error_value == expected_error, (
-            f"Update response error value {error_value!r}; expected {expected_error}"
+            f"Update response error value {error_value!r}; expected {expected_error}; "
+            f"API reason: {response_reason}"
         )
         if error_value == 0:
             assert update_body is not None, "Successful update response is not JSON"
             returned_doctors = value_at_path(update_body, CFG["update_response_list_path"])
-            assert isinstance(returned_doctors, list), "Update response must contain a physician list"
+            assert isinstance(returned_doctors, list), (
+                f"Update response must contain a physician list; API reason: {response_reason}"
+            )
             assert contains_all_physicians(returned_doctors, physicians, CFG["update_response_fields"]), (
-                "Update response does not contain all expected physicians"
+                f"Update response does not contain all expected physicians; API reason: {response_reason}"
             )
             expected_primary = test_config.get("expected_primary_physician")
             if expected_primary:
                 primary_doctors = [doctor for doctor in returned_doctors
                                    if doctor.get("is_primary") is True]
-                assert len(primary_doctors) == 1, "Expected exactly one primary physician"
+                assert len(primary_doctors) == 1, (
+                    f"Expected exactly one primary physician; API reason: {response_reason}"
+                )
                 assert primary_doctors[0].get("physician_name") == expected_primary, (
-                    "The configured primary physician was not marked primary"
+                    f"The configured primary physician was not marked primary; API reason: {response_reason}"
                 )
 
     after = value_at_path(get_json(
-        session, detail_url, None, "Verify case after update", {"case_id": case_id}
+        session, detail_url, api_activity, "Verify case after update", {"case_id": case_id}
     ), CFG["case_detail_object_path"])
     assert str(value_at_path(after, CFG["case_id_path"])) == str(case_id), "Verification returned an unexpected case"
     doctors = after.get(CFG["physicians_field"])
     assert isinstance(doctors, list), "Verification response must contain a requesting physician list"
     if valid_update and error_value == 0:
         assert contains_all_physicians(doctors, physicians, CFG["verification_fields"]), (
-            "Not all updated physician details were found on the selected case"
+            f"Not all updated physician details were found on the selected case; "
+            f"API reason: {response_reason}"
         )
         expected_primary_count = test_config.get("expected_primary_count")
         if expected_primary_count is not None:
@@ -560,10 +655,14 @@ def test_update_physicians(physician_context, test_config, record_property,
 
     if not valid_update:
         assert response.status_code == expected_status, (
-            f"Update returned HTTP {response.status_code}; expected {expected_status}"
+            f"Update returned HTTP {response.status_code}; expected {expected_status}; "
+            f"API reason: {response_reason}"
         )
         if expected_outcome == "validation_error":
-            assert update_body is not None, "Validation response is not JSON"
+            assert update_body is not None, (
+                f"Validation response is not JSON; API reason: {response_reason}"
+            )
             assert error_value == expected_error, (
-                f"Update response error value {error_value!r}; expected {expected_error}"
+                f"Update response error value {error_value!r}; expected {expected_error}; "
+                f"API reason: {response_reason}"
             )

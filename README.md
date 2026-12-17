@@ -149,11 +149,10 @@ share a case store. The example IDs are disabled until `disposable` is set to
 `True`. Use keys such as `DEL_021_success`, `DEL_021_error`, and
 `DEL_024_GET`, `DEL_024_POST`, `DEL_024_PUT` for variants. `DEL_023` needs
 three pairs; `DEL_004` requires no case. Invalid-ID and authentication tests
-need valid guard cases for checking that the cases remain unchanged.
+need valid guard cases so the post-request check can confirm they remain unchanged.
 
 The Delete Case test reads `Ic-Automation_Api/.env`: use `UAT_API_TOKEN` for
-both PHP and C# API requests. Set `UAT_DELETE_EXPIRED_TOKEN` only when running
-the expired-token test. Do not put tokens in the case configuration. From the
+both PHP and C# API requests. Do not put tokens in the case configuration. From the
 `Ic-Automation_Api` directory, run:
 
 ```bash
@@ -173,43 +172,31 @@ Delete Case checks, including endpoint URL, redacted headers, status, and respon
 The report is written to `Ic-Automation_Api/reports/Delete_case.html` when
 `--swagger-html=reports/Delete_case.html` is used.
 
-Delete Case scenarios use the IDs configured in `DELETE_CASE_INPUTS`. They use
-case-detail API observations before and after the request to verify the expected
-state; worklist endpoints are not used to select or verify cases.
+Delete Case scenarios use the IDs configured in `DELETE_CASE_INPUTS`. Each
+scenario sends one DELETE per backend, then uses a case-detail GET to verify the
+resulting state. There is no pre-request GET or repeat DELETE. Worklists do not
+select cases.
 
 
 DELETE CASE 
 
 python3 -m pytest tests/test_Delete_case.py -v --tb=short
 
-Each API (PHP and C#) is covered by these 24 live test cases:
+The Delete case live run uses these 11 scenarios for both APIs:
 
 #	Scenario	What it checks
-1	DEL_013	Delete an assigned case
-2	DEL_017	Delete a case with attachments
-3	DEL_018	Delete a case with multiple studies
-4	DEL_001	Delete an unassigned case
-5	DEL_002	Delete a Ready to Assign case
-6	DEL_003	Repeated delete / idempotency
-7	DEL_004	DELETE request without a case ID
-8	DEL_005	Alphabetic case ID
-9	DEL_006	Negative case ID
-10	DEL_007	Zero case ID
-11	DEL_008	Decimal case ID
-12	DEL_009	Oversized case ID
-13	DEL_010	Missing authentication
-14	DEL_011	Invalid token
-15	DEL_012	Expired token
-16	DEL_014	Delete an in-progress case
-17	DEL_015	Delete a completed case
-18	DEL_020	PHP/C# response parity
-19	DEL_023	Performance check (3 samples per API)
-20	DEL_021_success	Status-parity success variant
-21	DEL_021_error	Status-parity rejection variant
-22	DEL_024_GET	GET method handling
-23	DEL_024_POST	POST method handling
-24	DEL_024_PUT	PUT method handling
-Each listed test exercises both APIs. The performance test runs three case samples for each API; that’s still one pytest test case per API.
+1	DEL_001	Delete a valid Unassigned case
+2	DEL_002	Delete a Ready to Assign case
+3	DEL_003	Delete an already deleted case
+4	DEL_004	Missing case ID
+5	DEL_005	String case ID
+6	DEL_006	Negative case ID
+7	DEL_007	Zero case ID
+8	DEL_008	Decimal case ID
+9	DEL_009	Very large case ID
+10	DEL_010	Missing authorization
+11	DEL_011	Invalid token
+Each listed test exercises both APIs using distinct configured case IDs where needed.
 
 
 cd Ic-Automation_Api
@@ -245,3 +232,23 @@ update the html report with display only "AssertionError: " part under 'Failure 
 docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC$ cd Ic-Automation_Api/
 docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC/Ic-Automation_Api$ cd script/
 docpanel@docpanel-standardpc:~/Automation/Semaa/API Testing/IC/Ic-Automation_Api/script$ ./Assign_cases.sh 
+
+
+Yes, mostly. The Resolve Issue module in [test_Resolve_Issue.py (line 671)](/home/docpanel/Automation/Semaa/API Testing/IC/Ic-Automation_Api/tests/test_Resolve_Issue.py:671) implements scenarios corresponding to your CRI_001–CRI_009, including PHP/C# resolution, status checks, invalid requests, missing authentication, and repeat resolution.
+There’s a config mismatch to be aware of: RESOLVE_ISSUE_SCENARIOS in [config.json (line 9641)](/home/docpanel/Automation/Semaa/API Testing/IC/Ic-Automation_Api/config.json:9641) doesn’t match that test module’s scenarios—the first four entries describe finding cases in the Completed worklist. The test code’s scenario descriptions are under a separate CONFIG.test_cases section.
+
+
+DEL_003-க்கு DEL_001-ல் பயன்படுத்தாத தனி, ஏற்கெனவே deleted ஆன pair கொடுங்கள். DEL_005–DEL_011-க்கு delete ஆகாத valid guard cases கொடுங்கள்.{
+  "headers": {
+    "Accept": "application/json",
+    "Authorization": "[REDACTED]"
+  },
+  "query_parameters": {},
+  "test_context": {
+    "path_parameters": {
+      "case_id": 20263296
+    },
+    "Case_id": 20263296
+  },
+  "Case_id": 20263296
+}

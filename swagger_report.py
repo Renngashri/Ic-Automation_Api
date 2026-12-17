@@ -675,7 +675,7 @@ def _report_tabs(results):
 
 def _api_rows(
     activity, show_body=False, combine_status_with_response=False,
-    delete_case=False, dedupe_response=False,
+    delete_case=False, dedupe_response=False, hide_delete_csharp_body=False,
 ):
     rows = []
     activity = [
@@ -688,6 +688,15 @@ def _api_rows(
     def response_content(call):
         if delete_case:
             return _cell(redact(call.get("response_message") or "No response message")).replace("\n", "<br>")
+        if hide_delete_csharp_body and (
+            str(call.get('backend', '')).lower() == 'csharp'
+            or 'c#' in str(call.get('operation', '')).lower()
+        ):
+            message = call.get('summary_message') or call.get('response_message')
+            status = call.get('http_status')
+            if not message and type(status) is int and 200 <= status < 300:
+                message = 'Request completed successfully (HTTP status).'
+            return _cell(redact(str(message or 'No response message'))).replace('\n', '<br>')
         message = "" if dedupe_response else _cell(call.get("response_message")).replace("\n", "<br>")
         body = call.get("response_body")
         if body is not None and show_body:
@@ -900,7 +909,8 @@ def render_report(results, report_name="Test"):
         item.setdefault('error', '')
         item.setdefault('properties', {})
         item.setdefault('responses', [])
-        item['error'] = _assertion_error_text(item['error'])
+        if item['result'] != 'skipped':
+            item['error'] = _assertion_error_text(item['error'])
         item['children'] = [
             {**child, 'error': _assertion_error_text(child.get('error', ''))}
             if isinstance(child, dict) else child
@@ -1134,7 +1144,7 @@ def render_report(results, report_name="Test"):
                 "<h3>API calls, inputs and responses</h3>"
                 f'<div class="table-wrap"><table class="{api_table_class}"><colgroup>'
                 f"{api_table_columns}</colgroup><thead><tr>{api_table_headers}"
-                + f"</tr></thead><tbody>{_api_rows(activity, show_body, resolve_style, report_name == 'Delete_case', True)}</tbody></table></div>"
+                + f"</tr></thead><tbody>{_api_rows(activity, show_body, resolve_style, report_name == 'Delete_case', True, section == 'Delete Case')}</tbody></table></div>"
                 + (
                     f'<h3>{"Skip reason" if test["result"] == "skipped" else "Failure details"}</h3>'
                     f'<div class="failure"><pre>{_cell(error)}</pre></div>'
@@ -1330,6 +1340,33 @@ def _report_test_result(filename):
         'properties': {},
         'nodeid': 'tests/' + filename + '::test_offline',
     }
+
+
+def test_delete_report_shows_csharp_message_without_response_body():
+    test = _report_test_result('test_Delete_case.py')
+    test['section'] = 'Delete Case'
+    test['api_activity'] = [
+        {'operation': 'API request (C#)', 'response_message': 'Case retrieved',
+         'response_body': '{"patient": "private-csharp-data"}'},
+        {'operation': 'API request (PHP)', 'response_message': 'PHP response',
+         'response_body': '{"case": "php-body"}'},
+    ]
+    output = render_report([test], 'All_Modules')
+    assert 'Case retrieved' in output
+    assert 'private-csharp-data' not in output
+    assert 'php-body' in output
+
+
+def test_delete_csharp_missing_message_uses_http_success_only_for_2xx():
+    success = {'operation': 'API request (C#)', 'http_status': 200,
+               'response_body': '{"data": "private"}'}
+    failed = {'operation': 'API request (C#)', 'http_status': 400,
+              'response_body': '{"error": "private"}'}
+    success_row = _api_rows([success], show_body=True, hide_delete_csharp_body=True)
+    failure_row = _api_rows([failed], show_body=True, hide_delete_csharp_body=True)
+    assert 'Request completed successfully (HTTP status).' in success_row
+    assert 'private' not in success_row
+    assert 'completed successfully' not in failure_row
 
 
 def test_reports_redact_secrets_and_escape_html(monkeypatch):

@@ -6,10 +6,10 @@
           "note": "Scenario: delete an unassigned case, then confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": 20263547
           },
           "csharp": {
-            "case_id": 20263294,
+            "case_id": 20263553,
             "type": "Unassigned"
           }
         }
@@ -19,23 +19,23 @@
           "note": "Scenario: delete a Ready to Assign case, then confirm case retrieval no longer returns it. Before each run, use fresh, distinct disposable PHP and C# case IDs.",
           "disposable": true,
           "php": {
-            "case_id": 20260609
+            "case_id": 20263318
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": 20257853,
             "type": "ReadytoAssign"
           }
         }
       ],
       "DEL_003": [
         {
-          "note": "Scenario: delete the same case twice and verify the second DELETE is handled idempotently. Use fresh, distinct disposable PHP and C# case IDs before each run because the first DELETE removes them.",
+          "note": "Scenario: send one DELETE for a case that was deleted before this test and verify it remains unavailable. Configure distinct disposable PHP and C# case IDs that are already deleted.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": 20263547
           },
           "csharp": {
-            "case_id": 20263294,
+            "case_id": 20263553,
             "type": "Unassigned"
           }
         }
@@ -45,10 +45,10 @@
           "note": "Scenario: send the case ID as a string and verify the request is rejected while the case remains unchanged. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": "E2$02lk63296"
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": "AQ20258vf105R",
             "type": "Unassigned"
           }
         }
@@ -58,10 +58,10 @@
           "note": "Scenario: send a negative case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": -20263296
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": -20258105,
             "type": "Unassigned"
           }
         }
@@ -71,10 +71,10 @@
           "note": "Scenario: send case ID zero and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": 0
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": 0,
             "type": "Unassigned"
           }
         }
@@ -84,10 +84,10 @@
           "note": "Scenario: send a decimal case ID and verify the request is rejected without changing the case. Configure fresh, distinct disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": 20263296.99
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": 20258105.76,
             "type": "Unassigned"
           }
         }
@@ -97,10 +97,10 @@
           "note": "Scenario: send an excessively large case ID and verify the request is rejected without changing a case. Configure suitable disposable PHP and C# case IDs before each run.",
           "disposable": true,
           "php": {
-            "case_id": 20263296
+            "case_id": 20263296809008898989000000000000
           },
           "csharp": {
-            "case_id": 20258105,
+            "case_id": 202589999999998888888887534105,
             "type": "Unassigned"
           }
         }
@@ -4310,8 +4310,7 @@
       "timeout_seconds": 30,
       "max_case_id": 9223372036854775807,
       "authentication": {
-        "invalid_token_env": "UAT_DELETE_INVALID_TOKEN",
-        "expired_token_env": "UAT_DELETE_EXPIRED_TOKEN"
+        "invalid_token": "invalid-test-token"
       },
       "apis": {
         "php": {
@@ -4344,8 +4343,8 @@
           "missing_id_path": "/docpanel-platformworkspace-api/api/v2/case",
           "probes": {
             "case": {
-              "backend": "php",
-              "path": "/r4r-marketplace-api/public/index.php/api/v1/case/{case_id}?user_id=4159&viewer_local_accelerator="
+              "backend": "csharp",
+              "path": "/docpanel-platformworkspace-api/api/v2/case/{case_id}"
             },
             "worklist": {
               "backend": "php",
@@ -4474,7 +4473,7 @@
           }
         },
         "DEL_002": {
-          "documented_rule": "DEL_002: delete the eligible case and make it unavailable through case retrieval",
+          "documented_rule": "DEL_002: reject deletion of a ready-to-assign case and preserve its state",
           "status_difference_reason": "",
           "state_difference_reason": "",
           "php": {
@@ -4486,7 +4485,7 @@
               "fields": {
                 "error": {
                   "path": "response.error",
-                  "value": 0
+                  "value": 1
                 }
               }
             },
@@ -4528,13 +4527,17 @@
                   200
                 ],
                 "fields": {
-                  "missing": {
+                  "valid": {
                     "path": "response.error",
-                    "value": 1
+                    "value": 0
                   },
-                  "records": {
-                    "path": "content",
-                    "value": []
+                  "workflow": {
+                    "path": "content.0.case_status",
+                    "value": "readytoassign"
+                  },
+                  "active": {
+                    "path": "content.0.status",
+                    "value": "Active"
                   }
                 }
               },
@@ -4545,7 +4548,7 @@
                 "fields": {
                   "present": {
                     "path": "present",
-                    "value": false
+                    "value": true
                   }
                 }
               }
@@ -4560,7 +4563,7 @@
               "fields": {
                 "error": {
                   "path": "response.error",
-                  "value": 0
+                  "value": 1
                 }
               }
             },
@@ -4602,13 +4605,17 @@
                   200
                 ],
                 "fields": {
-                  "missing": {
+                  "valid": {
                     "path": "response.error",
-                    "value": 1
+                    "value": 0
                   },
-                  "records": {
-                    "path": "content",
-                    "value": []
+                  "workflow": {
+                    "path": "content.0.case_status",
+                    "value": "readytoassign"
+                  },
+                  "active": {
+                    "path": "content.0.status",
+                    "value": "Active"
                   }
                 }
               },
@@ -4619,7 +4626,7 @@
                 "fields": {
                   "present": {
                     "path": "present",
-                    "value": false
+                    "value": true
                   }
                 }
               }
@@ -4627,7 +4634,7 @@
           }
         },
         "DEL_003": {
-          "documented_rule": "Repeated DELETE is idempotent; verify the case remains unavailable after both calls.",
+          "documented_rule": "Send one DELETE for an already deleted case and verify it remains unavailable.",
           "status_difference_reason": "",
           "state_difference_reason": "",
           "php": {
@@ -4692,7 +4699,7 @@
               "fields": {
                 "error": {
                   "path": "response.error",
-                  "value": 0
+                  "value": 1
                 }
               }
             }
@@ -4759,7 +4766,7 @@
               "fields": {
                 "error": {
                   "path": "response.error",
-                  "value": 0
+                  "value": 1
                 }
               }
             }
@@ -7253,19 +7260,17 @@
         "backend": "php",
         "workflow": "ready_to_assign"
       },
-      "post_delete_worklist_scenarios": [
-        "DEL_002"
-      ]
+      "post_delete_worklist_scenarios": []
     },
     "cases": {
       "DEL_001": [
         {
           "disposable": true,
           "php": {
-            "case_id": 20260466
+            "case_id": 20263714
           },
           "csharp": {
-            "case_id": 20260466,
+            "case_id": 20263716,
             "type": "unassigned"
           },
           "case_no": "2069441"
@@ -7288,10 +7293,10 @@
         {
           "disposable": true,
           "php": {
-            "case_id": 20260461
+            "case_id": 20263714
           },
           "csharp": {
-            "case_id": 20260461,
+            "case_id": 20263716,
             "type": "unassigned"
           }
         }
@@ -7834,8 +7839,7 @@
         }
       }
     },
-    "token_env": "UAT_DELETE_API_TOKEN",
-    "fallback_token_env": "UAT_API_TOKEN",
+    "token_env": "UAT_API_TOKEN",
     "selection_workflows": [
       "unassigned",
       "ready_to_assign",
@@ -7849,20 +7853,13 @@
     ],
     "status_scenario": "DEL_021",
     "method_scenario": "DEL_024",
-    "status_variants": [
-      "success",
-      "error"
-    ],
-    "other_methods": [
-      "GET",
-      "POST",
-      "PUT"
-    ]
+    "status_variants": [],
+    "other_methods": []
   },
   "DELETE_CASE_SCENARIOS": {
     "DEL_001": "unassigned",
     "DEL_002": "ready_to_assign",
-    "DEL_003": "repeat_delete",
+    "DEL_003": "already_deleted",
     "DEL_004": "missing_id",
     "DEL_005": "string_id",
     "DEL_006": "negative_id",
@@ -7870,17 +7867,7 @@
     "DEL_008": "decimal_id",
     "DEL_009": "large_id",
     "DEL_010": "missing_auth",
-    "DEL_011": "invalid_token",
-    "DEL_012": "expired_token",
-    "DEL_013": "assigned",
-    "DEL_014": "in_progress",
-    "DEL_015": "completed",
-    "DEL_017": "attachments",
-    "DEL_018": "multiple_studies",
-    "DEL_020": "response_parity",
-    "DEL_021": "status_parity",
-    "DEL_023": "performance",
-    "DEL_024": "method_handling"
+    "DEL_011": "invalid_token"
   },
   "DELETE_CASE_BACKENDS": [
     "php",

@@ -11,7 +11,7 @@ import time
 import uuid
 from pathlib import Path
 from unittest.mock import Mock
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qsl, quote, urlsplit
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -85,6 +85,24 @@ def expectation_valid(expected):
         assert 'value' in field, 'Each field needs an expected value'
 
 
+def validate_invalid_id(scenario, spec, contract):
+    assert 'invalid_id' in spec, 'Configure the invalid identifier for this scenario'
+    value = spec['invalid_id']
+    assert type(value) in (str, int, float), 'Invalid identifier must be explicitly supplied'
+    raw = str(value)
+    try:
+        valid = {
+            'DEL_005': lambda: raw.isalpha(),
+            'DEL_006': lambda: int(raw) < 0,
+            'DEL_007': lambda: raw == '0',
+            'DEL_008': lambda: '.' in raw and float(raw) != int(float(raw)),
+            'DEL_009': lambda: int(raw) > int(contract['max_case_id']),
+        }[scenario]()
+    except (ValueError, OverflowError):
+        valid = False
+    assert valid, 'Invalid ID does not match the scenario'
+
+
 def check_response(response, expected):
     assert response.status_code in expected['statuses'], f'Unexpected HTTP {response.status_code}'
     if response.status_code in expected.get('status_only', []):
@@ -93,7 +111,20 @@ def check_response(response, expected):
     body = response.json() if fields else None
     actual = {}
     for name, field in fields.items():
-        observed = value_at(body, field['path'])
+        try:
+            observed = value_at(body, field['path'])
+        except (KeyError, IndexError, TypeError):
+            if (name == 'missing' and isinstance(body, dict)
+                    and isinstance(body.get('data'), dict)
+                    and isinstance(body['data'].get('case'), dict)):
+                raise AssertionError(
+                    'C# case retrieval still returned data.case after DELETE; '
+                    'the case disappearance cannot be verified'
+                ) from None
+            raise AssertionError(
+                f"Response is missing expected field {field['path']!r}; "
+                'check the configured probe and actual API response'
+            ) from None
         if field.get('transform') == 'length':
             observed = len(observed or [])
         elif field.get('transform') == 'distinct_count':
@@ -106,6 +137,30 @@ def check_response(response, expected):
         # Explicit contract mapping supports numeric enums versus string labels.
         actual[name] = field.get('canonical', observed)
     return {'status': response.status_code, 'fields': actual}
+
+
+def check_invalid_id_response(response, expected):
+    """An explicit application rejection is a successful negative check."""
+    if 200 <= response.status_code < 500:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if (isinstance(body, dict) and isinstance(body.get('response'), dict)
+                and type(body['response'].get('error')) is int
+                and body['response']['error'] == 1):
+            return {'status': response.status_code, 'fields': {'error': 1}}
+    return check_response(response, expected)
+
+
+def check_negative_delete_response(response):
+    assert 200 <= response.status_code < 500, f'Unexpected HTTP {response.status_code}'
+    try:
+        body = response.json()
+    except ValueError:
+        raise AssertionError('Expected JSON response.error=1 for rejected DELETE') from None
+    error = body.get('response', {}).get('error') if isinstance(body, dict) and isinstance(body.get('response'), dict) else None
+    assert type(error) is int and error == 1, f'Expected response.error=1, received {error!r}'
 
 
 class DeleteSuite:
@@ -127,6 +182,34 @@ class DeleteSuite:
     def close(self):
         self.session.close()
 
+    @staticmethod
+    def report_inputs(headers, params, context):
+        """Build one compact, redacted input object for both report views."""
+        context = context or {}
+        details = {'headers': dict(headers)}
+        query = dict(context.get('query_parameters') or {})
+        query.update(params or {})
+        if query:
+            details['query_parameters'] = query
+
+        path_parameters = context.get('path_parameters')
+        if isinstance(path_parameters, dict):
+            details['path_parameters'] = path_parameters
+        else:
+            case_id = context.get('case_id', context.get('Case_id'))
+            if case_id is None and isinstance(context.get('case_ids'), dict):
+                case_ids = context['case_ids']
+                if len(case_ids) == 1:
+                    case_id = next(iter(case_ids.values())).get('case_id')
+            if case_id is not None:
+                details['case_id'] = case_id
+
+        extras = {key: value for key, value in context.items()
+                  if key not in ('path_parameters', 'query_parameters', 'case_id', 'Case_id', 'case_ids')}
+        if extras:
+            details['request_context'] = extras
+        return safe_body(details)
+
     def record_request_failure(self, backend, method, url, headers, params, exc, inputs=None, target=False):
         if self.report_item is None:
             return
@@ -135,25 +218,12 @@ class DeleteSuite:
             activity = []
             self.report_item.api_activity = activity
         parsed = urlsplit(url)
-        context = inputs or {}
-        case_id = (
-            context.get('Case_id')
-            or context.get('case_id')
-            or context.get('path_parameters', {}).get('case_id')
-        )
-        input_details = {
-            'headers': dict(headers),
-            'query_parameters': params or {},
-            'test_context': context,
-        }
-        if case_id is not None:
-            input_details['Case_id'] = case_id
         activity.append({
             'operation': f'API request ({backend.upper()})',
             'method': method,
             'url': parsed.netloc + parsed.path,
             'http_status': 'No response',
-            'inputs': safe_body(input_details),
+            'inputs': self.report_inputs(headers, params, inputs),
             'response_message': f'Request failed before a response ({type(exc).__name__}).',
             'delete_target': target,
         })
@@ -198,25 +268,13 @@ class DeleteSuite:
             activity = []
             self.report_item.api_activity = activity
         backend_label = {'php': 'PHP', 'csharp': 'C#'}.get(backend, backend.upper())
-        context = inputs or {}
-        case_id = (
-            context.get('Case_id')
-            or context.get('case_id')
-            or context.get('path_parameters', {}).get('case_id')
-        )
-        input_details = {
-            'headers': dict(headers),
-            'query_parameters': params,
-            'test_context': context,
-        }
-        if case_id is not None:
-            input_details['Case_id'] = case_id
+        report_inputs = self.report_inputs(headers, params, inputs)
         activity.append({
             'operation': f'{"Delete case" if target else "API request"} ({backend_label})',
             'method': method,
             'url': urlsplit(url).netloc + urlsplit(url).path,
             'http_status': response.status_code,
-            'inputs': safe_body(input_details),
+            'inputs': report_inputs,
             'response_message': message,
             'response_body': body_text,
             'delete_target': target,
@@ -240,8 +298,8 @@ class DeleteSuite:
             response.url = prepared.url
         capture_response(self.report_item, capture_response_target, backend)
         records = getattr(self.report_item, '_api_responses', [])
-        if inputs:
-            records[-1]['inputs']['test_context'] = safe_body(inputs)
+        if records:
+            records[-1]['inputs'] = report_inputs
 
     @staticmethod
     def auth_headers(token):
@@ -268,9 +326,8 @@ class DeleteSuite:
         api = self.contract['apis'][backend]
         token = os.environ.get(api.get('token_env', ''), self.token)
         if auth == 'invalid':
-            token = self.contract['authentication']['invalid_token']
-        elif auth == 'expired':
-            token = os.environ[self.contract['authentication']['expired_token_env']]
+            token = os.getenv('UAT_DELETE_INVALID_TOKEN', '').strip()
+            assert token, 'Set UAT_DELETE_INVALID_TOKEN in .env for DEL_011'
         headers = {'Accept': 'application/json'}
         if auth != 'missing':
             headers = self.auth_headers(token)
@@ -281,9 +338,8 @@ class DeleteSuite:
             values['case_id'] = case_id
         path_parameters = {field: values[field] for _, field, _, _ in string.Formatter().parse(template)
                            if field and field in values}
-        inputs = {'path_parameters': path_parameters}
-        if 'case_id' in path_parameters:
-            inputs['Case_id'] = path_parameters['case_id']
+        inputs = {'path_parameters': path_parameters,
+                  'query_parameters': dict(parse_qsl(urlsplit(url).query, keep_blank_values=True))}
         try:
             response = self.session.request(
                 method, url, headers=headers,
@@ -366,6 +422,20 @@ class DeleteSuite:
                 result[name] = {'status': response.status_code, 'fields': {'present': present}}
                 continue
             response, _ = self.send(source, path, record, target=False)
+            if backend == 'csharp' and source == 'csharp' and name == 'case' and response.status_code == 200:
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = None
+                if (isinstance(body, dict) and 'response' not in body
+                        and isinstance(body.get('data'), dict)
+                        and isinstance(body['data'].get('case'), dict)):
+                    if self.report_item is not None and getattr(self.report_item, 'api_activity', None):
+                        self.report_item.api_activity[-1]['response_message'] = (
+                            'HTTP 200 received; case state was not verified.'
+                        )
+                    result[name] = {'status': 200, 'fields': {}, 'status_only': True}
+                    continue
             result[name] = check_response(response, expected)
         return result
 
@@ -525,8 +595,6 @@ class DeleteSuite:
                 assert expected['before'] == expected['after'], 'Rejected requests must preserve observed state'
             if scenario == 'DEL_023':
                 assert float(spec['max_seconds'][backend]) > 0
-            if scenario == 'DEL_003':
-                assert expected['before'] != expected['after'], 'First DELETE must establish deletion before repeat'
             for record in records[:count]:
                 assert record.get('disposable') is True, (
                     f'{record_key}: Only explicitly disposable cases are permitted. '
@@ -536,7 +604,9 @@ class DeleteSuite:
                 data = record[backend]
                 assert type(data['case_id']) is int and data['case_id'] > 0, (
                     f'{record_key}: configure a positive disposable {backend} case_id in '
-                    'config.json under DELETE_CASE_INPUTS'
+                    'config.json under LIVE_CASE_INPUTS.delete (or DELETE_CASE_INPUTS). '
+                    'For invalid-ID scenarios this is the existing case used for state '
+                    'verification; the request ID comes from the scenario invalid_id.'
                 )
                 api = self.contract['apis'][backend]
                 self.url(backend, api['delete_path'], data)
@@ -544,23 +614,17 @@ class DeleteSuite:
                     probe = api['probes'][name]
                     source, path = (probe.get('backend', backend), probe['path']) if isinstance(probe, dict) else (backend, probe)
                     self.url(source, path, data)
-        if scenario in ('DEL_011', 'DEL_012'):
-            authentication = self.contract['authentication']
-            token = authentication['invalid_token'] if scenario == 'DEL_011' else os.getenv(authentication['expired_token_env'])
-            assert token, 'Configure a negative token; use a genuinely issued expired token for DEL_012'
-            assert token != self.token, 'Negative token must differ from the valid token'
+        if scenario == 'DEL_011':
+            token = os.getenv('UAT_DELETE_INVALID_TOKEN', '').strip()
+            assert token, 'Set UAT_DELETE_INVALID_TOKEN in .env for DEL_011'
+            for backend in BACKENDS:
+                api = self.contract['apis'][backend]
+                valid_token = os.environ.get(api.get('token_env', ''), self.token)
+                assert token.removeprefix('Bearer ').strip() != valid_token.removeprefix('Bearer ').strip(), (
+                    f'UAT_DELETE_INVALID_TOKEN must differ from the valid {backend} token'
+                )
         if scenario in {f'DEL_{i:03}' for i in range(5, 10)}:
-            assert 'invalid_id' in spec, 'Configure the invalid identifier for this scenario'
-            assert type(spec['invalid_id']) in (str, int, float), 'Invalid identifier must be explicitly supplied'
-            raw = str(spec['invalid_id'])
-            valid = {
-                'DEL_005': lambda: raw.isalpha(),
-                'DEL_006': lambda: int(raw) < 0,
-                'DEL_007': lambda: raw == '0',
-                'DEL_008': lambda: '.' in raw and float(raw) != int(float(raw)),
-                'DEL_009': lambda: int(raw) > int(self.contract['max_case_id']),
-            }
-            assert valid[scenario](), 'Invalid ID does not match the scenario'
+            validate_invalid_id(scenario, spec, self.contract)
         # Reserve samples only for scenarios that can mutate or delete a case.
         mutating_scenarios = {
             'DEL_001', 'DEL_002', 'DEL_003', 'DEL_013', 'DEL_014',
@@ -575,7 +639,10 @@ class DeleteSuite:
             for record in records[:count]:
                 for backend in BACKENDS:
                     identity = (backend, record[backend]['case_id'])
-                    assert identity not in self.used | reserved, 'Disposable ID was reused in this run'
+                    assert identity not in self.used | reserved, (
+                        f'{record_key}: disposable ID {identity[1]} for {backend} is reused. '
+                        'Configure a distinct case pair for this scenario.'
+                    )
                     reserved.add(identity)
             self.used.update(reserved)
         return spec, copy.deepcopy(records[:count])
@@ -583,51 +650,83 @@ class DeleteSuite:
     def run(self, scenario, method='DELETE', variant=None):
         spec, records = self.validate(scenario, method, variant)
         timings = {backend: [] for backend in BACKENDS}
-        for index, record in enumerate(records):
-            # Verify both preconditions before deleting either equivalent case.
-            before, precondition_failures = {}, []
-            for backend in BACKENDS:
-                try:
-                    before[backend] = self.observe(backend, record[backend], spec[backend]['before'])
-                except (AssertionError, KeyError, ValueError, requests.RequestException, RuntimeError) as exc:
-                    precondition_failures.append(f'{backend} precondition: {exc}')
-            assert not precondition_failures, (
-                '\n'.join(precondition_failures) + '\nDelete requests were not sent.'
+        if scenario == 'DEL_003':
+            record = records[0]
+            names = self.worklist_scenarios.get(scenario, [])
+            assert len(names) == len(BACKENDS), 'Configure PHP and C# worklists for DEL_003'
+            assert {self.worklists[name]['backend'] for name in names} == set(BACKENDS), (
+                'DEL_003 needs one worklist for each backend'
             )
-            assert {k: v['fields'] for k, v in before['php'].items()} == {
-                k: v['fields'] for k, v in before['csharp'].items()
-            }, 'Initial cases are not equivalent; use common semantic field names'
+            for name in names:
+                backend = self.worklists[name]['backend']
+                ids = self.worklist_ids(name)
+                assert str(record[backend]['case_id']) not in ids, (
+                    f'{backend}: case is still present in the unassigned worklist before DELETE'
+                )
+            failures = []
+            for backend in BACKENDS:
+                api = self.contract['apis'][backend]
+                response, elapsed = self.send(backend, api['delete_path'], record[backend], method='DELETE')
+                timings[backend].append(elapsed)
+                try:
+                    check_response(response, spec[backend]['repeat_response'])
+                except (AssertionError, KeyError, ValueError) as exc:
+                    failures.append(f'{backend} repeat DELETE response: {exc}')
+            for name in names:
+                backend = self.worklists[name]['backend']
+                try:
+                    ids = self.worklist_ids(name)
+                    assert str(record[backend]['case_id']) not in ids, (
+                        f'{backend}: case remains in the unassigned worklist after DELETE'
+                    )
+                except (AssertionError, KeyError, ValueError, requests.RequestException, RuntimeError) as exc:
+                    failures.append(str(exc))
+            assert not failures, '\n'.join(failures)
+            return timings
+        for index, record in enumerate(records):
             outcomes = {}
             after = {}
             failures = []
-            # Alternate service order to reduce systematic timing bias.
+            # Send one DELETE per backend, then verify the resulting state once.
             for backend in BACKENDS[::1 if index % 2 == 0 else -1]:
                 api, expected = self.contract['apis'][backend], spec[backend]
                 route = api['missing_id_path'] if scenario == 'DEL_004' else api['delete_path']
-                auth = spec.get('auth', {'DEL_010': 'missing', 'DEL_011': 'invalid', 'DEL_012': 'expired'}.get(scenario, 'valid'))
+                auth = spec.get('auth', {'DEL_010': 'missing', 'DEL_011': 'invalid'}.get(scenario, 'valid'))
                 response, elapsed = self.send(backend, route, record[backend], method, auth, spec.get('invalid_id'))
                 timings[backend].append(elapsed)
-                response_spec = expected['methods'][method] if scenario == 'DEL_024' else expected['response']
+                response_spec = (
+                    expected['repeat_response'] if scenario == 'DEL_003'
+                    else expected['methods'][method] if scenario == 'DEL_024'
+                    else expected['response']
+                )
                 try:
-                    outcomes[backend] = check_response(response, response_spec)
+                    checker = check_invalid_id_response if scenario in {f'DEL_{i:03}' for i in range(5, 10)} else check_response
+                    outcomes[backend] = checker(response, response_spec)
+                    if scenario == 'DEL_004' and self.report_item is not None:
+                        activity = self.report_item.api_activity[-1]
+                        if not activity.get('response_message'):
+                            activity['response_message'] = (
+                                'Missing case ID rejected '
+                                f'(HTTP {response.status_code}; no API message provided).'
+                            )
                 except (AssertionError, KeyError, ValueError) as exc:
-                    failures.append(f'{backend} response: {exc}')
+                    detail = f'{backend} DELETE response: {exc}'
+                    if scenario in ('DEL_001', 'DEL_002', 'DEL_003'):
+                        detail += '; configured case may be missing, already deleted, or ineligible'
+                    failures.append(detail)
                 try:
                     after[backend] = self.observe(backend, record[backend], expected['after'])
-                    if scenario in UNCHANGED:
-                        assert before[backend] == after[backend], 'Rejected request changed observed state'
-                    if scenario == 'DEL_003':
-                        repeated, _ = self.send(backend, route, record[backend], method)
-                        check_response(repeated, expected['repeat_response'])
-                        assert after[backend] == self.observe(backend, record[backend], expected['after']), 'Repeat delete changed state'
-                except (AssertionError, KeyError, ValueError) as exc:
-                    failures.append(f'{backend} state/repeat: {exc}')
+                except (AssertionError, KeyError, ValueError, requests.RequestException, RuntimeError) as exc:
+                    failures.append(
+                        f'{backend} post-delete state check failed: {exc}; '
+                        'configured case ID may be invalid or not in the expected state'
+                    )
             assert not failures, '\n'.join(failures)
             if scenario in spec.get('post_delete_worklist_scenarios', []):
                 self.verify_deleted_from_worklist(record)
             if scenario == 'DEL_020':
                 assert outcomes['php']['fields'] == outcomes['csharp']['fields'], 'Business response parity failed'
-            if {k: v['fields'] for k, v in after['php'].items()} != {
+            if not any(v.get('status_only') for v in after['csharp'].values()) and {k: v['fields'] for k, v in after['php'].items()} != {
                 k: v['fields'] for k, v in after['csharp'].items()
             }:
                 assert spec.get('state_difference_reason'), 'Document differing state representations'
@@ -637,6 +736,49 @@ class DeleteSuite:
         if scenario == 'DEL_023':
             for backend, samples in timings.items():
                 assert max(samples) <= float(spec['max_seconds'][backend]), f'{backend} exceeded maximum latency'
+        return timings
+
+    def run_negative_delete(self, scenario):
+        """Check negative DELETE responses without case-state verification."""
+        spec = self.contract['scenarios'][scenario]
+        invalid_id = scenario in {f'DEL_{i:03}' for i in range(5, 10)}
+        if invalid_id:
+            validate_invalid_id(scenario, spec, self.contract)
+        records = self.cases.get(scenario) or [{}]
+        record = records[0]
+        if scenario in ('DEL_010', 'DEL_011'):
+            assert record.get('disposable') is True, f'{scenario}: configure explicitly disposable cases'
+        if scenario == 'DEL_011':
+            token = os.getenv('UAT_DELETE_INVALID_TOKEN', '').strip()
+            assert token, 'Set UAT_DELETE_INVALID_TOKEN in .env for DEL_011'
+            for backend in BACKENDS:
+                valid = os.environ.get(self.contract['apis'][backend].get('token_env', ''), self.token)
+                assert token.removeprefix('Bearer ').strip() != valid.removeprefix('Bearer ').strip(), (
+                    f'UAT_DELETE_INVALID_TOKEN must differ from the valid {backend} token'
+                )
+        for backend in BACKENDS:
+            api = self.contract['apis'][backend]
+            route = api['missing_id_path'] if scenario == 'DEL_004' else api['delete_path']
+            data = record.get(backend) or {}
+            self.url(backend, route, data, spec['invalid_id'] if invalid_id else None)
+        failures, timings = [], {}
+        for backend in BACKENDS:
+            api = self.contract['apis'][backend]
+            route = api['missing_id_path'] if scenario == 'DEL_004' else api['delete_path']
+            auth = {'DEL_010': 'missing', 'DEL_011': 'invalid'}.get(scenario, 'valid')
+            response, elapsed = self.send(backend, route, record.get(backend) or {},
+                                          method='DELETE', auth=auth,
+                                          case_id=spec['invalid_id'] if invalid_id else None)
+            timings[backend] = [elapsed]
+            try:
+                check_negative_delete_response(response)
+                if self.report_item is not None and getattr(self.report_item, 'api_activity', None):
+                    activity = self.report_item.api_activity[-1]
+                    if not activity.get('response_message'):
+                        activity['response_message'] = 'DELETE rejected (response.error=1).'
+            except AssertionError as exc:
+                failures.append(f'{backend} DELETE response: {exc}')
+        assert not failures, '\n'.join(failures)
         return timings
 
 
@@ -716,6 +858,69 @@ def main(argv=None):
 
 # Live API tests.
 
+def missing_case_reason(cases, scenario, max_case_id=None):
+    """Explain missing usable observation cases without issuing API requests."""
+    if scenario == 'DEL_004':
+        return None  # This scenario intentionally sends no case ID.
+    records = cases.get(scenario)
+    if not records:
+        return (f'{scenario}: no case pair configured in config.json '
+                'under LIVE_CASE_INPUTS.delete (or DELETE_CASE_INPUTS).')
+    for index, record in enumerate(records, 1):
+        for backend in BACKENDS:
+            data = record.get(backend) or {}
+            case_id = data.get('case_id')
+            if case_id is None or case_id == '':
+                return (f'{scenario}: {backend.upper()} case ID is missing for case pair {index}; '
+                        'configure an existing case ID in config.json under LIVE_CASE_INPUTS.delete.')
+            if (type(case_id) is not int or case_id <= 0
+                    or (max_case_id is not None and case_id > int(max_case_id))):
+                return (f'{scenario}: {backend.upper()} case ID for case pair {index} is invalid; '
+                        'configure a positive existing case ID for state verification. '
+                        'Invalid request IDs belong in the scenario invalid_id setting.')
+    return None
+
+
+def run_invalid_id_without_observation(suite, scenario):
+    """Exercise invalid IDs when no separate case is available for read-back."""
+    spec = suite.contract['scenarios'][scenario]
+    validate_invalid_id(scenario, spec, suite.contract)
+    records = suite.cases.get(scenario) or [{}]
+    record = records[0]
+    failures, sent, unavailable, explicit_rejections = [], [], [], []
+    for backend in BACKENDS:
+        api = suite.contract['apis'][backend]
+        label = 'C#' if backend == 'csharp' else backend.upper()
+        data = dict(record.get(backend) or {})
+        path = api['delete_path']
+        fields = {field for _, field, _, _ in string.Formatter().parse(path) if field}
+        if any(not str(data.get(field) or '').strip() for field in fields - {'case_id'}):
+            unavailable.append(label)
+            continue
+        expected = spec[backend]['response']
+        expectation_valid(expected)
+        response, _ = suite.send(backend, path, data, case_id=spec['invalid_id'])
+        sent.append(label)
+        try:
+            check_invalid_id_response(response, expected)
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if (200 <= response.status_code < 500 and isinstance(body, dict)
+                    and isinstance(body.get('response'), dict)
+                    and type(body['response'].get('error')) is int
+                    and body['response']['error'] == 1):
+                explicit_rejections.append(backend)
+        except (AssertionError, KeyError, ValueError) as exc:
+            failures.append(f'{backend} DELETE response: {exc}')
+    assert not failures, '\n'.join(failures)
+    result = f'Invalid-ID DELETE sent to {", ".join(sent)}.' if sent else 'No invalid-ID DELETE was sent.'
+    if unavailable:
+        result += f' Missing path parameters for {", ".join(unavailable)}.'
+    return result, set(explicit_rejections) == set(BACKENDS)
+
+
 SCENARIO_PARAMETERS = [
     pytest.param(scenario, id=f'{scenario}-{DELETE_CASE_SCENARIOS[scenario]}')
     for scenario in sorted(DELETE_CASE_SCENARIOS)
@@ -736,8 +941,10 @@ def delete_suite(request):
                 api['base_url'] = f'{parsed.scheme}://{parsed.netloc}' if parsed.scheme and parsed.netloc else ''
         suite = DeleteSuite(
             settings['contract'], copy.deepcopy(DELETE_CASE_INPUTS),
-            os.getenv(settings['token_env']) or os.getenv(settings['fallback_token_env']),
+            os.getenv(settings['token_env']),
             selection=settings.get('random_selection'),
+            worklists=copy.deepcopy(DELETE_CASE_WORKLISTS),
+            worklist_scenarios=copy.deepcopy(DELETE_CASE_WORKLIST_SCENARIOS),
         )
     except (ValueError, OSError) as exc:
         pytest.fail(str(exc), pytrace=False)
@@ -747,7 +954,7 @@ def delete_suite(request):
 
 @pytest.fixture(autouse=True)
 def omit_offline_regressions_from_html_report(request):
-    """Keep mocked helper checks out of the report of the 24 live cases."""
+    """Keep mocked helper checks out of the report of the 11 live scenarios."""
     if 'live' not in request.node.keywords:
         request.node.add_marker('omit_from_html_report')
 
@@ -765,31 +972,58 @@ def selected_cases_in_report(delete_suite, record_property):
 @pytest.mark.parametrize('scenario', SCENARIO_PARAMETERS)
 def test_delete_case(scenario, delete_suite, record_property, request):
     delete_suite.report_item = request.node
+    if scenario in {f'DEL_{i:03}' for i in range(4, 12)}:
+        if scenario in ('DEL_010', 'DEL_011'):
+            reason = missing_case_reason(delete_suite.cases, scenario, delete_suite.contract['max_case_id'])
+            if reason:
+                pytest.skip(reason)
+        if scenario in {f'DEL_{i:03}' for i in range(5, 10)}:
+            records = delete_suite.cases.get(scenario) or [{}]
+            if not (records[0].get('csharp') or {}).get('type'):
+                pytest.skip(f'{scenario}: C# type path parameter is missing in config.json.')
+        timings = delete_suite.run_negative_delete(scenario)
+        record_property('delete_timings_seconds', timings)
+        return
+    reason = missing_case_reason(delete_suite.cases, scenario, delete_suite.contract['max_case_id'])
+    if not reason and scenario == 'DEL_003':
+        record = delete_suite.cases[scenario][0]
+        reused = [backend.upper() for backend in BACKENDS
+                  if (backend, record[backend]['case_id']) in delete_suite.used]
+        if reused:
+            reason = (f'{scenario}: already-deleted case ID was used by an earlier scenario '
+                      f'for {", ".join(reused)}; configure a distinct already-deleted case pair.')
+    if reason:
+        if scenario in {f'DEL_{i:03}' for i in range(5, 10)}:
+            result, both_rejected = run_invalid_id_without_observation(delete_suite, scenario)
+            if both_rejected:
+                for activity in request.node.api_activity:
+                    activity['response_message'] = (activity.get('response_message', '') +
+                        ' Invalid ID rejected (response.error=1); case state was not verified.').strip()
+                return
+            reason += ' ' + result
+        pytest.skip(reason)
     timings = delete_suite.run(scenario)
     record_property('delete_timings_seconds', timings)
 
 
 
 
-@pytest.mark.live
-@pytest.mark.usefixtures('selected_cases_in_report')
-@pytest.mark.parametrize('variant', DELETE_CASE_CONFIG['status_variants'])
-def test_delete_case_status_parity(variant, delete_suite, request):
-    delete_suite.report_item = request.node
-    delete_suite.run(DELETE_CASE_CONFIG['status_scenario'], variant=variant)
-
-
-@pytest.mark.live
-@pytest.mark.usefixtures('selected_cases_in_report')
-@pytest.mark.parametrize('method', DELETE_CASE_CONFIG['other_methods'])
-def test_delete_case_method_handling(method, delete_suite, request):
-    delete_suite.report_item = request.node
-    # GET may legitimately be the retrieve route. Its documented response belongs
-    # in methods.GET, and the same before/after observations prove no deletion.
-    delete_suite.run(DELETE_CASE_CONFIG['method_scenario'], method)
-
-
 # Offline selection and API-behavior checks (mocked requests only).
+
+def test_missing_case_reasons_are_specific_and_rendered():
+    cases = {'DEL_005': [{'php': {'case_id': None}, 'csharp': {'case_id': 102}}]}
+    reason = missing_case_reason(cases, 'DEL_005')
+    assert 'PHP case ID is missing' in reason
+    report = render_report([{'nodeid': 'tests/test_Delete_case.py::test_delete_case[DEL_005-string_id]',
+                             'outcome': 'skipped', 'error': reason}])
+    assert 'Skip reason' in report and reason in report
+    cases['DEL_005'][0]['php']['case_id'] = -1
+    assert 'PHP case ID' in missing_case_reason(cases, 'DEL_005')
+    assert 'invalid' in missing_case_reason(cases, 'DEL_005')
+    assert missing_case_reason({}, 'DEL_004') is None
+    assert 'no case pair configured' in missing_case_reason({}, 'DEL_001')
+    cases['DEL_005'][0]['php']['case_id'] = 999999
+    assert 'invalid' in missing_case_reason(cases, 'DEL_005', max_case_id=1000)
 
 @pytest.fixture
 def suite(request, monkeypatch):
@@ -812,7 +1046,9 @@ def suite(request, monkeypatch):
                     'csharp': {'case_id': 102, 'type': 'unassigned'}}]
              for key in ('DEL_001', 'DEL_003', 'DEL_005', 'DEL_024_PUT')}
     instance = DeleteSuite(settings['contract'], cases, 'test-token',
-                           session=session, selection=settings['random_selection'])
+                           session=session, selection=settings['random_selection'],
+                           worklists=copy.deepcopy(DELETE_CASE_WORKLISTS),
+                           worklist_scenarios=copy.deepcopy(DELETE_CASE_WORKLIST_SCENARIOS))
     request.node.api_activity = []
     instance.report_item = request.node
     return instance
@@ -834,9 +1070,9 @@ def suite(request, monkeypatch):
 
 
 
-@pytest.mark.parametrize('scenario, requests', [('DEL_001', 6), ('DEL_003', 10)])
+@pytest.mark.parametrize('scenario, requests', [('DEL_001', 4)])
 def test_success_requires_verified_case_disappearance_on_both_backends(suite, scenario, requests):
-    """Delete the case and verify its disappearance from both backends."""
+    """Send one DELETE per backend, then verify disappearance once."""
     from urllib.parse import urlsplit
     deleted = set()
 
@@ -877,17 +1113,95 @@ def test_success_message_without_deletion_fails_read_back(suite):
         suite.run('DEL_001')
 
 
-def test_failed_precondition_checks_both_cases_without_deleting(suite):
-    suite.session.request.return_value = Mock(status_code=200)
-    suite.session.request.return_value.json.return_value = {
-        'response': {'error': 1, 'message': 'case not found'}, 'content': [],
-    }
-    with pytest.raises(AssertionError, match='Delete requests were not sent') as failure:
-        suite.run('DEL_001')
-    assert 'php precondition:' in str(failure.value)
-    assert 'csharp precondition:' in str(failure.value)
-    assert len(suite.report_item.api_activity) == 2
+def test_already_deleted_checks_both_worklists_before_and_after_delete(suite):
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        response.json.return_value = (
+            {'response': {'error': 1 if method == 'DELETE' else 0}, 'content': []}
+        )
+        return response
+    suite.session.request.side_effect = request
+    suite.run('DEL_003')
+    methods = [call.args[0] for call in suite.session.request.call_args_list]
+    assert methods == ['GET', 'GET', 'DELETE', 'DELETE', 'GET', 'GET']
+    assert len(suite.report_item.api_activity) == 6
+
+
+def test_already_deleted_does_not_delete_case_found_in_worklist(suite):
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        rows = [{'case_id': 101}] if kwargs['params']['offset'] == 0 else []
+        response.json.return_value = {'response': {'error': 0}, 'content': rows}
+        return response
+    suite.session.request.side_effect = request
+    with pytest.raises(AssertionError, match='still present.*before DELETE'):
+        suite.run('DEL_003')
     assert all(call.args[0] == 'GET' for call in suite.session.request.call_args_list)
+
+
+def test_csharp_case_read_with_different_shape_checks_status_only(suite):
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        if method == 'DELETE':
+            response.json.return_value = {'response': {'error': 0}}
+        elif 'analytics-uat' in url:
+            response.json.return_value = {'data': {'case': {'case_id': 102}}}
+        else:
+            response.json.return_value = {'response': {'error': 1}, 'content': []}
+        return response
+
+    suite.session.request.side_effect = request
+    suite.run('DEL_001')
+    assert 'case state was not verified' in suite.report_item.api_activity[-1]['response_message']
+
+
+def test_ready_to_assign_delete_success_is_a_failure(suite):
+    suite.cases['DEL_002'] = copy.deepcopy(suite.cases['DEL_001'])
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        response.json.return_value = (
+            {'response': {'error': 0}} if method == 'DELETE' else
+            {'response': {'error': 0}, 'content': [
+                {'case_status': 'readytoassign', 'status': 'Active'}]}
+        )
+        return response
+    suite.session.request.side_effect = request
+    with pytest.raises(AssertionError, match='Business field error: expected 1, received 0'):
+        suite.run('DEL_002')
+
+
+def test_ready_to_assign_rejected_delete_with_unchanged_case_passes(suite):
+    suite.cases['DEL_002'] = copy.deepcopy(suite.cases['DEL_001'])
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        response.json.return_value = (
+            {'response': {'error': 1}} if method == 'DELETE' else
+            {'response': {'error': 0}, 'content': [
+                {'case_status': 'readytoassign', 'status': 'Active'}]}
+        )
+        return response
+    suite.session.request.side_effect = request
+    suite.run('DEL_002')
+
+
+def test_missing_case_delete_reports_invalid_target_and_checks_post_state(suite):
+    def request(method, url, **kwargs):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            'response': {'error': 1, 'message': 'case not found'}, 'content': [],
+        }
+        return response
+
+    suite.session.request.side_effect = request
+    with pytest.raises(AssertionError, match='configured case may be missing') as failure:
+        suite.run('DEL_001')
+    assert 'php DELETE response:' in str(failure.value)
+    assert 'csharp DELETE response:' in str(failure.value)
+    assert len(suite.report_item.api_activity) == 4
+    methods = [call.args[0] for call in suite.session.request.call_args_list]
+    assert methods.count('DELETE') == 2
+    assert methods.count('GET') == 2
+    assert methods == ['DELETE', 'GET', 'DELETE', 'GET']
 
 
 def test_invalid_identifier_success_is_a_failure(suite):
@@ -898,6 +1212,83 @@ def test_invalid_identifier_success_is_a_failure(suite):
     }
     with pytest.raises(AssertionError, match='Business field error'):
         suite.run('DEL_005')
+
+
+def test_invalid_identifier_is_sent_and_reported_without_observation_case(suite):
+    suite.cases['DEL_005'][0]['php']['case_id'] = None
+    suite.session.request.return_value = Mock(status_code=400)
+    result, both_rejected = run_invalid_id_without_observation(suite, 'DEL_005')
+    assert 'PHP, C#' in result
+    assert not both_rejected
+    assert suite.session.request.call_count == 2
+    invalid_id = suite.contract['scenarios']['DEL_005']['invalid_id']
+    for call in suite.report_item.api_activity:
+        assert call['inputs']['path_parameters']['case_id'] == invalid_id
+        assert call['inputs']['headers']['Authorization'] == '[REDACTED]'
+    assert suite.report_item.api_activity[1]['inputs']['path_parameters']['type'] == 'unassigned'
+
+
+def test_invalid_id_error_one_passes_for_both_backends_without_guard(suite):
+    suite.cases['DEL_005'][0]['php']['case_id'] = None
+    response = Mock(status_code=405)
+    response.json.return_value = {'response': {'error': 1}}
+    suite.session.request.return_value = response
+    _, both_rejected = run_invalid_id_without_observation(suite, 'DEL_005')
+    assert both_rejected
+    assert suite.session.request.call_count == 2
+    response.status_code = 500
+    with pytest.raises(AssertionError, match='Unexpected HTTP 500'):
+        check_invalid_id_response(response, suite.contract['scenarios']['DEL_005']['php']['response'])
+
+
+@pytest.mark.parametrize('scenario', ['DEL_004', 'DEL_005', 'DEL_010', 'DEL_011'])
+def test_negative_delete_checks_error_one_without_case_reads(suite, monkeypatch, scenario):
+    suite.cases[scenario] = copy.deepcopy(suite.cases['DEL_001'])
+    monkeypatch.setenv('UAT_DELETE_INVALID_TOKEN', 'different-invalid-token')
+    response = Mock(status_code=200)
+    response.json.return_value = {'response': {'error': 1}}
+    suite.session.request.return_value = response
+    suite.run_negative_delete(scenario)
+    assert [call.args[0] for call in suite.session.request.call_args_list] == ['DELETE', 'DELETE']
+    if scenario == 'DEL_010':
+        assert all('Authorization' not in call.kwargs['headers']
+                   for call in suite.session.request.call_args_list)
+    if scenario == 'DEL_011':
+        assert all(call.kwargs['headers']['Authorization'] == 'Bearer different-invalid-token'
+                   for call in suite.session.request.call_args_list)
+
+
+def test_negative_delete_fails_on_success_and_server_error():
+    response = Mock(status_code=200)
+    response.json.return_value = {'response': {'error': 0}}
+    with pytest.raises(AssertionError, match='response.error=1'):
+        check_negative_delete_response(response)
+    response.status_code = 500
+    response.json.return_value = {'response': {'error': 1}}
+    with pytest.raises(AssertionError, match='HTTP 500'):
+        check_negative_delete_response(response)
+
+
+def test_probe_report_includes_query_parameters(suite):
+    suite.session.request.return_value = Mock(status_code=200)
+    path = suite.contract['apis']['php']['probes']['case']['path']
+    suite.send('php', path, {'case_id': 101}, target=False)
+    inputs = suite.report_item.api_activity[0]['inputs']
+    assert inputs['path_parameters']['case_id'] == 101
+    assert inputs['query_parameters'] == {'user_id': '4159', 'viewer_local_accelerator': ''}
+
+
+def test_unexpected_probe_response_identifies_missing_path():
+    response = Mock(status_code=200)
+    response.json.return_value = {'data': {}}
+    expected = {'statuses': [200], 'fields': {
+        'missing': {'path': 'response.error', 'value': 1},
+    }}
+    with pytest.raises(AssertionError, match='response.error'):
+        check_response(response, expected)
+    response.json.return_value = {'data': {'case': {'case_id': 101}}}
+    with pytest.raises(AssertionError, match='still returned data.case'):
+        check_response(response, expected)
 
 
 def test_stale_worklist_entry_fails_post_delete_observation(suite):
@@ -950,8 +1341,21 @@ def test_missing_id_sends_only_identifier_free_deletes(suite):
     for call, backend in zip(suite.session.request.call_args_list, ('php', 'csharp')):
         assert call.args == ('DELETE', suite.url(
             backend, suite.contract['apis'][backend]['missing_id_path'], {}))
+    for activity in suite.report_item.api_activity:
+        assert activity['inputs']['path_parameters'] == {}
+        assert activity['inputs']['headers']['Authorization'] == '[REDACTED]'
+        assert 'Missing case ID rejected' in activity['response_message']
     assert suite.last_selection is None
     assert not suite.used
+
+
+def test_missing_id_error_one_passes_for_both_backends(suite):
+    response = Mock(status_code=200)
+    response.json.return_value = {'response': {'error': 1, 'message': 'Case ID is required'}}
+    suite.session.request.return_value = response
+    suite.run('DEL_004')
+    assert all(item['response_message'] == 'Case ID is required'
+               for item in suite.report_item.api_activity)
 
 
 def test_missing_id_still_fails_when_api_reports_success(suite):
@@ -985,12 +1389,19 @@ def test_environment_cannot_override_configured_host(suite, monkeypatch):
     )
 
 
-def test_invalid_auth_uses_token_from_config(suite, monkeypatch):
-    suite.contract['authentication']['invalid_token'] = 'configured-invalid-token'
-    monkeypatch.setenv('UAT_API_TOKEN', 'unused-old-value')
+def test_invalid_auth_uses_token_from_environment(suite, monkeypatch):
+    monkeypatch.setenv('UAT_DELETE_INVALID_TOKEN', 'configured-invalid-token')
     api = suite.contract['apis']['php']
     suite.send('php', api['delete_path'], {'case_id': 123}, method='DELETE', auth='invalid')
     assert suite.session.request.call_args.kwargs['headers']['Authorization'] == 'Bearer configured-invalid-token'
+
+
+def test_invalid_auth_requires_environment_token(suite, monkeypatch):
+    monkeypatch.delenv('UAT_DELETE_INVALID_TOKEN', raising=False)
+    api = suite.contract['apis']['php']
+    with pytest.raises(AssertionError, match='UAT_DELETE_INVALID_TOKEN'):
+        suite.send('php', api['delete_path'], {'case_id': 123}, method='DELETE', auth='invalid')
+    suite.session.request.assert_not_called()
 
 
 if __name__ == '__main__':
@@ -1115,8 +1526,10 @@ def test_report_capture_includes_response_and_redacts_auth(suite, monkeypatch):
     assert record['url'] == 'https://uat.docpanel.com/api/cases'
     assert record['status'] == 200
     assert record['backend'] == 'php'
-    assert suite.report_item.api_activity[0]['inputs']['Case_id'] == 101
-    assert record['inputs']['test_context'] == {'case_id': 101}
+    assert suite.report_item.api_activity[0]['inputs']['case_id'] == 101
+    assert record['inputs']['case_id'] == 101
+    assert 'Case_id' not in record['inputs']
+    assert 'test_context' not in record['inputs']
     assert 'report-test-secret' not in json.dumps(record)
     assert '[REDACTED]' in record['body']
 

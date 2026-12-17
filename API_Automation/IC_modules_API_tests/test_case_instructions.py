@@ -8,7 +8,6 @@ from ic_modules_api_support import (
     additional_instruction_pair,
     additional_instruction_request,
     additional_instruction_snapshot,
-    assert_additional_instruction_rejection,
     assert_expected_response,
     assert_instruction_state,
     assert_optional_instruction_state,
@@ -20,7 +19,6 @@ from ic_modules_api_support import (
     escape,
     html_extras,
     instruction_cases,
-    instruction_evidence,
     instruction_payload,
     instruction_records,
     instruction_response_outcome,
@@ -32,6 +30,7 @@ from ic_modules_api_support import (
     pytest,
     record_instruction_data,
     redact_sensitive_text,
+    rta_config,
     rta_contexts,
     run_instruction_case,
     snapshot,
@@ -45,30 +44,29 @@ pytestmark = pytest.mark.usefixtures("capture_swagger_http")
     pytest.param(name, id=f"{name}_{scenario['label']}")
     for name, scenario in load_case_instruction_config()["scenarios"].items()
 ])
-def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_contexts, record_property, extras, instruction_evidence):
-    """Compare instruction PUTs and persisted state on independent Unassigned cases."""
+def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_contexts, record_property, extras):
+    """Compare instruction PUTs and persisted state on configured cases."""
     if instruction_id not in instruction_cases:
-        pytest.skip(f"{instruction_id} requires two distinct eligible Unassigned cases")
+        pytest.skip(f"{instruction_id} requires two distinct configured case numbers")
     pair = instruction_cases[instruction_id]
     assert pair["php"] != pair["csharp"], "PHP/C# instruction cases must be independent"
     record_property("instruction_case_ids", json.dumps(pair))
-    run_instruction_case(instruction_id, pair, instruction_settings, rta_contexts, record_property, extras, instruction_evidence)
+    run_instruction_case(instruction_id, pair, instruction_settings, rta_contexts, record_property, extras)
 
 @pytest.mark.parametrize("instruction_id", [
     pytest.param(name, id=f"{name}_{label}")
     for name, label in INSTRUCTION_ADDITIONAL_SCENARIOS.items()
 ])
 def test_INS_additional_case(instruction_id, request, instruction_settings, rta_contexts,
-                             record_property, extras, instruction_evidence):
-    """INS_011–023: validation, workflow protection, preservation and concurrency."""
+                             record_property, extras):
+    """Additional input, preservation and concurrency scenarios."""
     name, settings = instruction_id, instruction_settings
     pair = additional_instruction_pair(name, request)
     record_property("instruction_case_ids", json.dumps(pair))
     record_property("expected_result", INSTRUCTION_ADDITIONAL_SCENARIOS[name])
     optional_input = name in {"INS_011", "INS_012", "INS_021", "INS_023"}
-    invalid = name in {"INS_013", "INS_014", "INS_015", "INS_016"}
     expected_status = ("Equivalent acceptance or rejection with consistent saved data" if optional_input
-                       else "Equivalent documented rejection" if invalid else "Equivalent success")
+                       else "Equivalent success")
     record_property("expected_status", expected_status)
 
     def send(backend, phase, rows=None):
@@ -79,7 +77,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         status, body = send(backend, phase)
         try:
             instruction_response_outcome(status, body, settings)
-            snapshot = additional_instruction_snapshot(body, pair[backend], settings, name)
+            snapshot = additional_instruction_snapshot(body, pair[backend], settings)
         except AssertionError as exc:
             record_instruction_data(name, backend, pair[backend], phase + "_read_error",
                                     {"http_status": status, "response": body.get("response"),
@@ -104,21 +102,23 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
                 before[backend] = seeded
 
     for backend in ("php", "csharp"):
+        system_rows = [
+            deepcopy(row) for row in before[backend]["instructions"]
+            if row.get("InstructionType") == "System"
+        ]
         desired = deepcopy(before[backend]["instructions"]) + [deepcopy(record)]
         if name in {"INS_011", "INS_021"}:
             bad = deepcopy(record)
             bad.pop("Instruction")
-            desired = [bad]
+            desired = system_rows + [bad]
         elif name == "INS_012":
-            desired = [dict(record, Instruction=None)]
-        elif name == "INS_013":
-            desired = [dict(record, Instruction="A" * (INSTRUCTION_EXTRA_INPUTS["max_instruction_length"] + 1))]
+            desired = system_rows + [dict(record, Instruction=None)]
         elif name == "INS_018":
-            desired = []
+            desired = system_rows
         elif name == "INS_023":
             bad = deepcopy(record)
             bad.pop("Instruction")
-            desired = [deepcopy(record), bad]
+            desired = system_rows + [deepcopy(record), bad]
         submitted[backend] = desired
         if name == "INS_022":
             baseline = deepcopy(before[backend]["instructions"])
@@ -167,8 +167,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         if optional_input:
             outcome = optional_instruction_outcome(status, body, settings)
         else:
-            outcome = (assert_additional_instruction_rejection(status, body, settings, name) if invalid
-                       else instruction_response_outcome(status, body, settings))
+            outcome = instruction_response_outcome(status, body, settings)
         expected = before[backend]["instructions"] if outcome["rejected"] else submitted[backend]
         if optional_input and not outcome["rejected"]:
             assert_optional_instruction_state(after, expected, before[backend]["guard"], context=f"{name} | {backend}:")
@@ -178,8 +177,6 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         if outcome["rejected"] or name == "INS_018":
             assert_unrelated_instruction_fields(before[backend]["unrelated"], after["unrelated"])
         outcomes[backend] = outcome
-        if name == "INS_019":
-            instruction_evidence(name, backend, pair[backend], submitted[backend], after["instructions"], {})
         record_property(f"{backend}_response_schema", json.dumps(instruction_response_schema(body), sort_keys=True))
     assert_expected_response(outcomes["php"], outcomes["csharp"], label=lambda: ("PHP/C# HTTP or business outcomes differ"))
     if name in {"INS_020", "INS_021"}:

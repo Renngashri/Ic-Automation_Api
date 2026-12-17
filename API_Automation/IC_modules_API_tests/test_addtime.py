@@ -12,6 +12,12 @@ import uuid
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -273,18 +279,12 @@ def posted_worklist(add_time_api):
         )
     invalid_numbers = [value for value in case_numbers if not value.isdigit()]
     if invalid_numbers:
-        pytest.fail(
-            "ADD_TIME_CASE_NUMBER must contain only comma-separated numeric "
-            f"case numbers; invalid: {invalid_numbers}",
-            pytrace=False,
-        )
+        require_test_data(False, "ADD_TIME_CASE_NUMBER must contain only comma-separated numeric "
+            f"case numbers; invalid: {invalid_numbers}")
     if len(set(case_numbers)) != len(case_numbers):
-        pytest.fail(
-            "ADD_TIME_CASE_NUMBER contains duplicate case numbers",
-            pytrace=False,
-        )
+        require_test_data(False, "ADD_TIME_CASE_NUMBER contains duplicate case numbers")
     if not POSTED_DASHBOARD_USER_ID.isdigit():
-        pytest.fail("ADD_TIME_POSTED_USER_ID must be numeric")
+        require_test_data(False, "ADD_TIME_POSTED_USER_ID must be numeric")
     token = BEARER_TOKEN.strip()
     if token.lower().startswith("bearer "):
         token = token[7:].strip()
@@ -328,11 +328,8 @@ def posted_worklist(add_time_api):
         number for number in case_numbers if number not in records_by_number
     ]
     if missing_numbers:
-        pytest.fail(
-            "Configured Add Time cases were not found as Posted cases "
-            f"for user {POSTED_DASHBOARD_USER_ID}: {missing_numbers}",
-            pytrace=False,
-        )
+        require_test_data(False, "Configured Add Time cases were not found as Posted cases "
+            f"for user {POSTED_DASHBOARD_USER_ID}: {missing_numbers}")
     records = [records_by_number[number] for number in case_numbers]
     CASE_NUMBER_BY_ID.update(
         {
@@ -658,7 +655,7 @@ def test_TAT_004_nonexistent_case_id(add_time_api, record_property):
         "ADD_TIME_NONEXISTENT_CASE_ID", "2147483647"
     ).strip()
     if not invalid_case_id.isdigit() or int(invalid_case_id) <= 0:
-        pytest.fail("ADD_TIME_NONEXISTENT_CASE_ID must be positive and numeric")
+        require_test_data(False, "ADD_TIME_NONEXISTENT_CASE_ID must be positive and numeric")
     response = post_add_time(
         add_time_api, int(invalid_case_id), {"tat": 1}
     )

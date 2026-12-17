@@ -34,16 +34,18 @@ MARKETPLACE_API_URL = BASE_URL + "/r4r-marketplace-api/public/index.php/api/v1"
 BEARER_TOKEN = get_setting("BEARER_TOKEN", "").strip()
 IC_EMAIL = get_setting("IC_EMAIL", "")
 IC_PASSWORD = get_setting("IC_PASSWORD", "")
-ASSIGN_CASE_CASE_NUMBER = CONFIG["ASSIGN_CASE_CASE_NUMBER"]
-ADD_RADIOLOGIST_CASE_NUMBER = CONFIG["ADD_RADIOLOGIST_CASE_NUMBER"]
-ADD_TIME_CASE_NUMBER = CONFIG["ADD_TIME_CASE_NUMBER"]
-CASE_DETAIL_CASE_NUMBER = CONFIG["CASE_DETAIL_CASE_NUMBER"]
-OPEN_DOCUMENT_CASE_NUMBER = CONFIG["OPEN_DOCUMENT_CASE_NUMBER"]
-CANCEL_ADDENDUM_PENDING_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_PENDING_CASE_NUMBERS"]
-CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS"]
-SET_PRIORITY_CASE_NUMBERS = CONFIG["SET_PRIORITY_CASE_NUMBERS"]
-ADDENDUM_REQUEST_CASE_NUMBERS = CONFIG["ADDENDUM_REQUEST_CASE_NUMBERS"]
-CANCEL_ADDENDUM_NONEXISTENT_CASE_ID = CONFIG["CANCEL_ADDENDUM_NONEXISTENT_CASE_ID"]
+ASSIGN_CASE_CASE_NUMBER = str(CONFIG.get("ASSIGN_CASE_CASE_NUMBER") or "")
+ADD_RADIOLOGIST_CASE_NUMBER = str(CONFIG.get("ADD_RADIOLOGIST_CASE_NUMBER") or "")
+ADD_TIME_CASE_NUMBER = str(CONFIG.get("ADD_TIME_CASE_NUMBER") or "")
+CASE_DETAIL_CASE_NUMBER = str(CONFIG.get("CASE_DETAIL_CASE_NUMBER") or "")
+CASE_INSTRUCTION_CASE_NUMBERS = str(CONFIG.get("CASE_INSTRUCTION_CASE_NUMBERS") or "")
+MOVE_TO_RTA_CASE_NUMBERS = str(CONFIG.get("MOVE_TO_RTA_CASE_NUMBERS") or "")
+OPEN_DOCUMENT_CASE_NUMBER = str(CONFIG.get("OPEN_DOCUMENT_CASE_NUMBER") or "")
+CANCEL_ADDENDUM_PENDING_CASE_NUMBERS = str(CONFIG.get("CANCEL_ADDENDUM_PENDING_CASE_NUMBERS") or "")
+CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS = str(CONFIG.get("CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS") or "")
+SET_PRIORITY_CASE_NUMBERS = str(CONFIG.get("SET_PRIORITY_CASE_NUMBERS") or "")
+ADDENDUM_REQUEST_CASE_NUMBERS = (CONFIG.get("ADDENDUM_REQUEST_CASE_NUMBERS") or {})
+CANCEL_ADDENDUM_NONEXISTENT_CASE_ID = str(CONFIG.get("CANCEL_ADDENDUM_NONEXISTENT_CASE_ID") or "")
 
 
 # Login API identities, URL defaults and non-secret request inputs.
@@ -53,8 +55,8 @@ LOGIN_API_CONFIG = {
     "role_lookup_email": "shripalanivel@gmail.com",
     "auth0_email": "shripalanivel@gmail.com",
     "auth0_role": "4",
-    "password_email": get_setting("IC_EMAIL", ""),
-    "password_role": get_setting("LOGIN_ROLE", "1"),
+    "password_email": "testpatient100@gmail.com",
+    "password_role": "3",
     "verification_email": "DavidBrown@gmail.com",
     "verification_role": "2",
     "registration_email": get_setting("LOGIN_PTC_007_EMAIL", "testvaishu@gmail.com"),
@@ -110,6 +112,7 @@ RTA_CONFIG = {
         "body": None,
         "records_path": "content",
         "id_field": "case_id",
+        "case_number_field": "case_number",
         "center_field": "img_center_id",
         "status_field": "case_status",
         "unassigned_status": "unassigned"
@@ -129,7 +132,7 @@ def load_rta_config():
 HOLD_CONFIG = {
     "case_numbers": get_setting(
         "HOLD_CASE_NUMBERS",
-        "2071902, 2071904, 2071905, 2071906, 2071907, 2071909, 2071910, 2071911, 2071912, 2071913, 2071914, 2071916, 2071917, 2071919, 2071920, 2071926, 2071927, 2071928, 2071930, 2071932, 2071934, 2071935, 2071938, 2071939, 2071943, 2071944, 2071945, 2071948, 2071949, 2071950"),
+        "2072671, 2072668, 2072667, 2072650, 2072645, 2072635, 2072633, 2072631, 2072626, 2072613, 2072609, 2072594, 2072588, 2072580, 2072576, 2072548, 2072538, 2072537, 2072536"),
 }
 
 
@@ -189,7 +192,7 @@ def load_case_instruction_config():
 
 # Study information case selection; the APIs resolve its case ID and study IDs.
 STUDY_INFORMATION_CONFIG = {
-    "case_number": get_setting("STUDY_CASE_NUMBER", "2071867"),
+    "case_number": get_setting("STUDY_CASE_NUMBER", "2072471"),
     # Confirmed absent with GET before STUDY_011 sends a PUT.
     "nonexistent_case_id": get_setting("STUDY_NONEXISTENT_CASE_ID", "2147483647"),
     # Set reject/accept when the API's validation policy is known. Observe records
@@ -390,7 +393,7 @@ def load_split_case_config():
 
 
 
-CASE_COUNTS = {"RTA_001": 1, "RTA_002": 2, "RTA_003": 1, "RTA_004": 2, "RTA_005": 1}
+CASE_COUNTS = {"RTA_001": 1, "RTA_002": 2, "RTA_003": 1, "RTA_004": 2}
 CASE_COUNTS.update({"RTA_006": 1, "RTA_007": 1, "RTA_008": 1, "RTA_009": 3, "RTA_010": 1})
 CASE_COUNTS.update({"RTA_011": 1, "RTA_012": 1, "RTA_013": 1})
 

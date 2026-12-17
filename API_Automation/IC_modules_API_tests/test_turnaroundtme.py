@@ -1,7 +1,6 @@
 """TAT settings comparison and API-only Posted case Add Time verification."""
 
 import json
-import random
 import re
 import sys
 from types import SimpleNamespace
@@ -15,6 +14,11 @@ from datetime import datetime, timezone
 import pytest
 import unittest
 from unittest.mock import patch
+
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
 
 
 from input_data import (
@@ -222,6 +226,7 @@ EMPTY_CSHARP_CASE_TAT_HOURS_URL = get_setting(
     "CASE_TAT_EMPTY_CSHARP_URL", ""
 ).strip()
 ADD_TIME_HOURS = get_setting("CASE_TAT_ADD_HOURS", "3").strip()
+CASE_TAT_CASE_NUMBER = get_setting("CASE_TAT_CASE_NUMBER", "").strip()
 
 # Response limits agreed for these scenarios (decoded response-body bytes).
 MAX_RESPONSE_MS = 45_000
@@ -714,13 +719,9 @@ def test_TAT_006_validate_configured_tat_values(case_tat_api):
         maximum = Decimal(TAT_MAX_HOURS)
         max_decimal_places = int(TAT_MAX_DECIMAL_PLACES)
     except (InvalidOperation, ValueError):
-        pytest.fail("Configured TAT range/precision settings are invalid")
-    assert minimum.is_finite() and maximum.is_finite() and minimum <= maximum, (
-        "Configured TAT hour range must have finite bounds with min <= max"
-    )
-    assert max_decimal_places >= 0, (
-        "CASE_TAT_MAX_DECIMAL_PLACES must be a non-negative integer"
-    )
+        require_test_data(False, "Configured TAT range/precision settings are invalid")
+    require_test_data(minimum.is_finite() and maximum.is_finite() and minimum <= maximum, "Configured TAT hour range must have finite bounds with min <= max")
+    require_test_data(max_decimal_places >= 0, "CASE_TAT_MAX_DECIMAL_PLACES must be a non-negative integer")
 
     for backend, settings in retrieve_both(case_tat_api).items():
         values = tat_value_fields(settings)
@@ -983,14 +984,32 @@ def test_TAT_013_posted_case_add_time_updates_due_in(
     case_tat_api, record_property
 ):
     """Posted API -> one Add Time POST -> Due In deadline change and refresh persistence."""
-    assert ADD_TIME_HOURS.isdigit() and int(ADD_TIME_HOURS) > 0, (
-        "CASE_TAT_ADD_HOURS must be a positive whole number"
+    require_test_data(
+        ADD_TIME_HOURS.isdigit() and int(ADD_TIME_HOURS) > 0,
+        "CASE_TAT_ADD_HOURS must be a positive whole number",
     )
+    require_test_data(
+        CASE_TAT_CASE_NUMBER.isdigit() and int(CASE_TAT_CASE_NUMBER) > 0,
+        "CASE_TAT_CASE_NUMBER must be a positive numeric Posted case number",
+    )
+
     cases, initial_response = get_posted_cases(case_tat_api, include_response=True)
-    eligible = [case for case in cases if case.get("duedate1") or case.get("duedate")]
-    if not eligible:
-        pytest.skip(f"Posted dashboard for user {POSTED_DASHBOARD_USER_ID} returned no cases with a Due In deadline")
-    selected = random.SystemRandom().choice(eligible)
+    matching = [
+        case for case in cases
+        if str(case.get("case_number", "")).strip() == CASE_TAT_CASE_NUMBER
+    ]
+    if not matching:
+        pytest.fail(
+            f"Configured CASE_TAT_CASE_NUMBER {CASE_TAT_CASE_NUMBER} was not found "
+            f"in the Posted dashboard for user {POSTED_DASHBOARD_USER_ID}"
+        )
+
+    selected = matching[0]
+    if not (selected.get("duedate1") or selected.get("duedate")):
+        pytest.fail(
+            f"Configured Posted case {CASE_TAT_CASE_NUMBER} has no Due In deadline"
+        )
+
     case_id, case_number = selected["case_id"], selected["case_number"]
     payload = {"tat": int(ADD_TIME_HOURS)}
     record_property("case_id", case_id)
@@ -1052,7 +1071,7 @@ class _MockPostedAddTimeAPI:
             changed = False
         row = {
             "case_id": 123,
-            "case_number": 456,
+            "case_number": 2072264,
             "case_status": "Posted",
             "due_date1": "2026-11-22 04:16:00" if changed else "2026-11-22 01:16:00",
             "due_date": "2026-11-22 04:16" if changed else "2026-11-22 01:16",
@@ -1105,11 +1124,21 @@ class _MockPostedAddTimeAPI:
 
 
 class PostedAddTimeOfflineTests(unittest.TestCase):
+    def setUp(self):
+        self.config_patches = patch.multiple(
+            sys.modules[__name__],
+            ADD_TIME_HOURS="3",
+            CASE_TAT_CASE_NUMBER="2072264",
+        )
+        self.config_patches.start()
+
+    def tearDown(self):
+        self.config_patches.stop()
+
     def execute(self, mode="updated"):
         api = _MockPostedAddTimeAPI(mode)
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__) 
+        test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         return api, evidence
 
     def test_due_in_update_and_persistence(self):
@@ -1121,41 +1150,36 @@ class PostedAddTimeOfflineTests(unittest.TestCase):
     def test_countdown_drift_is_rejected(self):
         api = _MockPostedAddTimeAPI("countdown_only")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(AssertionError, "did not change Due In"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(AssertionError, "did not change Due In"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
 
     def test_update_must_persist(self):
         api = _MockPostedAddTimeAPI("lost_update")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(AssertionError, "did not persist"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(AssertionError, "did not persist"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.reads, 3)
 
-    def test_missing_due_in_skips_write(self):
+    def test_missing_due_in_rejects_write(self):
         api = _MockPostedAddTimeAPI("missing_due")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(pytest.skip.Exception, "no cases with a Due In deadline"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(pytest.fail.Exception, "has no Due In deadline"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 0)
 
     def test_empty_readback_is_rejected(self):
         api = _MockPostedAddTimeAPI("empty_after")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(pytest.fail.Exception, "verifying the submitted Add Time update"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(pytest.fail.Exception, "verifying the submitted Add Time update"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
 
     def test_business_rejection_stops_before_readback(self):
         api = _MockPostedAddTimeAPI("rejected")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaises(AssertionError):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaises(AssertionError):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
         self.assertEqual(api.reads, 1)
 

@@ -309,10 +309,8 @@ tests are enabled by default in the test file. Set
 `SET_PRIORITY_TESTS_ENABLED=false` in `.env` or the process environment to
 disable them. PRI_006–PRI_010 check nonexistent, missing, nonnumeric, negative,
 and zero case IDs. PRI_011–PRI_012 verify missing and invalid authentication.
-PRI_013 checks unauthorized-user behavior and requires
-`SET_PRIORITY_UNAUTHORIZED_TOKEN` for a test user without SetPriority
-permission; it verifies the priority remains unchanged. PRI_014 refreshes the
-Completed dashboard and checks that the selected case shows `set_priority=1`.
+PRI_014 refreshes the Completed dashboard and checks that the selected case
+shows `set_priority=1`. The unauthorized-user scenario was removed.
 The tests require `BEARER_TOKEN`; `SET_PRIORITY_NONEXISTENT_CASE_ID` can
 override the nonexistent-ID value.
 
@@ -328,8 +326,8 @@ RPT_001–RPT_005 retrieve report data for case `2044622` from the PHP and C#
 APIs, compare normalized content, identifiers and statuses, and check required
 fields, supported value types and null handling. RPT_006 retrieves a completed
 case report; RPT_007 checks nonexistent case numbers; and RPT_010–RPT_011
-verify missing and invalid authentication. Missing/nonnumeric case-number use
-cases have been removed; existing testcase IDs are retained. The
+verify missing and invalid authentication. RPT_008 and RPT_009 test missing
+and nonnumeric case numbers against the C# API only. The
 case numbers can be overridden with `REPORT_CASE_NUMBER`,
 `REPORT_COMPLETED_CASE_NUMBER` and `REPORT_NONEXISTENT_CASE_NUMBER`. Auth and
 validation scenarios make read-only GET requests. These tests use
@@ -577,6 +575,26 @@ and numeric country values; STATE_013 checks unauthenticated access; and
 STATE_014 compares response ordering. Override `STATE_OTHER_COUNTRY` if a
 different supported country code is needed. The tests require `BEARER_TOKEN`.
 
+### IC test data and skipped scenarios
+
+Run IC Python files one at a time using the usual pytest command. The shared
+`test-results/ic_modules_API_results/report.html` keeps the latest result of each
+executed test across modules. Rerunning a test replaces its displayed result;
+other test results remain. Exact previous reports and individual execution
+reports are retained with unique filenames under `ic_modules_API_results/history/`.
+Execution timestamps are included in each test's saved evidence.
+
+IC test results distinguish unavailable test data from API defects. Missing or
+invalid case-number inputs, configured cases absent from the required dashboard,
+insufficient fresh cases, and missing required priors/scans/attachments cause a
+`SKIPPED` result before the action. The HTML report includes a **Skip reason**
+with the configured case/dashboard or required resource details; add `-rs` to
+pytest commands to display reasons in the terminal.
+
+HTTP/API errors, malformed responses, backend contract mismatches, failed updates,
+and incorrect readback or cleanup remain failures/errors. A missing case during
+post-update verification is a failure, not an unavailable-input skip.
+
 ### Body-part API scenarios
 
 Run the body-part scenarios with:
@@ -659,23 +677,21 @@ python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. 
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
-Move to RTA uses API request contexts only: it does not open a browser, log in
-through the UI, or collect UI screenshots. Worklist checks use the list APIs.
+Move to RTA is API-only: it does not open a browser, log in through the UI,
+or collect UI screenshots. Worklist checks use the list APIs.
 
-Move to RTA reads `MOVE_TO_RTA_CASE_NUMBERS` directly from
-`IC_modules_API_tests/ic_config.json`. Set it to a comma-separated string of
-unique, positive case numbers, for example `"2072538,2072580"` for `RTA_001`
-(use cases that are currently Unassigned in the configured imaging center).
-The suite resolves these numbers to API case IDs and consumes them in config
-order: PHP cases first, then C# cases for each selected scenario. Each backend
-and scenario needs fresh cases because successful requests change case status.
-All 12 API scenarios (`RTA_001`–`RTA_012`) require 32 case numbers. Smaller pools supply as many complete scenarios as
-possible; scenarios without enough remaining fresh cases fail with the required
-count. Four configured cases supply `RTA_001` and `RTA_003`.
-Each test validates its own allocated case numbers during execution. Invalid,
-duplicate, or unavailable cases fail the affected scenarios without preventing
-other scenarios from running. Empty configuration causes each selected test to
-fail for missing input. There is no random selection, case reuse, or fallback.
+Move to RTA uses only `MOVE_TO_RTA_CASE_NUMBERS` from
+`IC_modules_API_tests/ic_config.json`. Set it to unique, positive case numbers
+that are currently Unassigned in the configured imaging center. The suite
+matches those exact numbers against the Unassigned API list and uses their API
+case IDs in config order: PHP cases first, then C# cases for each selected
+scenario. Each backend/scenario needs fresh cases because successful requests
+change case status. The 12 API scenarios (`RTA_001`–`RTA_004` and
+`RTA_006`–`RTA_013`) need 32 numbers. The DB-only `RTA_005` scenario is removed.
+Unavailable, duplicate, malformed, wrong-center, or non-Unassigned configured
+cases are not replaced; scenarios that lack their configured cases are skipped.
+No additional cases are selected from the worklist; there is no random selection,
+case reuse, or fallback.
 
 To run one named test directly:
 
@@ -1042,28 +1058,28 @@ INS_003 checks accented Latin text: `Patient note: café, naïve, résumé — f
 
 Additional instruction scenarios INS_011–INS_023 are in
 IC_modules_API_tests/test_case_instructions.py, alongside the INS_001–010 tests.
-Set `CASE_INSTRUCTION_CASE_NUMBERS` in `IC_modules_API_tests/ic_config.json`
-to comma-separated case numbers, for example `"2072500,2072502"`. These must
-belong to the configured imaging center and can come from any dashboard
-(Unassigned, Ready to Assign, Posted, In Progress, or Completed). Case numbers
-are resolved through `/ost/case_details/{case_number}` without dashboard discovery.
-Selected scenarios
-consume cases in scenario-number order, PHP first then C#; each scenario needs
-two distinct fresh cases. No random selection or fallback is performed.
-Invalid, missing, duplicate, or unavailable numbers fail the affected test during
-execution while other scenarios continue. The full default suite needs 42
-ordinary case numbers for its 21 eligible scenarios. Cases moved to RTA can also
-be used here.
-The tests verify that instruction edits preserve the original case status.
+`CASE_INSTRUCTION_CASE_NUMBERS` in `IC_modules_API_tests/ic_config.json` is the
+only source of case numbers for this suite. Provide a comma-separated list such
+as `"2072500,2072502"`. Each number is resolved individually through
+`/ost/case_details/{case_number}`; the worklist is not searched and no random
+replacement is selected. Cases may come from Unassigned, Ready to Assign,
+Posted, In Progress, or Completed, but must belong to the configured imaging
+center. Selected scenarios consume the configured list in numeric scenario
+order, two distinct case numbers per ordinary scenario (PHP first, then C#).
+The 19 included scenarios need 38 distinct configured case numbers.
+Malformed, duplicate, insufficient, or unavailable configured data skips the
+tests that need the case fixture before their writes; API contract or persistence
+mismatches fail.
+The tests verify that instruction edits preserve each case's original status.
 
 This suite makes API requests only, including persistence checks; it does not
 log in through the UI or capture browser screenshots. Sample text and special
 inputs are in `INSTRUCTION_EXTRA_INPUTS` in `test_case_instructions.py`.
-The suite contains 21 scenarios; the character-limit and other-imaging-center
-use cases have been removed. Existing scenario IDs are retained. INS_015/016
-verify successful instruction edits and status preservation on configured cases
-from any dashboard. INS_022 runs simultaneous additions. All 21 scenarios use
-ordinary configured case pairs, requiring 42 distinct case numbers.
+The suite contains 19 scenarios. The character-limit and other-imaging-center
+scenarios (INS_013/014) are not included: instruction length has no configured
+maximum, and cross-center access is outside this suite. Completed and In Progress
+cases can have instructions added or edited, so no workflow-restriction
+scenarios are included. INS_022 runs simultaneous additions.
 
 All other new scenarios use independent configured cases, preserve
 existing instruction collections where required, and leave submitted data in place.

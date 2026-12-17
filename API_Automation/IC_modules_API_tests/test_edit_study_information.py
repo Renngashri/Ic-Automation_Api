@@ -16,6 +16,36 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
+def require_case_lookup(response, case_number, source):
+    require_test_data(
+        response.status not in (404, 410),
+        f"Configured case {case_number} was not found in {source} (HTTP {response.status})",
+    )
+    if response.status != 200:
+        return
+    try:
+        body = response.json()
+    except ValueError:
+        return
+    if isinstance(body, dict):
+        result = body.get("response", body)
+        if isinstance(result, dict):
+            message = str(result.get("message", "")).strip().lower()
+            missing = any(text in message for text in (
+                "case not found", "case does not exist", "no case found",
+            ))
+            require_test_data(
+                not missing,
+                f"Configured case {case_number} was not found in {source}: {message}",
+            )
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import BASE_URL, BEARER_TOKEN, MARKETPLACE_API_URL, WORKSPACE_API_URL
@@ -318,14 +348,18 @@ def study_settings(study_api):
     settings = load_case_instruction_config()
     settings.update(deepcopy(STUDY_INFORMATION_CONFIG))
     case_number = str(settings.get("case_number", "")).strip()
-    assert case_number.isdecimal() and int(case_number) > 0, (
-        "Set a positive STUDY_CASE_NUMBER in input_data.py or .env"
+    require_test_data(
+        case_number.isdecimal() and int(case_number) > 0,
+        "Set a positive STUDY_CASE_NUMBER in input_data.py or .env",
     )
     settings["case_number"] = case_number
     settings["case_id"] = resolve_study_case_id(study_api, case_number)
     settings["endpoint"] = MARKETPLACE_API_URL + "/case/" + str(settings["case_id"])
     studies = read_studies(study_api, settings, require_selected_study=False)
-    assert studies, f"Case number {case_number} returned no studies"
+    require_test_data(
+        studies,
+        f"Case number {case_number} returned no studies",
+    )
     settings["study_id"] = min(studies, key=int)
     return settings
 
@@ -358,7 +392,8 @@ def walk_dicts(value):
 
 def resolve_study_case_id(api, case_number):
     endpoint = WORKSPACE_API_URL + "/ost/case_details/" + str(case_number)
-    response = checked_api_call(api.get, endpoint, max_redirects=0)
+    response = checked_api_call(api.get, endpoint, allow_business_errors=True, max_redirects=0)
+    require_case_lookup(response, case_number, 'OST study-case lookup')
     body = response.json()
     assert_success_body(body, f"OST case lookup for {case_number}")
     case_ids = set()
@@ -375,6 +410,7 @@ def resolve_study_case_id(api, case_number):
             and int(case_id) > 0
         ):
             case_ids.add(str(int(case_id)))
+    require_test_data(case_ids, f"Configured study case {case_number} was not found by the OST case lookup")
     assert len(case_ids) == 1, (
         f"Case number {case_number} must resolve to exactly one case ID; "
         f"found {sorted(case_ids)}"
@@ -386,12 +422,17 @@ def read_studies(api, settings, require_selected_study=True):
     response = checked_api_call(api.get,settings["endpoint"], params=settings["detail_params"], max_redirects=0)
     body = assert_success(response, settings["success_contract"])
     rows = body.get("content")
-    assert isinstance(rows, list) and rows, "Case GET returned no study rows"
+    assert isinstance(rows, list), "Case GET study rows must be a JSON array"
+    if not require_selected_study:
+        require_test_data(rows, f"Configured case {settings['case_number']} has no studies to edit")
+    assert rows, "Case GET returned no study rows"
     studies = {}
     for raw in rows:
         assert isinstance(raw, dict), "Expected study objects in content"
         assert_expected_response(str(raw.get("case_id")), str(settings["case_id"]), label=lambda: ("GET returned another case"))
         assert_expected_response(str(raw.get("img_center_id")), str(settings["img_center_id"]), label=lambda: ("Case belongs to another IC"))
+        if not require_selected_study:
+            require_test_data(raw.get("case_status") == settings["case_source"]["unassigned_status"], f"Configured case {settings['case_number']} is not in the Unassigned dashboard; current status: {raw.get('case_status')}")
         assert_expected_response(raw.get("case_status"), settings["case_source"]["unassigned_status"], label=lambda: ("Study tests require a valid Unassigned case"))
         sid = str(raw.get("study_id"))
         assert sid.isdecimal() and int(sid) > 0, "GET returned an invalid study ID"
@@ -488,7 +529,7 @@ def test_edit_study_information(scenario_id, label, changes, expected_result,
         }}
     if scenario_id in ("STUDY_012", "STUDY_013"):
         policy = settings["validation_policy"][scenario_id]
-        assert policy in ("observe", "reject", "accept"), "Invalid configured validation policy"
+        require_test_data(policy in ("observe", "reject", "accept"), "Invalid configured validation policy")
     # Preserve existing editable fields, including unrelated clinical details.
     payload = deepcopy(original)
     payload.update(study_id=int(sid), host=BASE_URL + "/web/")
@@ -500,8 +541,8 @@ def test_edit_study_information(scenario_id, label, changes, expected_result,
     endpoint = settings["endpoint"]
     if scenario_id == "STUDY_011":
         missing_id = str(settings["nonexistent_case_id"])
-        assert missing_id.isdecimal() and int(missing_id) > 0, "Configure a positive nonexistent_case_id"
-        assert missing_id != str(settings["case_id"]), "Nonexistent case ID equals the valid case ID"
+        require_test_data(missing_id.isdecimal() and int(missing_id) > 0, "Configure a positive nonexistent_case_id")
+        require_test_data(missing_id != str(settings["case_id"]), "Nonexistent case ID equals the valid case ID")
         endpoint = MARKETPLACE_API_URL + "/case/" + missing_id
         probe = checked_api_call(study_api.get,endpoint, allow_business_errors=True, params=settings["detail_params"], max_redirects=0)
         assert_validation_error(probe, settings["success_contract"])

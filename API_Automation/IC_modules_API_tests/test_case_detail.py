@@ -12,6 +12,36 @@ import re
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
+def require_case_lookup(response, case_number, source):
+    require_test_data(
+        response.status not in (404, 410),
+        f"Configured case {case_number} was not found in {source} (HTTP {response.status})",
+    )
+    if response.status != 200:
+        return
+    try:
+        body = response.json()
+    except ValueError:
+        return
+    if isinstance(body, dict):
+        result = body.get("response", body)
+        if isinstance(result, dict):
+            message = str(result.get("message", "")).strip().lower()
+            missing = any(text in message for text in (
+                "case not found", "case does not exist", "no case found",
+            ))
+            require_test_data(
+                not missing,
+                f"Configured case {case_number} was not found in {source}: {message}",
+            )
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -297,11 +327,14 @@ def walk_dicts(value):
 
 
 def resolve_case_id_by_number(api, case_number):
+    case_number = str(case_number).strip()
+    require_test_data(case_number.isdecimal() and int(case_number) > 0, "Set a positive CASE_DETAIL_CASE_NUMBER in ic_config.json")
     response = checked_api_call(
         api.get,
         OST_CASE_DETAILS_URL.format(case_number=case_number),
-        max_redirects=0,
+        allow_business_errors=True, max_redirects=0,
     )
+    require_case_lookup(response, case_number, 'OST case lookup')
     body = json_response(response, label=f"C# OST case detail {case_number}")
     matches = set()
     for record in walk_dicts(body):
@@ -317,6 +350,7 @@ def resolve_case_id_by_number(api, case_number):
             and int(case_id) > 0
         ):
             matches.add(int(case_id))
+    require_test_data(matches, f"Configured case {case_number} was not found by the OST case lookup (CASE_DETAIL_CASE_NUMBER)")
     assert len(matches) == 1, (
         f"C# OST case detail for case number {case_number} must resolve to "
         f"exactly one case ID; found {sorted(matches)}"

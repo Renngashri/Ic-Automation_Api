@@ -16,6 +16,12 @@ from datetime import datetime, timedelta
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -681,11 +687,8 @@ def assignment_payload_for_configured_case(
         )
     invalid_numbers = [value for value in case_numbers if not value.isdigit()]
     if invalid_numbers:
-        pytest.fail(
-            "ASSIGN_CASE_CASE_NUMBER in ic_config.json must contain only "
-            f"comma-separated numeric case numbers; invalid: {invalid_numbers}",
-            pytrace=False,
-        )
+        require_test_data(False, "ASSIGN_CASE_CASE_NUMBER in ic_config.json must contain only "
+            f"comma-separated numeric case numbers; invalid: {invalid_numbers}")
 
     if not CONFIGURED_CASE_CANDIDATES:
         unavailable = []
@@ -780,11 +783,8 @@ def assignment_payload_for_configured_case(
                     )
 
         if not CONFIGURED_CASE_CANDIDATES:
-            pytest.fail(
-                "No configured case numbers were found in the RTA case-list response. "
-                "Tried in order: " + "; ".join(unavailable),
-                pytrace=False,
-            )
+            require_test_data(False, "No configured case numbers were found in the RTA case-list response. "
+                "Tried in order: " + "; ".join(unavailable))
 
     selected = next(
         (

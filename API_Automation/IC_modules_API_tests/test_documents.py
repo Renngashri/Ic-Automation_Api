@@ -12,6 +12,7 @@ from ic_modules_api_support import (
     discover_document_case,
     document_additional_scenario,
     document_api_contexts,
+    document_case_id,
     document_counter,
     document_request,
     document_snapshot,

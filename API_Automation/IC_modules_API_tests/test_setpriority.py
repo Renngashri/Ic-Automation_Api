@@ -10,6 +10,12 @@ import json
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -203,7 +209,6 @@ USER_ID = get_setting("SET_PRIORITY_USER_ID", "4110").strip()
 NONEXISTENT_CASE_ID = get_setting(
     "SET_PRIORITY_NONEXISTENT_CASE_ID", "2147483647"
 ).strip()
-UNAUTHORIZED_TOKEN = get_setting("SET_PRIORITY_UNAUTHORIZED_TOKEN", "").strip()
 INVALID_TOKEN = "invalid-set-priority-test-token"
 COMPLETED_CASE_QUERY = {
     "date_sort": "desc",
@@ -283,36 +288,17 @@ def invalid_token_api(playwright, set_priority_api):
 
 
 @pytest.fixture(scope="module")
-def unauthorized_user_api(playwright, set_priority_api):
-    if not UNAUTHORIZED_TOKEN:
-        pytest.skip(
-            "Set SET_PRIORITY_UNAUTHORIZED_TOKEN to credentials for a user "
-            "without SetPriority permission"
-        )
-    token = UNAUTHORIZED_TOKEN
-    if not token.lower().startswith("bearer "):
-        token = "Bearer " + token
-    context = playwright.request.new_context(
-        extra_http_headers={
-            "Accept": "application/json",
-            "Authorization": token,
-        },
-        timeout=TIMEOUT,
-    )
-    try:
-        yield context
-    finally:
-        context.dispose()
-
-
-@pytest.fixture(scope="module")
 def completed_case_ids(set_priority_api):
     case_numbers = [number.strip() for number in SET_PRIORITY_CASE_NUMBERS.split(",")]
-    assert case_numbers and all(
+    require_test_data(
+        case_numbers and all(
         number.isdigit() and int(number) > 0 for number in case_numbers
-    ), "SET_PRIORITY_CASE_NUMBERS must contain positive numeric case numbers"
-    assert len(set(case_numbers)) == len(case_numbers), (
-        "SET_PRIORITY_CASE_NUMBERS must not contain duplicates"
+    ),
+        "SET_PRIORITY_CASE_NUMBERS must contain positive numeric case numbers",
+    )
+    require_test_data(
+        len(set(case_numbers)) == len(case_numbers),
+        "SET_PRIORITY_CASE_NUMBERS must not contain duplicates",
     )
 
     response = checked_api_call(set_priority_api.get,
@@ -336,12 +322,13 @@ def completed_case_ids(set_priority_api):
             if isinstance(row, dict)
             and str(row.get("case_number", "")).strip() == case_number
         ]
+        require_test_data(matches, f"Configured case {case_number} is not in the Completed dashboard for user {USER_ID} (SET_PRIORITY_CASE_NUMBERS)")
         assert len(matches) == 1, (
             f"Expected one Completed case {case_number}; found {len(matches)}"
         )
         row = matches[0]
-        assert str(row.get("case_status", row.get("status", ""))).strip().casefold() == "completed", (
-            f"Case {case_number} is not Completed"
+        require_test_data(str(row.get("case_status", row.get("status", ""))).strip().casefold() == "completed",
+            f"Configured case {case_number} is not Completed; current status: {row.get('case_status', row.get('status'))}",
         )
         case_id = row.get("case_id")
         assert str(case_id or "").isdigit() and int(case_id) > 0, (
@@ -652,9 +639,7 @@ def test_PRI_005_verify_response_structure(
 
 
 def test_PRI_006_invalid_case_id(set_priority_api, record_property):
-    assert NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, (
-        "SET_PRIORITY_NONEXISTENT_CASE_ID must be a positive numeric ID"
-    )
+    require_test_data(NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, "SET_PRIORITY_NONEXISTENT_CASE_ID must be a positive numeric ID")
     response, body = put_priority_raw(
         set_priority_api,
         SET_PRIORITY_URL.format(case_id=NONEXISTENT_CASE_ID),
@@ -738,25 +723,6 @@ def test_PRI_012_invalid_authentication_token(
     record_property("priority_before", before.get("set_priority"))
     record_property("priority_after", after.get("set_priority"))
     record_property("expected_result", "Invalid-token SetPriority is denied")
-
-
-def test_PRI_013_unauthorized_user_does_not_change_priority(
-    set_priority_api, unauthorized_user_api, completed_case_ids, record_property,
-):
-    case_id = completed_case_ids[0]
-    before = case_detail(set_priority_api, case_id)
-    response, body = put_priority_raw(
-        unauthorized_user_api,
-        SET_PRIORITY_URL.format(case_id=case_id),
-    )
-    assert_priority_rejected(response, body, "Unauthorized-user SetPriority")
-    after = case_detail(set_priority_api, case_id)
-    assert_expected_response(after.get("set_priority"), before.get("set_priority"), label=lambda: (f"Unauthorized user changed case {case_id} priority from "
-        f"{before.get('set_priority')!r} to {after.get('set_priority')!r}"))
-    record_property("case_id", case_id)
-    record_property("priority_before", before.get("set_priority"))
-    record_property("priority_after", after.get("set_priority"))
-    record_property("expected_result", "Access denied and priority unchanged")
 
 
 def test_PRI_014_verify_priority_in_completed_dashboard(

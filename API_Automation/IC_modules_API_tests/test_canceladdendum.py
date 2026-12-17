@@ -12,6 +12,36 @@ import re
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
+def require_case_lookup(response, case_number, source):
+    require_test_data(
+        response.status not in (404, 410),
+        f"Configured case {case_number} was not found in {source} (HTTP {response.status})",
+    )
+    if response.status != 200:
+        return
+    try:
+        body = response.json()
+    except ValueError:
+        return
+    if isinstance(body, dict):
+        result = body.get("response", body)
+        if isinstance(result, dict):
+            message = str(result.get("message", "")).strip().lower()
+            missing = any(text in message for text in (
+                "case not found", "case does not exist", "no case found",
+            ))
+            require_test_data(
+                not missing,
+                f"Configured case {case_number} was not found in {source}: {message}",
+            )
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -362,19 +392,13 @@ def configured_case_numbers(value, setting_name, minimum_count):
         )
     invalid = [number for number in numbers if not number.isdigit()]
     if invalid:
-        pytest.fail(
-            f"{setting_name} must contain only numeric case numbers; "
-            f"invalid values: {invalid}",
-            pytrace=False,
-        )
+        require_test_data(False, f"{setting_name} must contain only numeric case numbers; "
+            f"invalid values: {invalid}")
     if len(set(numbers)) != len(numbers):
-        pytest.fail(f"{setting_name} contains duplicate case numbers", pytrace=False)
+        require_test_data(False, f"{setting_name} contains duplicate case numbers")
     if len(numbers) < minimum_count:
-        pytest.fail(
-            f"{setting_name} needs at least {minimum_count} distinct case "
-            f"numbers; configured {len(numbers)}",
-            pytrace=False,
-        )
+        require_test_data(False, f"{setting_name} needs at least {minimum_count} distinct case "
+            f"numbers; configured {len(numbers)}")
     return numbers
 
 
@@ -382,10 +406,7 @@ def case_id_for(scenario, backend, discovered_case_records):
     case_indexes = DISCOVERED_CASE_INDEX[scenario]
     discovered_index = case_indexes[backend]
     if len(discovered_case_records) <= discovered_index:
-        pytest.fail(
-            f"Configured case list did not resolve enough cases for {scenario}",
-            pytrace=False,
-        )
+        require_test_data(False, f"Configured case list did not resolve enough cases for {scenario}")
     return discovered_case_records[discovered_index]["case_id"]
 
 
@@ -398,6 +419,7 @@ def case_id_records_by_number(api, case_numbers):
             max_redirects=0,
             allow_business_errors=True,
         )
+        require_case_lookup(response, case_number, 'cancel-addendum case lookup')
         if response.status != 200:
             pytest.fail(
                 f"Case-details GET for case number {case_number} returned "
@@ -422,12 +444,7 @@ def case_id_records_by_number(api, case_numbers):
                 and int(case_id) > 0
             ):
                 matches.append(int(case_id))
-        if not matches:
-            pytest.fail(
-                f"Case-details GET response for {case_number} did not contain "
-                "a matching case_number and numeric case_id",
-                pytrace=False,
-            )
+        require_test_data(matches, f"Configured cancel-addendum case {case_number} was not found by the case-details lookup")
         if len(set(matches)) != 1:
             pytest.fail(
                 f"Case-details GET returned multiple case IDs for "
@@ -514,18 +531,17 @@ def preflight_cases(api, scenario, dashboard_case_records=None):
         for backend, case_id in case_ids.items()
     }
     for backend, case_id in case_ids.items():
-        assert_completed_case(details[backend], backend, case_id)
+        statuses = [str(value).strip().casefold() for row in walk_dicts(details[backend]) for key, value in row.items() if compact_key(key) == "casestatus"]
+        assert statuses, f"{backend.upper()} case {case_id}: API response is missing case status"
+        require_test_data("completed" in statuses, f"{scenario} | {backend.upper()} configured case {CASE_NUMBER_BY_ID.get(case_id, case_id)} must be Completed; current statuses: {statuses}")
     return case_ids
 
 
 def verified_nonexistent_case_id(api):
     case_id = str(CANCEL_ADDENDUM_NONEXISTENT_CASE_ID).strip()
     if not case_id.isdigit() or int(case_id) <= 0:
-        pytest.fail(
-            "Set CANCEL_ADDENDUM_NONEXISTENT_CASE_ID in ic_config.json to a "
-            "positive numeric case ID confirmed nonexistent in both APIs",
-            pytrace=False,
-        )
+        require_test_data(False, "Set CANCEL_ADDENDUM_NONEXISTENT_CASE_ID in ic_config.json to a "
+            "positive numeric case ID confirmed nonexistent in both APIs")
 
     for backend in ("php", "csharp"):
         endpoint = PHP_DETAIL_URL if backend == "php" else CSHARP_DETAIL_URL
@@ -563,11 +579,8 @@ def verified_nonexistent_case_id(api):
             if compact_key(key) == "caseid"
         )
         if case_found:
-            pytest.fail(
-                f"CANCEL_ADDENDUM_NONEXISTENT_CASE_ID={case_id} exists in "
-                f"the {backend.upper()} case-details API; choose another ID",
-                pytrace=False,
-            )
+            require_test_data(False, f"CANCEL_ADDENDUM_NONEXISTENT_CASE_ID={case_id} exists in "
+                f"the {backend.upper()} case-details API; choose another ID")
         pytest.fail(
             f"{backend.upper()} case-details API did not clearly confirm that "
             f"case ID {case_id} is nonexistent (HTTP {response.status}, "

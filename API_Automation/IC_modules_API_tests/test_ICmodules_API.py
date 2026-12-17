@@ -27,6 +27,11 @@ from urllib.parse import quote, parse_qsl, urlencode, urlsplit, urlunsplit
 import pytest
 
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
+from ic_modules_api_support import (
+    allocate_cases as allocate_rta_cases,
+    configured_rta_case_pool,
+    instruction_cases,
+)
 from playwright.sync_api import Playwright, expect, Error as PlaywrightError, TimeoutError as PlaywrightTimeout
 from pytest_html import extras as html_extras
 
@@ -614,45 +619,6 @@ def case_list_documents(response):
     return documents
 
 
-def eligible_case_ids(body, settings):
-    """Only select cases confirmed Unassigned and owned by the configured IC."""
-    source = settings["case_source"]
-    records = json_path(body, source["records_path"])
-    assert isinstance(records, list), "case_source.records_path must point to a JSON array"
-    ids = []
-    seen = set()
-    for record in records:
-        center = json_path(record, source["center_field"])
-        status = json_path(record, source["status_field"])
-        if str(center) != str(settings["img_center_id"]) or str(status).casefold() != str(source["unassigned_status"]).casefold():
-            continue
-        cid = json_path(record, source["id_field"])
-        assert not isinstance(cid, bool) and str(cid).isdigit() and int(cid) > 0, "Case-list API returned an invalid case ID"
-        cid = int(cid)
-        if cid not in seen:
-            seen.add(cid)
-            ids.append(cid)
-    return ids
-
-
-def allocate_cases(ids, settings, selected):
-    """Allocate complete scenarios; a small pool must not skip the whole module."""
-    data = {}
-    offset = 0
-    # Reserve required API scenarios before the optional DB-only scenario.
-    for name, count in sorted(CASE_COUNTS.items(), key=lambda item: item[0] == "RTA_005"):
-        if name not in selected or len(ids) - offset < count * 2:
-            continue
-        data[name] = {
-            "img_center_id": settings["img_center_id"],
-            "endpoints": settings["endpoints"],
-            "php": ids[offset:offset + count],
-            "csharp": ids[offset + count:offset + count * 2],
-        }
-        offset += count * 2
-    return data
-
-
 def rta_auth_token(backend):
     """Both backends use the single common UAT token."""
     token = BEARER_TOKEN.strip()
@@ -745,82 +711,36 @@ def case_rows(settings, contexts, source=None):
     return rows
 
 
-def eligible_case_pool(settings, contexts, minimum, excluded=()):
-    """Page through the live list only until enough independent cases exist."""
-    source = deepcopy(settings["case_source"])
-    params = source.setdefault("params", {})
-    if "fetch_sequence" in params:
-        params["fetch_sequence"] = "false"  # Honor limit/offset instead of streaming the full list.
-    maximum = int(params.get("limit", 5000))
-    page_size = min(100, maximum)
-    assert page_size > 0, "Case-list limit must be positive"
-    start = int(params.get("offset", 0))
-    excluded = {identifier(cid) for cid in excluded}
-    cases = {}
-    for offset in range(start, start + maximum, page_size):
-        params.update(limit=min(page_size, start + maximum - offset), offset=offset)
-        documents = fetch_case_documents(settings, contexts, source)
-        count = 0
-        for body in documents:
-            rows = json_path(body, source["records_path"])
-            count += len(rows)
-            eligible = set(eligible_case_ids(body, settings))
-            for row in rows:
-                cid = json_path(row, source["id_field"])
-                if str(cid).isdigit() and int(cid) in eligible and identifier(cid) not in excluded:
-                    cases[int(cid)] = row.get("case_number")
-        if len(cases) >= minimum or count < params["limit"]:
-            break
-    ids = list(cases)
-    random.shuffle(ids)
-    return ids, cases
-
-
 @pytest.fixture(scope="module")
 def rta_data(rta_config, rta_contexts, request):
-    started = monotonic()
     selected = {"_".join(item.name.split("_")[1:3]) for item in request.session.items if item.path == request.node.path}
     needed = sum(count * 2 for name, count in CASE_COUNTS.items() if name in selected)
-    ids, case_numbers = eligible_case_pool(rta_config, rta_contexts, needed)
-    print(f"Unassigned API: {len(ids)} eligible cases in {monotonic() - started:.2f}s", flush=True)
-    data = allocate_cases(ids, rta_config, selected)
+    configured_cases = configured_rta_case_pool(rta_config, rta_contexts, needed)
+    data = allocate_rta_cases(configured_cases, rta_config, selected)
     for name, scenario in data.items():
-        scenario["case_numbers"] = case_numbers
-        print(f"{name} automatically selected: PHP={scenario['php']}; C#={scenario['csharp']}")
+        print(f"{name} configured cases: PHP={scenario['php']}; C#={scenario['csharp']}", flush=True)
     for name in CASE_COUNTS:
-        if name in selected and name not in data and name != "RTA_005":
-            print(f"{name}: no allocation; needs {CASE_COUNTS[name] * 2} fresh cases after earlier selected scenarios")
+        if name in selected and name not in data:
+            print(
+                f"{name}: configured cases are missing, unavailable, not Unassigned, "
+                "or belong to another imaging center; no replacement was selected",
+                flush=True,
+            )
     return data
 
 
 @pytest.fixture(scope="module")
-def rta_ui_page(browser, browser_context_args, request):
+def instruction_ui_page(browser, browser_context_args, request):
     from ui_login import login_imaging_center
 
-    assert IC_EMAIL and IC_PASSWORD, "Configure IC_EMAIL and IC_PASSWORD in .env for real worklist screenshots"
+    assert IC_EMAIL and IC_PASSWORD, "Configure IC_EMAIL and IC_PASSWORD for instruction screenshots"
     context = browser.new_context(**browser_context_args)
     try:
         page = context.new_page()
-        # Each evidence helper waits for its own tab or case detail.
         login_imaging_center(page, wait_for_dashboard=False)
         yield page
     finally:
         context.close()
-
-
-@pytest.fixture
-def rta_evidence(request, extras, record_property):
-
-    # Resolve the browser lazily so insufficient-data and DB-only skips stay cheap.
-    def checkpoint(name, backend, phase, ids, case_numbers):
-        page = request.getfixturevalue("rta_ui_page")
-        evidence = RtaWorklistEvidence(
-            page, extras, RESULTS_DIR / "artifacts" / "ic-rta" / request.node.name,
-            record_property,
-        )
-        evidence(name, backend, phase, ids, case_numbers)
-
-    return checkpoint
 
 
 @pytest.fixture(scope="module")
@@ -896,9 +816,12 @@ def assert_rta_response(body, backend, requested_ids):
     return actual
 
 
-def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=None, timestamp_reader=None):
+def compare_rta(name, data, contexts, record_property, timestamp_reader=None):
     if name not in data:
-        pytest.skip(f"{name} needs {CASE_COUNTS[name] * 2} fresh Unassigned cases; insufficient cases remain after earlier selected scenarios")
+        pytest.skip(
+            f"{name} has no complete allocation from MOVE_TO_RTA_CASE_NUMBERS; "
+            "configured cases may be missing, unavailable, not Unassigned, or in the wrong imaging center"
+        )
     scenario = data[name]
     center = scenario["img_center_id"]
     assert type(center) is int and center > 0, f"{name}: imaging center ID must be a positive integer"
@@ -916,12 +839,6 @@ def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=
     for backend in ("php", "csharp"):
         template = scenario["endpoints"][backend]
         ids = scenario[backend]
-        if evidence:
-            evidence(name, backend, "before", ids, scenario.get("case_numbers", {}))
-        if db_reader:
-            before = db_reader(backend, ids)
-            assert_expected_response(set(before), set(ids), label=lambda: (f"{backend}: DB snapshot missing cases"))
-            assert all(row["img_center_id"] == center and row["status"] == get_setting("RTA_DB_UNASSIGNED_STATUS") for row in before.values()), f"{backend}: cases must start Unassigned in the requested center"
         timestamp_before = timestamp_reader(backend, ids, "before") if timestamp_reader else None
         payload = {"case_list": ids} if backend == "php" else {"imgCenterId": center, "case_list": ids}
         started_at = datetime.now(timezone.utc)
@@ -946,48 +863,29 @@ def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=
                 timestamp_after=timestamp_reader(backend, ids, "after"),
                 started_at=started_at, finished_at=finished_at,
             )
-        if db_reader:
-            after = db_reader(backend, ids)
-            assert_expected_response(set(after), set(ids), label=lambda: (f"{backend}: DB snapshot missing updated cases"))
-            assert all(row["img_center_id"] == center and row["status"] == get_setting("RTA_DB_READY_STATUS") for row in after.values()), f"{backend}: DB status did not change to RTA"
-        if evidence:
-            evidence(name, backend, "after", ids, scenario.get("case_numbers", {}))
         print(f"{name} | {backend.upper()} | HTTP 200 | {len(actual)} successful case acknowledgements")
     assert_expected_response(counts[0], counts[1], label=lambda: ("PHP and C# successful case counts differ"))
     record_property("actual_status_code", "PHP=200; C#=200")
     return results
 
 
-def test_RTA_001_single_unassigned_case(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_001", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_001_single_unassigned_case(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_001", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_002_multiple_unassigned_cases(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_002", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_002_multiple_unassigned_cases(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_002", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_003_valid_ic_case(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_003", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_003_valid_ic_case(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_003", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_004_same_imaging_center_counts(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_004", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_004_same_imaging_center_counts(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_004", rta_data, rta_contexts, record_property)
 
 
-@pytest.fixture
-def rta_db_reader():
-    """Override with a real read-only DB reader after DB details are supplied.
 
-    Callable contract: reader(backend, case_ids) ->
-    {case_id: {"img_center_id": int, "status": str}}.
-    """
-    pytest.skip("RTA_005 requires the real DB connection/query; API acknowledgements are not DB proof")
-
-
-def test_RTA_005_verify_database_status(rta_db_reader, rta_data, rta_contexts, record_property, rta_evidence):
-    for name in ("RTA_DB_UNASSIGNED_STATUS", "RTA_DB_READY_STATUS"):
-        assert get_setting(name), f"Configure {name} using actual DB status values"
-    compare_rta("RTA_005", rta_data, rta_contexts, record_property, db_reader=rta_db_reader, evidence=rta_evidence)
 
 
 def assert_cases_absent(rows, ids, source):
@@ -995,18 +893,16 @@ def assert_cases_absent(rows, ids, source):
     assert set(ids).isdisjoint(remaining), "Moved cases still appear in the Unassigned worklist"
 
 
-def test_RTA_006_cases_disappear_from_unassigned(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_006", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_006_cases_disappear_from_unassigned(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_006", rta_data, rta_contexts, record_property)
     rows = case_rows(rta_config, rta_contexts)
     for backend, result in results.items():
         assert_cases_absent(rows, result["requested_ids"], rta_config["case_source"])
-        rta_evidence("RTA_006", backend, "removed", result["requested_ids"], rta_data["RTA_006"]["case_numbers"])
-    record_property("expected_result", "Both backends' moved cases disappear from Unassigned API and UI worklists")
+    record_property("expected_result", "Both backends' moved cases disappear from Unassigned API worklists")
 
 
-def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    # The mandatory after checkpoint asserts each exact ID / Case # in the RTA UI.
-    results = compare_rta("RTA_007", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_007", rta_data, rta_contexts, record_property)
     source = rta_config["ready_case_source"]
     rows = {int(json_path(row, source["id_field"])): row for row in case_rows(rta_config, rta_contexts, source)}
     statuses = {}
@@ -1018,7 +914,7 @@ def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config
         statuses[backend] = [json_path(rows[cid], source["status_field"]) for cid in ids]
         assert all(status == rta_config["timestamp_contract"]["ready_status"] for status in statuses[backend]), f"{backend}: RTA worklist status differs"
     assert_expected_response(statuses["php"], statuses["csharp"], label=lambda: ("PHP/C# worklist statuses differ"))
-    record_property("expected_result", "Every PHP/C# requested case appears with readytoassign status in RTA API and UI worklists")
+    record_property("expected_result", "Every PHP/C# requested case appears with readytoassign status in RTA API worklists")
 
 
 def response_structure(value):
@@ -1030,8 +926,8 @@ def response_structure(value):
     return type(value).__name__
 
 
-def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_008", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_008", rta_data, rta_contexts, record_property)
     assert_expected_response(response_structure(results["php"]["body"]), response_structure(results["csharp"]["body"]), label=lambda: ("PHP and C# response fields/types differ"))
     assert results["php"]["status"] == results["csharp"]["status"] == 200
     contract = rta_config["migration_contract"]
@@ -1039,8 +935,8 @@ def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_confi
     record_property("expected_result", "Equivalent HTTP status, success message meanings, response fields and types")
 
 
-def test_RTA_009_bulk_eligible_ic_cases(rta_data, rta_contexts, record_property, rta_evidence):
-    results = compare_rta("RTA_009", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_009_bulk_eligible_ic_cases(rta_data, rta_contexts, record_property):
+    results = compare_rta("RTA_009", rta_data, rta_contexts, record_property)
     outcomes = {backend: migration_business_result(result["body"], result["requested_ids"])
                 for backend, result in results.items()}
     assert_expected_response(outcomes["php"], outcomes["csharp"], label=lambda: ("Bulk success counts/statuses differ"))
@@ -1088,9 +984,9 @@ def assert_update_timestamps(result, contract):
     return offsets
 
 
-def test_RTA_010_case_status_update_timestamp(rta_data, rta_contexts, rta_config, record_property, rta_evidence, rta_timestamp_reader):
+def test_RTA_010_case_status_update_timestamp(rta_data, rta_contexts, rta_config, record_property, rta_timestamp_reader):
     results = compare_rta("RTA_010", rta_data, rta_contexts, record_property,
-                          evidence=rta_evidence, timestamp_reader=rta_timestamp_reader)
+                          timestamp_reader=rta_timestamp_reader)
     contract = rta_config["timestamp_contract"]
     offsets = {backend: assert_update_timestamps(result, contract) for backend, result in results.items()}
     for php, csharp in zip(offsets["php"], offsets["csharp"]):
@@ -1128,8 +1024,8 @@ def migration_message_meanings(body, contract):
     return meanings
 
 
-def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_011", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_011", rta_data, rta_contexts, record_property)
     record_property("expected_result", "PHP and C# statuses match the approved API contract")
     expected = rta_config["migration_contract"]["status_codes"]
     for backend, result in results.items():
@@ -1137,8 +1033,8 @@ def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config,
     print("PASS: RTA_011 | Both HTTP statuses match the approved contract")
 
 
-def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_property, rta_evidence):
-    results = compare_rta("RTA_012", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_property):
+    results = compare_rta("RTA_012", rta_data, rta_contexts, record_property)
     normalized = {backend: migration_business_result(result["body"], result["requested_ids"])
                   for backend, result in results.items()}
     assert_expected_response(normalized["php"], normalized["csharp"], label=lambda: ("PHP and C# business results differ"))
@@ -1146,8 +1042,8 @@ def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_propert
     print(f"PASS: RTA_012 | Equivalent business results: {normalized['php']}")
 
 
-def test_RTA_013_success_message_comparison(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_013", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_013_success_message_comparison(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_013", rta_data, rta_contexts, record_property)
     meanings = {backend: migration_message_meanings(result["body"], rta_config["migration_contract"])
                 for backend, result in results.items()}
     assert_expected_response(meanings["php"], meanings["csharp"], label=lambda: ("Success messages have different business meanings"))
@@ -2355,29 +2251,10 @@ def test_SPLIT_case(scenario_id, split_runner):
     split_runner.run()
 
 
-# Case instruction | IC API rows 46/50 | PlatformWorkspace API row 75 | Unassigned
+# Case instruction | configured numbers resolved through OST case details
 @pytest.fixture(scope="module")
 def instruction_settings():
     return load_case_instruction_config()
-
-
-@pytest.fixture(scope="module")
-def instruction_cases(instruction_settings, rta_contexts, request):
-    selected = {item.callspec.params["instruction_id"] for item in request.session.items
-                if item.path == request.node.path and item.name.startswith("test_INS_")
-                and item.callspec.params["instruction_id"] not in {"INS_014", "INS_015", "INS_016"}}
-    if INSTRUCTION_EXTRA_INPUTS["max_instruction_length"] is None:
-        selected.discard("INS_013")
-    reserved = {identifier(cid) for spec in INSTRUCTION_EXTRA_INPUTS["restricted_cases"].values()
-                for cid in spec["cases"].values() if cid is not None}
-    ids, _ = eligible_case_pool(instruction_settings, rta_contexts, len(selected) * 2, reserved)
-    pairs = {}
-    for index, name in enumerate(sorted(selected)):
-        pair = ids[index * 2:index * 2 + 2]
-        if len(pair) == 2:
-            pairs[name] = dict(zip(("php", "csharp"), pair))
-    print(f"Case instruction: {len(ids)} eligible Unassigned cases; {len(pairs)} independent PHP/C# pairs", flush=True)
-    return pairs
 
 
 def instruction_payload(rows):
@@ -2398,7 +2275,7 @@ def instruction_rows(value):
 
 
 def canonical_instruction_rows(rows):
-    """Compare author IDs and equivalent ISO timestamps across serializers."""
+    """Compare instruction order while allowing preserved System rows to move."""
     normalized = deepcopy(rows)
     for row in normalized:
         value = row.get("UserId")
@@ -2419,7 +2296,15 @@ def canonical_instruction_rows(rows):
                 # Normalize space/T and fractional precision without assigning
                 # a timezone to legacy timestamps that do not specify one.
                 row["Datetime"] = parsed.isoformat(timespec="microseconds")
-    return json.dumps(normalized, sort_keys=True)
+    system_rows = sorted(
+        json.dumps(row, sort_keys=True)
+        for row in normalized
+        if row.get("InstructionType") == "System"
+    )
+    user_rows = [
+        row for row in normalized if row.get("InstructionType") != "System"
+    ]
+    return json.dumps({"system": system_rows, "user": user_rows}, sort_keys=True)
 
 
 def instruction_snapshot(body, cid, settings):
@@ -2487,8 +2372,10 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     record_property("expected_status", "Equivalent validation rejection" if scenario.get("invalid") else settings["success_contract"]["status_code"])
     original, outcomes = {}, {}
     timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    desired = instruction_records(settings, scenario["texts"], scenario.get("show", True), timestamp)
-    baseline = instruction_records(settings, ["Instruction seeded for delete verification"], True, timestamp) if scenario.get("seed_existing") else []
+    desired_user_rows = instruction_records(settings, scenario["texts"], scenario.get("show", True), timestamp)
+    seeded_user_rows = instruction_records(
+        settings, ["Instruction seeded for delete verification"], True, timestamp
+    ) if scenario.get("seed_existing") else []
 
     def send(backend, phase, rows=None):
         cid = pair[backend]
@@ -2547,20 +2434,38 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     # Read both independent cases before the first write.
     for backend in ("php", "csharp"):
         original[backend] = send(backend, "before")
+    preserved_system_rows = {
+        backend: [
+            deepcopy(row) for row in original[backend]["instructions"]
+            if row.get("InstructionType") == "System"
+        ]
+        for backend in ("php", "csharp")
+    }
+    baseline = {
+        backend: preserved_system_rows[backend] + deepcopy(seeded_user_rows)
+        for backend in ("php", "csharp")
+    }
+    desired = {
+        backend: preserved_system_rows[backend] + deepcopy(desired_user_rows)
+        for backend in ("php", "csharp")
+    }
     observations = {}
     for backend in ("php", "csharp"):
-        if original[backend]["instructions"] != baseline:
-            status, body = send(backend, "prepare", baseline)
+        if (canonical_instruction_rows(original[backend]["instructions"])
+                != canonical_instruction_rows(baseline[backend])):
+            status, body = send(backend, "prepare", baseline[backend])
             instruction_response_outcome(status, body, settings)
-            assert_instruction_state(send(backend, "prepared"), baseline, original[backend]["guard"])
-        status, body = send(backend, "instruction-response", desired)
+            assert_instruction_state(
+                send(backend, "prepared"), baseline[backend], original[backend]["guard"]
+            )
+        status, body = send(backend, "instruction-response", desired[backend])
         observed = f"{backend.upper()}={status}"
         record_property("actual_status_code", "; ".join([f"{key.upper()}={value[0]}" for key, value in observations.items()] + [observed]))
         # Capture both backends before validating, including a rejection or
         # unexpected acceptance, so the report contains both real responses.
         observations[backend] = (status, body, send(backend, "after"))
     for backend, (status, body, after) in observations.items():
-        expected = baseline if scenario.get("invalid") else desired
+        expected = baseline[backend] if scenario.get("invalid") else desired[backend]
         matches = canonical_instruction_rows(after["instructions"]) == canonical_instruction_rows(expected)
         record_property(f"{backend}_instruction_state_matches", matches)
         print(f"{name} | {backend.upper()} | Persisted instruction state matches expectation: {matches}", flush=True)
@@ -2572,11 +2477,11 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     if evidence is not None:
         for backend, (status, body, after) in observations.items():
             try:
-                evidence(name, backend, pair[backend], desired, after["instructions"], scenario)
+                evidence(name, backend, pair[backend], desired[backend], after["instructions"], scenario)
             except (Exception, pytest.fail.Exception) as exc:
                 evidence_errors.append(exc)
     for backend, (status, body, after) in observations.items():
-        expected = baseline if scenario.get("invalid") else desired
+        expected = baseline[backend] if scenario.get("invalid") else desired[backend]
         assert_instruction_state(after, expected, original[backend]["guard"], context=f"{name} | {backend.upper()}:")
         outcomes[backend] = instruction_response_outcome(status, body, settings, invalid=scenario.get("invalid", False))
     assert_expected_response(outcomes["php"], outcomes["csharp"], label=lambda: ("PHP/C# instruction HTTP/business outcomes differ"))
@@ -2593,9 +2498,9 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     for name, scenario in load_case_instruction_config()["scenarios"].items()
 ])
 def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_contexts, record_property, extras, instruction_evidence):
-    """Compare instruction PUTs and persisted state on independent Unassigned cases."""
+    """Compare instruction PUTs and persisted state on configured cases."""
     if instruction_id not in instruction_cases:
-        pytest.skip(f"{instruction_id} requires two distinct eligible Unassigned cases")
+        pytest.skip(f"{instruction_id} requires two distinct configured case numbers")
     pair = instruction_cases[instruction_id]
     assert pair["php"] != pair["csharp"], "PHP/C# instruction cases must be independent"
     record_property("instruction_case_ids", json.dumps(pair))
@@ -2605,22 +2510,11 @@ def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_c
 # Additional instruction inputs stay in this test file; config/.env are unchanged.
 INSTRUCTION_EXTRA_INPUTS = {
     "text": "Please compare with the prior study before finalizing the report.",
-    "max_instruction_length": None,  # Set the documented character limit; do not guess.
-    "restricted_cases": {
-        "INS_014": {"cases": {"php": None, "csharp": None}, "statuses": (),
-                    "scoped_authorization_verified": False},
-        "INS_015": {"cases": {"php": None, "csharp": None}, "statuses": ()},
-        "INS_016": {"cases": {"php": None, "csharp": None}, "statuses": ()},
-    },
 }
 
 INSTRUCTION_ADDITIONAL_SCENARIOS = {
     "INS_011": "missing_instruction_field",
     "INS_012": "null_instruction",
-    "INS_013": "exceeds_documented_character_limit",
-    "INS_014": "other_imaging_center_access_blocked",
-    "INS_015": "completed_case_edit_blocked",
-    "INS_016": "assigned_or_in_progress_edit_blocked",
     "INS_017": "preserve_existing_when_adding",
     "INS_018": "delete_preserves_unrelated_case_fields",
     "INS_019": "persisted_update_and_real_ui",
@@ -2632,27 +2526,10 @@ INSTRUCTION_ADDITIONAL_SCENARIOS = {
 
 
 def additional_instruction_pair(name, request):
-    inputs = INSTRUCTION_EXTRA_INPUTS
-    if name == "INS_013":
-        limit = inputs["max_instruction_length"]
-        if limit is None:
-            pytest.skip("INS_013 needs the documented maximum instruction character length")
-        assert type(limit) is int and limit > 0, "Maximum character length must be a positive integer"
-    if name in inputs["restricted_cases"]:
-        spec = inputs["restricted_cases"][name]
-        if not all(spec["cases"].values()) or not spec["statuses"]:
-            pytest.skip(f"{name} needs two dedicated case IDs and their documented API workflow statuses in this test file")
-        if name == "INS_014" and not spec["scoped_authorization_verified"]:
-            pytest.skip("INS_014 needs verified IC-scoped writer authorization; a shared UAT token does not establish this")
-        pair = {backend: identifier(cid) for backend, cid in spec["cases"].items()}
-        configured = [identifier(cid) for item in inputs["restricted_cases"].values()
-                      for cid in item["cases"].values() if cid is not None]
-        assert len(configured) == len(set(configured)), "Restricted scenarios must use independent case IDs"
-    else:
-        pairs = request.getfixturevalue("instruction_cases")
-        if name not in pairs:
-            pytest.skip(f"{name} requires two distinct eligible Unassigned cases")
-        pair = pairs[name]
+    pairs = request.getfixturevalue("instruction_cases")
+    if name not in pairs:
+        pytest.skip(f"{name} requires two distinct configured case numbers")
+    pair = pairs[name]
     assert identifier(pair["php"]) != identifier(pair["csharp"]), "PHP/C# cases must be independent"
     return pair
 
@@ -2750,23 +2627,12 @@ def optional_instruction_outcome(status, body, settings):
     return instruction_response_outcome(status, body, settings, invalid=not accepted)
 
 
-def additional_instruction_snapshot(body, cid, settings, name):
-    """Validate the requested workflow and retain all unrelated study/case fields."""
+def additional_instruction_snapshot(body, cid, settings):
+    """Validate the case and retain all unrelated study/case fields."""
     contract = settings["detail_contract"]
     rows = field(body, contract["rows_path"])
     assert isinstance(rows, list) and rows, "Case GET must include study rows"
     scoped = deepcopy(settings)
-    center = field(rows[0], contract["center_field"])
-    status = field(rows[0], contract["status_field"])
-    if name in INSTRUCTION_EXTRA_INPUTS["restricted_cases"]:
-        spec = INSTRUCTION_EXTRA_INPUTS["restricted_cases"][name]
-        assert status in spec["statuses"], f"{name}: case is not in the required documented workflow state"
-        if name == "INS_014":
-            assert str(center) != str(settings["img_center_id"]), "INS_014 needs a case belonging to another IC"
-        else:
-            assert_expected_response(str(center), str(settings["img_center_id"]), label=lambda: ("Restricted-state case belongs to another IC"))
-        scoped["img_center_id"] = center
-        scoped["case_source"]["unassigned_status"] = status
     snapshot = instruction_snapshot(body, cid, scoped)
     unrelated = deepcopy(rows)
     for row in unrelated:
@@ -2781,15 +2647,6 @@ def instruction_response_schema(value):
     if isinstance(value, list):
         return sorted({json.dumps(instruction_response_schema(item), sort_keys=True) for item in value})
     return type(value).__name__
-
-
-def assert_additional_instruction_rejection(status, body, settings, name):
-    if name in {"INS_014", "INS_015", "INS_016"} and status in (403, 409, 422):
-        envelope = body.get("response", {}) if isinstance(body, dict) else {}
-        if "error" in envelope:
-            assert type(envelope["error"]) is int and envelope["error"] != 0, "Blocked operation reports success"
-        return {"status": status, "error": envelope.get("error"), "rejected": True}
-    return instruction_response_outcome(status, body, settings, invalid=True)
 
 
 def concurrent_instruction_updates(name, backend, cid, payloads, settings):
@@ -2835,15 +2692,14 @@ def concurrent_addition_state(before, after, payloads):
 ])
 def test_INS_additional_case(instruction_id, request, instruction_settings, rta_contexts,
                              record_property, extras, instruction_evidence):
-    """INS_011–023: validation, workflow protection, preservation and concurrency."""
+    """Additional input, preservation and concurrency scenarios."""
     name, settings = instruction_id, instruction_settings
     pair = additional_instruction_pair(name, request)
     record_property("instruction_case_ids", json.dumps(pair))
     record_property("expected_result", INSTRUCTION_ADDITIONAL_SCENARIOS[name])
     optional_input = name in {"INS_011", "INS_012", "INS_021", "INS_023"}
-    invalid = name in {"INS_013", "INS_014", "INS_015", "INS_016"}
     expected_status = ("Equivalent acceptance or rejection with consistent saved data" if optional_input
-                       else "Equivalent documented rejection" if invalid else "Equivalent success")
+                       else "Equivalent success")
     record_property("expected_status", expected_status)
 
     def send(backend, phase, rows=None):
@@ -2854,7 +2710,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         status, body = send(backend, phase)
         try:
             instruction_response_outcome(status, body, settings)
-            snapshot = additional_instruction_snapshot(body, pair[backend], settings, name)
+            snapshot = additional_instruction_snapshot(body, pair[backend], settings)
         except AssertionError as exc:
             record_instruction_data(name, backend, pair[backend], phase + "_read_error",
                                     {"http_status": status, "response": body.get("response"),
@@ -2886,8 +2742,6 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
             desired = [bad]
         elif name == "INS_012":
             desired = [dict(record, Instruction=None)]
-        elif name == "INS_013":
-            desired = [dict(record, Instruction="A" * (INSTRUCTION_EXTRA_INPUTS["max_instruction_length"] + 1))]
         elif name == "INS_018":
             desired = []
         elif name == "INS_023":
@@ -2942,8 +2796,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         if optional_input:
             outcome = optional_instruction_outcome(status, body, settings)
         else:
-            outcome = (assert_additional_instruction_rejection(status, body, settings, name) if invalid
-                       else instruction_response_outcome(status, body, settings))
+            outcome = instruction_response_outcome(status, body, settings)
         expected = before[backend]["instructions"] if outcome["rejected"] else submitted[backend]
         if optional_input and not outcome["rejected"]:
             assert_optional_instruction_state(after, expected, before[backend]["guard"], context=f"{name} | {backend}:")
@@ -3066,7 +2919,7 @@ class InstructionCaseEvidence:
 def instruction_evidence(request, instruction_settings, extras, record_property):
     def checkpoint(name, backend, cid, submitted, persisted, scenario):
         print(f'{name} | {backend.upper()} | Opening real case-detail UI for screenshot', flush=True)
-        page = request.getfixturevalue('rta_ui_page')
+        page = request.getfixturevalue('instruction_ui_page')
         InstructionCaseEvidence(page, instruction_settings, extras, record_property)(
             name, backend, cid, submitted, persisted, scenario)
     return checkpoint

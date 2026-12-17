@@ -5,6 +5,12 @@ import re
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -383,7 +389,7 @@ def normalized_response_fields(body):
 
 def completed_case_rows(api, case_number=None):
     if not COMPLETED_DASHBOARD_USER_ID.isdigit():
-        pytest.fail("ADDENDUM_REQUEST_DASHBOARD_USER_ID must be numeric")
+        require_test_data(False, "ADDENDUM_REQUEST_DASHBOARD_USER_ID must be numeric")
     params = dict(COMPLETED_CASE_QUERY)
     if case_number is not None:
         params["case_number"] = str(case_number)
@@ -427,20 +433,19 @@ def completed_case_ids(api):
 
 
 def configured_case_numbers(use_case):
+    require_test_data(isinstance(ADDENDUM_REQUEST_CASE_NUMBERS, dict), "ADDENDUM_REQUEST_CASE_NUMBERS must be a scenario-to-case mapping in ic_config.json")
     values = ADDENDUM_REQUEST_CASE_NUMBERS.get(use_case)
     if not isinstance(values, dict):
-        pytest.fail(f"Configure ADDENDUM_REQUEST_CASE_NUMBERS[{use_case!r}] in ic_config.json")
+        require_test_data(False, f"Configure ADDENDUM_REQUEST_CASE_NUMBERS[{use_case!r}] in ic_config.json")
     selected = {}
     for backend in ("php", "csharp"):
         raw_number = str(values.get(backend, "")).strip()
         if not raw_number.isdigit() or int(raw_number) <= 0:
-            pytest.fail(
-                f"Configure a positive {backend} case number in "
-                f"ADDENDUM_REQUEST_CASE_NUMBERS[{use_case!r}] in ic_config.json"
-            )
+            require_test_data(False, f"Configure a positive {backend} case number in "
+                f"ADDENDUM_REQUEST_CASE_NUMBERS[{use_case!r}] in ic_config.json")
         selected[backend] = int(raw_number)
     if selected["php"] == selected["csharp"]:
-        pytest.fail(f"{use_case} requires distinct PHP and C# case numbers")
+        require_test_data(False, f"{use_case} requires distinct PHP and C# case numbers")
     return selected
 
 
@@ -456,6 +461,7 @@ def resolve_completed_case(api, case_number):
         for row in matches
         if str(row.get("case_id", row.get("caseId", "")) or "").isdigit()
     }
+    require_test_data(case_ids, f"Configured case {case_number} is not in the Completed dashboard for user {COMPLETED_DASHBOARD_USER_ID} (ADDENDUM_REQUEST_CASE_NUMBERS)")
     if len(case_ids) != 1:
         pytest.fail(
             f"Completed dashboard must resolve case number {case_number} to "
@@ -471,13 +477,14 @@ def select_case_ids(api, use_case):
         selected_id, _ = resolve_completed_case(api, case_number)
         selected[backend] = selected_id
         detail = detail_body(api, backend, selected_id)
-        assert_completed_case(detail, backend, selected_id)
-        assert not has_existing_addendum_request(detail), (
+        assert_completed_case(detail, backend, selected_id, preflight=True)
+        require_test_data(
+            not has_existing_addendum_request(detail),
             f"Configured {backend.upper()} case {selected_id} already has an "
-            f"addendum request for {use_case}"
+            f"addendum request for {use_case}",
         )
     if selected["php"] == selected["csharp"]:
-        pytest.fail(f"{use_case} case numbers resolved to the same PHP/C# case ID")
+        require_test_data(False, f"{use_case} needs distinct PHP/C# cases; configured numbers resolved to the same case ID")
     return selected
 
 
@@ -489,13 +496,14 @@ def select_unrelated_case_ids(api, used_case_ids):
         selected[backend] = selected_id
         rows[backend] = row
     if set(selected.values()) & set(used_case_ids):
-        pytest.fail("ADD_014 unrelated case IDs must differ from selected request case IDs")
+        require_test_data(False, "ADD_014 unrelated case IDs must differ from selected request case IDs")
     if selected["php"] == selected["csharp"]:
-        pytest.fail("ADD_014 unrelated case numbers must resolve to distinct case IDs")
+        require_test_data(False, "ADD_014 unrelated case numbers must resolve to distinct case IDs")
     for backend, row in rows.items():
-        assert not has_addendum_dashboard_tag(row), (
+        require_test_data(
+            not has_addendum_dashboard_tag(row),
             f"Configured {backend.upper()} unrelated case {selected[backend]} already "
-            "has an addendum dashboard tag"
+            "has an addendum dashboard tag",
         )
     return selected
 
@@ -538,7 +546,7 @@ def detail_body(api, backend, selected_case_id):
     return body
 
 
-def assert_completed_case(detail, backend, selected_case_id):
+def assert_completed_case(detail, backend, selected_case_id, preflight=False):
     statuses = [
         str(value).strip().casefold()
         for record in walk_dicts(detail)
@@ -547,6 +555,9 @@ def assert_completed_case(detail, backend, selected_case_id):
         and isinstance(value, (str, int))
         and str(value).strip()
     ]
+    assert statuses, f"{backend.upper()} case {selected_case_id}: API response is missing case status"
+    if preflight:
+        require_test_data("completed" in statuses, f"{backend.upper()} configured case {selected_case_id} needs Completed status; current statuses: {statuses}")
     assert "completed" in statuses, (
         f"{backend.upper()} case {selected_case_id} must be Completed; "
         f"found statuses {statuses}"
@@ -675,17 +686,14 @@ def saved_request_snapshot(detail):
 def addendum_request_results(addendum_request_api):
     case_ids = select_case_ids(addendum_request_api, "ADD_001")
     if not REQUEST_TYPE.strip() or not REQUEST_REASON.strip():
-        pytest.fail("Addendum request type and reason must not be empty")
+        require_test_data(False, "Addendum request type and reason must not be empty")
     if not HOST or not RAD_ID.isdigit() or int(RAD_ID) <= 0:
-        pytest.fail("Addendum request host and radiologist ID must be valid")
+        require_test_data(False, "Addendum request host and radiologist ID must be valid")
 
     for backend, selected_case_id in case_ids.items():
         detail = detail_body(addendum_request_api, backend, selected_case_id)
-        assert_completed_case(detail, backend, selected_case_id)
-        assert not has_existing_addendum_request(detail), (
-            f"{backend.upper()} case {selected_case_id} already has an "
-            "addendum request"
-        )
+        assert_completed_case(detail, backend, selected_case_id, preflight=True)
+        require_test_data(not has_existing_addendum_request(detail), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
 
     return {
         "case_ids": case_ids,
@@ -813,11 +821,8 @@ def test_ADD_006_duplicate_request(addendum_request_api, record_property):
     outcomes = {}
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert_completed_case(before, backend, selected_case_id)
-        assert not has_existing_addendum_request(before), (
-            f"{backend.upper()} case {selected_case_id} already has an "
-            "addendum request"
-        )
+        assert_completed_case(before, backend, selected_case_id, preflight=True)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
 
         first = submit_request(addendum_request_api, backend, selected_case_id)
         assert_success(first, backend)
@@ -871,13 +876,9 @@ def test_ADD_006_duplicate_request(addendum_request_api, record_property):
 
 
 def test_ADD_007_nonexistent_case_id(addendum_request_api, record_property):
-    assert NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, (
-        "ADDENDUM_REQUEST_NONEXISTENT_CASE_ID must be a positive numeric ID"
-    )
-    assert int(NONEXISTENT_CASE_ID) not in completed_case_ids(addendum_request_api), (
-        "ADDENDUM_REQUEST_NONEXISTENT_CASE_ID appears on the Completed dashboard; "
-        "configure a confirmed nonexistent ID"
-    )
+    require_test_data(NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, "ADDENDUM_REQUEST_NONEXISTENT_CASE_ID must be a positive numeric ID")
+    require_test_data(int(NONEXISTENT_CASE_ID) not in completed_case_ids(addendum_request_api), "ADDENDUM_REQUEST_NONEXISTENT_CASE_ID appears on the Completed dashboard; "
+        "configure a confirmed nonexistent ID")
     for backend in ("php", "csharp"):
         result = submit_payload(
             addendum_request_api,
@@ -899,7 +900,7 @@ def test_ADD_008_missing_case_id(addendum_request_api):
     case_ids = select_case_ids(addendum_request_api, "ADD_008_010_012")
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert not has_existing_addendum_request(before)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
         result = submit_payload(
             addendum_request_api,
             backend,
@@ -917,7 +918,7 @@ def test_ADD_009_missing_request_reason(addendum_request_api):
     case_ids = select_case_ids(addendum_request_api, "ADD_008_010_012")
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert not has_existing_addendum_request(before)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
         result = submit_payload(
             addendum_request_api,
             backend,
@@ -941,7 +942,7 @@ def test_ADD_010_invalid_radiologist_id(addendum_request_api):
     case_ids = select_case_ids(addendum_request_api, "ADD_008_010_012")
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert not has_existing_addendum_request(before)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
         result = submit_payload(
             addendum_request_api,
             backend,
@@ -967,7 +968,7 @@ def test_ADD_011_unsupported_request_type(addendum_request_api, record_property)
     outcomes = {}
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert not has_existing_addendum_request(before)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
         result = submit_payload(
             addendum_request_api,
             backend,
@@ -1004,7 +1005,7 @@ def test_ADD_012_missing_authentication(
     case_ids = select_case_ids(addendum_request_api, "ADD_008_010_012")
     for backend, selected_case_id in case_ids.items():
         before = detail_body(addendum_request_api, backend, selected_case_id)
-        assert not has_existing_addendum_request(before)
+        require_test_data(not has_existing_addendum_request(before), f"Configured {backend.upper()} case {selected_case_id} already has an addendum request")
         result = submit_request(
             unauthenticated_addendum_request_api,
             backend,

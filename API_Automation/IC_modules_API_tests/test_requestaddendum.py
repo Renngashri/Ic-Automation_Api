@@ -375,11 +375,16 @@ def normalized_response_fields(body):
         "traceid", "createdat", "updatedat", "timestamp",
     }
     if isinstance(body, dict):
-        return {
-            compact_key(key): normalized_response_fields(value)
-            for key, value in body.items()
-            if compact_key(key) not in ignored
-        }
+        normalized = {}
+        for key, value in body.items():
+            field = compact_key(key)
+            if field in ignored:
+                continue
+            if field == "content" and isinstance(value, (dict, list)) and not value:
+                normalized[field] = []
+            else:
+                normalized[field] = normalized_response_fields(value)
+        return normalized
     if isinstance(body, list):
         return [normalized_response_fields(value) for value in body]
     if isinstance(body, str):

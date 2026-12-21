@@ -1,7 +1,7 @@
 # IC Modules — Setup and Test Execution
 
 This standalone pytest suite compares DocPanel IC PHP/C# APIs and checks related
-browser workflows: login, Move to RTA, Split Case, case instructions, study
+browser workflows: login, Move to RTA, case instructions, study
 information, case details, worklist counts/search, document opening and dashboard
 settings. Each suite keeps its Python tests, configuration and inputs directly in
 its suite folder. ORM/ORU offline regression tests and fixtures are directly in
@@ -143,7 +143,7 @@ LOGIN_GATEWAY_AUTH_TOKEN=your-auth0-gateway-token
 embedded credentials. `BEARER_TOKEN` is shared by the IC API scenarios, Analytics and ORM/ORU workflows;
 `IC_EMAIL` and `IC_PASSWORD` are used by password login and browser tests.
 The two `LOGIN_*` tokens are for their separate Auth0 scenarios. Additional
-`AUTH0_*`, `LOGIN_*` and `SPLIT_*` settings depend on the selected scenarios;
+`AUTH0_*` and `LOGIN_*` settings depend on the selected scenarios;
 see the module notes below and the setting names in `IC_modules_API_tests/input_data.py`.
 
 Set imaging-center/user IDs, case/study IDs, payloads and selection rules in
@@ -175,21 +175,22 @@ suitable test accounts and data before running those scenarios.
 
 ### Run the complete suite
 
-```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts
-```
-
-For terminal progress and shorter failure messages:
+Use the wrapper for terminal progress and concise failure summaries:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts -v -s --tb=short
+../script/run_ic_modules_api.sh
 ```
+
+The wrapper enables verbose terminal progress and concise failure summaries.
 
 ### Run one test file
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v -s --tb=short
+../script/run_ic_modules_api.sh test_total_rows.py
 ```
+
+The wrapper accepts a test filename (not a path). Set any required case-number
+inputs in `IC_modules_API_tests/ic_config.json` before running the tests.
 
 ### Analytics API tests
 
@@ -607,9 +608,7 @@ The module compares PHP and C# body-part names, IDs, counts, response structure,
 duplicate IDs, ordering, and repeated-request consistency, and checks missing
 and invalid authentication plus rejection of unsupported POST requests.
 Repeated names are allowed because entries may represent combinations.
-BP_008 is skipped when the configured APIs have body parts; an empty-data
-environment is needed to exercise that case. BP_014 re-requests both APIs and
-verifies their data remains consistent.
+BP_014 re-requests both APIs and verifies their data remains consistent.
 
 ### Read-type API scenarios
 
@@ -649,7 +648,7 @@ roles with `READ_TYPE_INVALID_PHP_USER_ROLE` or
 | --- | --- |
 | Login API | `IC_modules_API_tests/test_login_api.py` |
 | Move to RTA | `IC_modules_API_tests/test_move_to_rta.py` |
-| Split Case | `IC_modules_API_tests/test_split_case.py` |
+| Split Case | `IC_modules_API_tests/test_splitcase.py` |
 | Case instructions | `IC_modules_API_tests/test_case_instructions.py` |
 | Attachments | `IC_modules_API_tests/test_documents.py` |
 | Case details and refresh | `IC_modules_API_tests/test_case_detail.py` |
@@ -671,14 +670,14 @@ Replace the file path in the command with the module you want to run.
 ```bash
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_login_api.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_move_to_rta.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_splitcase.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_case_instructions.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_documents.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
-Move to RTA is API-only: it does not open a browser, log in through the UI,
-or collect UI screenshots. Worklist checks use the list APIs.
+The Move-to-RTA tests are API-only: they do not open a browser, log in through
+the UI, or collect UI screenshots. Worklist checks use the list APIs.
 
 Move to RTA uses only `MOVE_TO_RTA_CASE_NUMBERS` from
 `IC_modules_API_tests/ic_config.json`. Set it to unique, positive case numbers
@@ -693,16 +692,14 @@ cases are not replaced; scenarios that lack their configured cases are skipped.
 No additional cases are selected from the worklist; there is no random selection,
 case reuse, or fallback.
 
+Provide all required IC test case numbers manually in
+`IC_modules_API_tests/ic_config.json`. The runner does not discover or replace
+case numbers before pytest starts.
+
 To run one named test directly:
 
 ```bash
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py::test_WR_001_refresh_unassigned_tab_count -v
-```
-
-To preview Split Case selections without issuing split POST requests:
-
-```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py --split-select-only -v -s
 ```
 
 ### Show the browser during UI tests
@@ -790,7 +787,6 @@ API_Automation/
 │   ├── ic_modules_api_support.py
 │   ├── test_login_api.py
 │   ├── test_move_to_rta.py
-│   ├── test_split_case.py
 │   ├── test_case_instructions.py
 │   ├── test_documents.py
 │   ├── test_case_detail.py
@@ -843,8 +839,7 @@ own `LOGIN_PTC_003_AUTH_TOKEN` / `LOGIN_GATEWAY_AUTH_TOKEN` (or saved sessions),
 and code exchange keeps its Auth0 code and PKCE verifier.
 
 Password API login and IC browser login both use `IC_EMAIL` / `IC_PASSWORD`.
-`SPLIT_COLLAB_EMAIL` / `SPLIT_COLLAB_PASSWORD` belong to the separate collaboration
-UI account; there is no duplicate LOGIN_PASSWORD setting.
+There is no duplicate LOGIN_PASSWORD setting.
 
 Request payload structures are defined in Python; `.env` contains no JSON payloads.
 The Auth0 exchange payload lives in test_PTC_002_auth0_token, with credential values
@@ -925,6 +920,19 @@ WL_011 verifies that a nonexistent C# case number returns no case records.
 WL_012 checks that both APIs deny requests with missing and invalid
 authentication.
 
+### Split Case API (SPLIT)
+
+`IC_modules_API_tests/test_splitcase.py` covers SPLIT_001, SPLIT_002, SPLIT_003,
+SPLIT_005, SPLIT_006, SPLIT_010, and SPLIT_011 through the C#
+`/split_cases/{case_id}` API. SPLIT_004, the collaboration-only scenario, and
+SPLIT_007–SPLIT_009, invalid-payload scenarios, are intentionally excluded.
+Configure case numbers in the matching `SPLIT_CASE_API_TESTS` entries in
+`IC_modules_API_tests/ic_config.json`. Successful scenarios resolve the case
+number through GET `/ost/case_details/{case_number}` and take StudyIds from
+GET `/case/priors/{case_id}`; SPLIT_006 needs at least two priors. SPLIT_006
+and SPLIT_011 need eligible cases. Successful splits mutate case data, so use
+fresh cases before rerunning.
+
 
 ### Dashboard settings (CLR)
 
@@ -993,8 +1001,9 @@ A JSON/base64 API response needs `base64_content_path`
 configured to the actual encoded-file field. OPEN_004 uses the existing IC browser
 login, verifies the attachment row's bound URL, clicks it, and requires a new tab
 or download with matching bytes. Set `ui.open_in_new_tab_selector` if a preview
-requires another click. Missing case attachments cause prerequisite skips; no
-files are uploaded and no case fields are modified.
+requires another click. No files are uploaded and no case fields are modified.
+The prerequisite verifies the selected case before pytest and stops without
+changing its config input if the required attachment is unavailable.
 OPEN_004 captures document bytes through Playwright routing (`route.fetch` then
 `route.fulfill` with the real upstream response) before forwarding them to the
 browser. This avoids reading a response that Chromium has evicted from inspector
@@ -1015,34 +1024,6 @@ endpoints must deny access. Set `authentication_required=False` only for an
 intentionally public endpoint, which skips that inapplicable precondition.
 The suite contains seven cases in ascending order with original IDs retained.
 OPEN_007, OPEN_009 and OPEN_010 were removed at the user's request.
-
-
-### Split Case (SPLIT)
-
-POS-17–POS-20 verify authentication success, HTTP status, response body, and
-success messages using the actual PHP/C# split responses captured by POS-01.
-They perform no separate source-case discovery or split requests. When selected
-alone, they execute POS-01 once using its configured pair and share those results.
-No dedicated `SPLIT_CASE_NUMBERS` entries are required for POS-17–POS-20.
-A shared split failure is reported and is not retried. Authentication success
-is checked against the split endpoint's successful response contract.
-
-Split discovery is incremental: each scenario starts when its own equivalent PHP/C#
-pair is found. Worklists and checked candidates are cached per account scope;
-reserved source cases are excluded from subsequent tests, including after errors
-or preview runs. SPLIT_MAX_CANDIDATES limits total inspected cases per scope across
-the run. Suitable unused cached cases can still serve later scenarios after that
-limit is reached. Scenarios execute in test order, so early tests can consume cases
-that would also satisfy a later scenario.
-
-Discovery prioritizes dashboard groups with matching status/prior counts to find
-likely pairs sooner; all detailed equivalence checks still run. Each scenario's
-discovery reads have a 20-second budget, including initial worklist requests, with
-a maximum 10-second timeout per request. Both values are editable in input_data.py
-as discovery_timeout_seconds and discovery_request_timeout_ms. An exceeded read
-budget fails that scenario explicitly before its split POST; it does not mark
-untested behavior as passed or silently skip it. These limits apply to discovery
-network reads, not browser login, screenshot capture or complete test execution.
 
 
 ### Case instructions (INS)

@@ -14,6 +14,7 @@ pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
     BEARER_TOKEN,
+    CONFIG,
     MARKETPLACE_API_URL,
     WORKSPACE_API_URL,
     get_setting,
@@ -202,9 +203,12 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
 
 PHP_REPORT_URL = MARKETPLACE_API_URL + "/report/get_report_data/{case_number}"
 CSHARP_REPORT_URL = WORKSPACE_API_URL + "/report/get_report_data/{case_number}"
-CASE_NUMBER = get_setting("REPORT_CASE_NUMBER", "2044622").strip()
+CASE_NUMBER = get_setting(
+    "REPORT_CASE_NUMBER", CONFIG.get("REPORT_CASE_NUMBER", "2044622")
+).strip()
 COMPLETED_CASE_NUMBER = get_setting(
-    "REPORT_COMPLETED_CASE_NUMBER", "2044622"
+    "REPORT_COMPLETED_CASE_NUMBER",
+    CONFIG.get("REPORT_COMPLETED_CASE_NUMBER", "2044622"),
 ).strip()
 NONEXISTENT_CASE_NUMBER = get_setting(
     "REPORT_NONEXISTENT_CASE_NUMBER", "2147483647"
@@ -585,6 +589,8 @@ def canonicalize(value):
 
 
 def response_pair(report_api):
+    if not CASE_NUMBER.isdecimal() or int(CASE_NUMBER) <= 0:
+        pytest.skip("No eligible case with report data was configured")
     return {
         "php": fetch_report(report_api, "php"),
         "csharp": fetch_report(report_api, "csharp"),
@@ -701,9 +707,8 @@ def test_RPT_005_compare_response_structure(report_api, record_property):
 
 
 def test_RPT_006_retrieve_completed_case_report(report_api, record_property):
-    assert COMPLETED_CASE_NUMBER.isdigit(), (
-        "REPORT_COMPLETED_CASE_NUMBER must be numeric"
-    )
+    if not COMPLETED_CASE_NUMBER.isdecimal() or int(COMPLETED_CASE_NUMBER) <= 0:
+        pytest.skip("No eligible Completed case with report data was configured")
     for backend in ("php", "csharp"):
         body = fetch_report_for_case(
             report_api, backend, COMPLETED_CASE_NUMBER

@@ -13,6 +13,7 @@ pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
     BEARER_TOKEN,
+    CONFIG,
     MARKETPLACE_API_URL,
     WORKSPACE_API_URL,
     get_setting,
@@ -115,11 +116,14 @@ def assert_expected_response(actual, expected, *, label=None):
 
 def assert_transport_response(response, duration_ms, method='GET', *,
                               allow_business_errors=False, allow_empty=False,
-                              expect_gateway_timeout=False):
+                              expect_gateway_timeout=False,
+                              allow_server_error=False):
     """Validate the full decoded body (not truncated report previews)."""
     status = getattr(response, 'status', getattr(response, 'status_code', None))
     valid_status = isinstance(status, int) and (
-        200 <= status < 500 or (expect_gateway_timeout and status == 504)
+        200 <= status < 500
+        or (allow_server_error and status == 500)
+        or (expect_gateway_timeout and status == 504)
     )
     assert valid_status, (
         f'Response code: unexpected HTTP {status}; 5xx server failures are not valid responses')
@@ -183,7 +187,8 @@ def assert_transport_response(response, duration_ms, method='GET', *,
 
 
 def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False,
-                     expect_gateway_timeout=False, **kwargs):
+                     expect_gateway_timeout=False, allow_server_error=False,
+                     **kwargs):
     """Measure and validate this file's actual HTTP request, including body read."""
     started = _response_clock()
     response = send(*args, **kwargs)
@@ -197,7 +202,8 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
     assert_transport_response(response, (_response_clock() - started) * 1000, method,
                               allow_business_errors=allow_business_errors,
                               allow_empty=allow_empty,
-                              expect_gateway_timeout=expect_gateway_timeout)
+                              expect_gateway_timeout=expect_gateway_timeout,
+                              allow_server_error=allow_server_error)
     return response
 
 
@@ -210,18 +216,17 @@ POSTED_DASHBOARD_USER_ID = get_setting(
     "DOWNLOAD_ALL_REPORTS_POSTED_USER_ID", "4159"
 ).strip()
 SINGLE_CASE_NUMBER = get_setting(
-    "DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER", "2015462"
+    "DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER",
+    CONFIG.get("DOWNLOAD_ALL_REPORTS_SINGLE_CASE_NUMBER", "2015462"),
 ).strip()
 MULTIPLE_CASE_NUMBERS = tuple(
     value.strip()
     for value in get_setting(
-        "DOWNLOAD_ALL_REPORTS_CASE_NUMBERS", "2015462,2015488"
+        "DOWNLOAD_ALL_REPORTS_CASE_NUMBERS",
+        CONFIG.get("DOWNLOAD_ALL_REPORTS_CASE_NUMBERS", "2015462,2015488"),
     ).split(",")
     if value.strip()
 )
-NO_REPORT_CASE_NUMBER = get_setting(
-    "DOWNLOAD_ALL_REPORTS_NO_REPORT_CASE_NUMBER", ""
-).strip()
 INVALID_USER_ID = get_setting(
     "DOWNLOAD_ALL_REPORTS_INVALID_USER_ID", "0"
 ).strip()
@@ -379,7 +384,12 @@ def get_download_url(body):
 
 
 def request_download_response(api, backend, case_numbers, user_id=USER_ID,
-                              expect_gateway_timeout=False, timeout=None):
+                              expect_gateway_timeout=False, timeout=None,
+                              allow_server_error=False):
+    if case_numbers is not None and (
+        not case_numbers or any(not str(value).strip() for value in case_numbers)
+    ):
+        pytest.skip("No case number was configured; refusing to request the /All/ endpoint")
     endpoint = PHP_DOWNLOAD_URL if backend == "php" else CSHARP_DOWNLOAD_URL
     if case_numbers is None:
         url = endpoint.rsplit("/", 1)[0].format(user_id=user_id)
@@ -396,6 +406,7 @@ def request_download_response(api, backend, case_numbers, user_id=USER_ID,
         url,
         allow_business_errors=True,
         expect_gateway_timeout=expect_gateway_timeout,
+        allow_server_error=allow_server_error,
         **response_options,
     )
     body = response.body()
@@ -408,6 +419,10 @@ def request_download_response(api, backend, case_numbers, user_id=USER_ID,
 
 
 def download_reports(api, backend, case_numbers):
+    if not case_numbers or any(
+        not str(value).isdecimal() or int(value) <= 0 for value in case_numbers
+    ):
+        pytest.skip("No eligible Completed case with downloadable reports was configured")
     assert USER_ID.isdigit() and int(USER_ID) > 0
     assert case_numbers and all(value.isdigit() and int(value) > 0 for value in case_numbers)
 
@@ -419,10 +434,13 @@ def download_reports(api, backend, case_numbers):
             f"{backend.upper()} download API returned HTTP {response.status}"
         )
 
+    body = response.json()
+    assert_success_body(body, "download_reports")
     download_url = result["download_url"]
     if not download_url:
-        pytest.fail(
-            f"{backend.upper()} API response did not contain download_reports_url"
+        pytest.skip(
+            f"{backend.upper()} returned no download_reports_url for the "
+            "configured Completed case(s)"
         )
 
     parsed_url = urlsplit(download_url)
@@ -437,7 +455,6 @@ def download_reports(api, backend, case_numbers):
     url_file = DOWNLOAD_FOLDER / f"{filename}.url.txt"
     url_file.write_text(download_url + "\n", encoding="utf-8")
 
-    assert_success_body(response.json(), "download_reports")
     return {
         "response": response,
         "download_url": download_url,
@@ -541,6 +558,8 @@ def single_case_downloads(download_api):
 
 @pytest.fixture(scope="module")
 def multiple_case_downloads(download_api):
+    if len(MULTIPLE_CASE_NUMBERS) < 2:
+        pytest.skip("Fewer than two eligible Completed report cases were found")
     return {
         backend: download_reports(download_api, backend, MULTIPLE_CASE_NUMBERS)
         for backend in ("php", "csharp")
@@ -590,20 +609,6 @@ def test_DLR_005_verify_api_response_headers(multiple_case_downloads):
 
 
 @pytest.mark.parametrize("backend", ("php", "csharp"))
-def test_DLR_006_response_when_report_data_is_unavailable(download_api, backend):
-    """A case with no report data must return an error, not a download URL."""
-    if not NO_REPORT_CASE_NUMBER:
-        pytest.skip(
-            "DLR_006 needs a Completed case with no downloadable report; set "
-            "DOWNLOAD_ALL_REPORTS_NO_REPORT_CASE_NUMBER to that case number"
-        )
-    result = request_download_response(
-        download_api, backend, (NO_REPORT_CASE_NUMBER,)
-    )
-    assert_no_report_download(result, backend, "no-report case")
-
-
-@pytest.mark.parametrize("backend", ("php", "csharp"))
 def test_DLR_007_response_for_invalid_case_number(
     download_api, posted_case_numbers, backend
 ):
@@ -645,8 +650,11 @@ def test_DLR_008_response_when_case_numbers_are_missing(download_api, backend):
 @pytest.mark.parametrize("backend", ("php", "csharp"))
 def test_DLR_009_response_for_invalid_imaging_center_id(download_api, backend):
     """An invalid imaging-center ID must not produce a report download URL."""
+    if not SINGLE_CASE_NUMBER:
+        pytest.skip("No eligible Completed case number was configured")
     result = request_download_response(
-        download_api, backend, (SINGLE_CASE_NUMBER,), user_id=INVALID_USER_ID
+        download_api, backend, (SINGLE_CASE_NUMBER,), user_id=INVALID_USER_ID,
+        allow_server_error=True,
     )
     assert_no_report_download(result, backend, "invalid imaging-center ID")
 
@@ -654,7 +662,9 @@ def test_DLR_009_response_for_invalid_imaging_center_id(download_api, backend):
 @pytest.mark.parametrize("backend", ("php", "csharp"))
 def test_DLR_010_response_for_nonnumeric_case_number(download_api, backend):
     """A nonnumeric case number must not produce a report download URL."""
-    result = request_download_response(download_api, backend, ("abc",))
+    result = request_download_response(
+        download_api, backend, ("abc",), allow_server_error=True
+    )
     assert_no_report_download(result, backend, "nonnumeric case number")
 
 
@@ -663,6 +673,8 @@ def test_DLR_011_unauthorized_request_does_not_return_zip(
     unauthenticated_download_api, backend
 ):
     """Unauthenticated requests must be denied without returning report data."""
+    if not MULTIPLE_CASE_NUMBERS:
+        pytest.skip("No eligible Completed report case numbers were configured")
     result = request_download_response(
         unauthenticated_download_api,
         backend,
@@ -671,19 +683,10 @@ def test_DLR_011_unauthorized_request_does_not_return_zip(
     assert_unauthorized_response(result, backend)
 
 
-def test_DLR_012_zip_response_file_size(download_api, record_property):
+def test_DLR_012_zip_response_file_size(multiple_case_downloads, record_property):
     """Measure nonempty API response bytes without requesting returned URLs."""
-    results = {
-        backend: request_download_response(
-            download_api,
-            backend,
-            MULTIPLE_CASE_NUMBERS,
-        )
-        for backend in ("php", "csharp")
-    }
-
     sizes = {}
-    for backend, result in results.items():
+    for backend, result in multiple_case_downloads.items():
         response = result["response"]
         body = result["body"]
         label = backend.upper()

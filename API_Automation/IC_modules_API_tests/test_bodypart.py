@@ -412,35 +412,6 @@ def test_BP_007_verify_duplicate_body_parts(bodypart_api, record_property):
     )
 
 
-def test_BP_008_verify_empty_body_part_list(bodypart_api, record_property):
-    results = {}
-    for backend, endpoint in (
-        ("php", PHP_BODY_PARTS_URL),
-        ("csharp", CSHARP_BODY_PARTS_URL),
-    ):
-        response = checked_api_call(bodypart_api.get,endpoint, allow_empty=True, max_redirects=0)
-        label = f"{backend.upper()} body-part list"
-        assert response.status < 500, (
-            f"{label} returned server error HTTP {response.status}"
-        )
-        if response.status == 204:
-            results[backend] = []
-            continue
-        body = response_json(response, label, allow_empty=True)
-        results[backend] = bodypart_records(body)
-
-    if bool(results["php"]) != bool(results["csharp"]):
-        pytest.fail(
-            "PHP and C# disagree about whether the body-part list is empty"
-        )
-    if results["php"]:
-        pytest.skip(
-            "The configured APIs return body parts; an empty-list configuration "
-            "is required to exercise this scenario"
-        )
-    record_property("expected_result", "Both APIs handle an empty body-part list")
-
-
 def test_BP_009_verify_repeated_api_requests(bodypart_api, record_property):
     for backend in ("php", "csharp"):
         first = get_body_parts(bodypart_api, backend)

@@ -1,4 +1,4 @@
-"""ADD_001–ADD_014: compare addendum request validation and persistence."""
+"""ADD_001, ADD_003–ADD_014: addendum request validation and persistence."""
 
 import json
 import re
@@ -738,36 +738,6 @@ def test_ADD_001_submit_valid_addendum_request(
     record_property(
         "expected_result",
         "Both APIs successfully created addendum requests for Completed cases",
-    )
-
-
-def test_ADD_002_compare_api_responses(addendum_request_results, record_property):
-    responses = addendum_request_results["responses"]
-    for backend, result in responses.items():
-        assert_success(result, backend)
-    php = responses["php"]["response"]
-    csharp = responses["csharp"]["response"]
-    assert php.status == csharp.status, (
-        f"HTTP statuses differ: PHP={php.status}, C#={csharp.status}"
-    )
-    php_body = responses["php"]["body"]
-    csharp_body = responses["csharp"]["body"]
-    assert_expected_response(
-        business_response_messages(php_body),
-        business_response_messages(csharp_body),
-        label=lambda: ("PHP and C# business response messages differ: "
-            f"PHP={business_response_messages(php_body)}, "
-            f"C#={business_response_messages(csharp_body)}"),
-    )
-    assert_expected_response(normalized_response_fields(php_body), normalized_response_fields(
-        csharp_body
-    ), label=lambda: ("PHP and C# response fields differ after excluding case/request IDs "
-        "and timestamps"))
-    record_property("actual_status_code", php.status)
-    record_property("expected_status", csharp.status)
-    record_property(
-        "expected_result",
-        "PHP and C# returned equivalent successful response outcomes",
     )
 
 

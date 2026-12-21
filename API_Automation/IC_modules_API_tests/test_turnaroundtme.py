@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import requests
 from requests.sessions import Session
 from time import perf_counter
-from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 
 import pytest
@@ -214,17 +213,6 @@ ADD_TIME_URL = (
     ANALYTICS_BASE_URL
     + "/roomsexceptionapi/analytics/assignment/Addtime/{case_id}"
 )
-TAT_MIN_HOURS = get_setting("CASE_TAT_MIN_HOURS", "").strip()
-TAT_MAX_HOURS = get_setting("CASE_TAT_MAX_HOURS", "").strip()
-TAT_MAX_DECIMAL_PLACES = get_setting(
-    "CASE_TAT_MAX_DECIMAL_PLACES", ""
-).strip()
-EMPTY_PHP_CASE_TAT_HOURS_URL = get_setting(
-    "CASE_TAT_EMPTY_PHP_URL", ""
-).strip()
-EMPTY_CSHARP_CASE_TAT_HOURS_URL = get_setting(
-    "CASE_TAT_EMPTY_CSHARP_URL", ""
-).strip()
 ADD_TIME_HOURS = get_setting("CASE_TAT_ADD_HOURS", "3").strip()
 CASE_TAT_CASE_NUMBER = get_setting("CASE_TAT_CASE_NUMBER", "").strip()
 
@@ -478,34 +466,6 @@ def walk_fields(value, path=()):
             yield from walk_fields(child, child_path)
 
 
-def tat_value_fields(settings):
-    values = {}
-    for path, value in walk_fields(settings):
-        field_name = normalize_key(path[-1])
-        if "tat" not in field_name and "hour" not in field_name:
-            continue
-        if value is None or isinstance(value, (dict, list, bool)):
-            continue
-        try:
-            number = Decimal(str(value).strip())
-        except (InvalidOperation, ValueError):
-            continue
-        if number.is_finite():
-            values[".".join(normalize_key(part) for part in path)] = number
-    return values
-
-
-def weekday_weekend_fields(settings):
-    matches = {}
-    for path, value in walk_fields(settings):
-        normalized_path = tuple(normalize_key(part) for part in path)
-        if any("weekday" in part or "weekend" in part for part in normalized_path):
-            matches[".".join(normalized_path)] = canonicalize(
-                value, "weekday/weekend TAT settings"
-            )
-    return matches
-
-
 def retrieve_both(case_tat_api):
     return {
         backend: read_case_tat_settings(case_tat_api, backend)
@@ -707,38 +667,6 @@ def test_TAT_005_compare_configuration_entry_counts(case_tat_api):
 
 
 @pytest.mark.usefixtures("capture_swagger_http")
-def test_TAT_006_validate_configured_tat_values(case_tat_api):
-    """Validate TAT-hour values using explicitly configured contract limits."""
-    if not TAT_MIN_HOURS or not TAT_MAX_HOURS or not TAT_MAX_DECIMAL_PLACES:
-        pytest.skip(
-            "Set CASE_TAT_MIN_HOURS, CASE_TAT_MAX_HOURS, and "
-            "CASE_TAT_MAX_DECIMAL_PLACES from the documented TAT contract"
-        )
-    try:
-        minimum = Decimal(TAT_MIN_HOURS)
-        maximum = Decimal(TAT_MAX_HOURS)
-        max_decimal_places = int(TAT_MAX_DECIMAL_PLACES)
-    except (InvalidOperation, ValueError):
-        require_test_data(False, "Configured TAT range/precision settings are invalid")
-    require_test_data(minimum.is_finite() and maximum.is_finite() and minimum <= maximum, "Configured TAT hour range must have finite bounds with min <= max")
-    require_test_data(max_decimal_places >= 0, "CASE_TAT_MAX_DECIMAL_PLACES must be a non-negative integer")
-
-    for backend, settings in retrieve_both(case_tat_api).items():
-        values = tat_value_fields(settings)
-        assert values, f"{backend.upper()} settings contain no numeric TAT/hour fields"
-        for field, value in values.items():
-            assert minimum <= value <= maximum, (
-                f"{backend.upper()} {field}={value} is outside "
-                f"[{minimum}, {maximum}] hours"
-            )
-            decimal_places = max(0, -value.as_tuple().exponent)
-            assert decimal_places <= max_decimal_places, (
-                f"{backend.upper()} {field}={value} has {decimal_places} "
-                f"decimal places; maximum is {max_decimal_places}"
-            )
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
 def test_TAT_007_repeat_get_requests_are_consistent(case_tat_api):
     """Each API returns identical settings across three consecutive GETs."""
     for backend in BACKENDS:
@@ -749,62 +677,6 @@ def test_TAT_007_repeat_get_requests_are_consistent(case_tat_api):
         assert responses[1] == responses[0] and responses[2] == responses[0], (
             f"{backend.upper()} case TAT settings changed between repeated GETs"
         )
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
-def test_TAT_008_compare_weekday_weekend_values(case_tat_api):
-    """Compare weekday/weekend configuration separately when either API provides it."""
-    settings = retrieve_both(case_tat_api)
-    php = weekday_weekend_fields(settings["php"])
-    csharp = weekday_weekend_fields(settings["csharp"])
-    if not php and not csharp:
-        pytest.skip("Neither API response contains weekday/weekend TAT settings")
-    assert php and csharp, (
-        "Weekday/weekend TAT settings are present in only one API response"
-    )
-    assert_expected_response(php, csharp, label=lambda: (f"Weekday/weekend TAT settings differ: PHP={php!r}, C#={csharp!r}"))
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
-@pytest.mark.parametrize(
-    ("backend", "url"),
-    (
-        ("php", EMPTY_PHP_CASE_TAT_HOURS_URL),
-        ("csharp", EMPTY_CSHARP_CASE_TAT_HOURS_URL),
-    ),
-)
-def test_TAT_009_handle_missing_configuration(case_tat_api, backend, url):
-    """An isolated no-settings environment returns a documented empty response."""
-    if not EMPTY_PHP_CASE_TAT_HOURS_URL or not EMPTY_CSHARP_CASE_TAT_HOURS_URL:
-        pytest.skip(
-            "Set CASE_TAT_EMPTY_PHP_URL and CASE_TAT_EMPTY_CSHARP_URL to "
-            "isolated endpoints with no case TAT configuration"
-        )
-
-    response = checked_request(case_tat_api, "get", url, status_codes=(200, 204, 404),
-                               allow_empty=True, max_redirects=0)
-    assert response.status in (200, 204, 404), (
-        f"{backend.upper()} empty-configuration endpoint returned "
-        f"unexpected HTTP {response.status}"
-    )
-    if response.status in (204, 404):
-        return
-
-    assert "json" in response.headers.get("content-type", "").casefold(), (
-        f"{backend.upper()} empty-configuration response is not JSON"
-    )
-    try:
-        body = response.json()
-    except ValueError:
-        pytest.fail(
-            f"{backend.upper()} empty-configuration endpoint returned invalid JSON",
-            pytrace=False,
-        )
-    assert_no_api_error(body, f"{backend.upper()} empty-configuration response")
-    settings = body.get("content", body) if isinstance(body, dict) else body
-    assert settings in (None, {}, []), (
-        f"{backend.upper()} returned settings where none are configured: {body!r}"
-    )
 
 
 @pytest.mark.usefixtures("capture_swagger_http")

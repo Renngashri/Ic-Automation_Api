@@ -1,4 +1,4 @@
-"""PRI_001–PRI_014: verify setting priority on completed PHP cases.
+"""PRI_001–PRI_014: verify SetPriority across PHP and C# endpoints.
 
 Run with:
     python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/artifacts IC_modules_API_tests/test_setpriority.py -v -s
@@ -22,6 +22,7 @@ from input_data import (
     BEARER_TOKEN,
     MARKETPLACE_API_URL,
     SET_PRIORITY_CASE_NUMBERS,
+    WORKSPACE_API_URL,
     get_setting,
 )
 from settings_loader import TIMEOUT
@@ -200,6 +201,7 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
 
 
 SET_PRIORITY_URL = MARKETPLACE_API_URL + "/CasesAttribute/set/{case_id}/SetPriority"
+CSHARP_SET_PRIORITY_URL = WORKSPACE_API_URL + "/CasesAttribute/set/{case_id}/SetPriority"
 CASE_DETAIL_URL = MARKETPLACE_API_URL + "/case/{case_id}"
 COMPLETED_CASES_URL = MARKETPLACE_API_URL + "/case/imaging_center/completed/{user_id}"
 TESTS_ENABLED = get_setting(
@@ -642,7 +644,7 @@ def test_PRI_006_invalid_case_id(set_priority_api, record_property):
     require_test_data(NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, "SET_PRIORITY_NONEXISTENT_CASE_ID must be a positive numeric ID")
     response, body = put_priority_raw(
         set_priority_api,
-        SET_PRIORITY_URL.format(case_id=NONEXISTENT_CASE_ID),
+        CSHARP_SET_PRIORITY_URL.format(case_id=NONEXISTENT_CASE_ID),
     )
     assert_priority_rejected(response, body, "Nonexistent case ID")
     record_property("case_id", NONEXISTENT_CASE_ID)
@@ -661,7 +663,7 @@ def test_PRI_007_missing_case_id(set_priority_api, record_property):
 def assert_invalid_case_path(set_priority_api, record_property, case_id, label, test_id):
     response, body = put_priority_raw(
         set_priority_api,
-        SET_PRIORITY_URL.format(case_id=case_id),
+        CSHARP_SET_PRIORITY_URL.format(case_id=case_id),
     )
     assert_priority_rejected(response, body, label)
     record_property("case_id", case_id)

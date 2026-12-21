@@ -65,6 +65,7 @@ def observe(request):
     return capture
 
 
+@pytest.mark.skip(reason='Legacy POS/NEG workflow replaced by the configured MERGE_001–006 runner.')
 @pytest.mark.live
 @pytest.mark.parametrize('scenario', MERGE_CASE_PARAMETERS['search'])
 def test_search_valid_case(scenario, merge_api, merge_parent, request, record_property):
@@ -91,6 +92,7 @@ def test_search_valid_case(scenario, merge_api, merge_parent, request, record_pr
     merge_api.compare(results, child_details)
 
 
+@pytest.mark.skip(reason='Legacy POS/NEG workflow replaced by the configured MERGE_001–006 runner.')
 @pytest.mark.live
 @pytest.mark.parametrize('scenario,profile', MERGE_CASE_PARAMETERS['eligibility'],
                          ids=[f'{scenario}-{profile}' for scenario, profile in MERGE_CASE_PARAMETERS['eligibility']])
@@ -140,6 +142,7 @@ def test_merge_eligibility(scenario, profile, merge_api, merge_parent, request, 
     merge_api.compare(results, child_details, expected_present=expected_present)
 
 
+@pytest.mark.skip(reason='Legacy POS/NEG workflow replaced by the configured MERGE_001–006 runner.')
 @pytest.mark.live
 @pytest.mark.parametrize('scenario', MERGE_CASE_PARAMETERS['merge'])
 def test_merge_selected_data(scenario, merge_api, request, record_property):
@@ -210,6 +213,7 @@ def test_merge_selected_data(scenario, merge_api, request, record_property):
         pytest.fail('\n'.join(failures))
 
 
+@pytest.mark.skip(reason='Legacy POS/NEG workflow replaced by the configured MERGE_001–006 runner.')
 @pytest.mark.live
 @pytest.mark.parametrize('scenario,case_number', MERGE_CASE_PARAMETERS['negative_search'])
 def test_search_nonexistent_case(scenario, case_number, merge_api, merge_parent, request):
@@ -234,6 +238,7 @@ def test_search_nonexistent_case(scenario, case_number, merge_api, merge_parent,
         pytest.fail('\n'.join(failures))
 
 
+@pytest.mark.skip(reason='Legacy POS/NEG workflow replaced by the configured MERGE_001–006 runner.')
 @pytest.mark.live
 @pytest.mark.parametrize('scenario,variant', MERGE_CASE_PARAMETERS['negative_merge'],
                          ids=[f'{scenario}-{variant}' for scenario, variant in
@@ -545,21 +550,6 @@ def test_attachment_without_optional_name_is_valid(offline_api):
     assert len(offline_api.snapshot(1)['attachment']) == 1
 
 
-def test_empty_comments_reject_child_before_downloading_report(offline_api):
-    detail = {'content': [{
-        'study_instance_id': 'root', 'description': 'test', 'modality': 'CT',
-        'other_attachments': [{'url': 'https://files.example.test/image.jpg'}],
-        'report_link': 'https://files.example.test/report.pdf', 'case_documents': None,
-    }], 'response': {'error': 0}}
-    comments = {'content': {'comments': []}, 'response': {'error': 0}}
-    offline_api.get = Mock(side_effect=lambda backend, path, params=None:
-                           comments if '/collaboration/' in path else detail)
-    offline_api.report_checksum = Mock()
-    with pytest.raises(MergeDataUnavailable, match='no collaboration data'):
-        offline_api.snapshot(1, require_data=True)
-    offline_api.report_checksum.assert_not_called()
-
-
 def test_scan_snapshot_includes_studies_merged_as_priors(offline_api):
     settings = offline_api.config['merge_verification']
     settings['prior_studies']['enabled'] = True
@@ -683,51 +673,10 @@ def test_report_snapshot_detects_content_changed_at_same_link(offline_api):
     assert offline_api.snapshot(10) != offline_api.snapshot(10)
 
 
-def test_collaboration_snapshot_uses_comments_and_ignores_merge_metadata(offline_api):
-    probe = offline_api.config['merge_verification']['categories']['collaboration']
-    offline_api.config['merge_verification']['categories'] = {'collaboration': probe}
-    comment = {
-        '_id': 1, 'case_id': 10, 'study_id': 20, 'is_read': 0,
-        'sender_id': '320', 'receiver_id': None, 'content_type': 'rich_text',
-        'content': 'offline test message', 'status': 'Active',
-    }
-    first = {'content': {'users': {'rad_tech': []}, 'comments': [comment]},
-             'response': {'error': 0}}
-    moved_comment = dict(comment)
-    moved_comment.update(case_id=11, study_id=21, is_read=1)
-    second = {'content': {'comments': [moved_comment]}, 'response': {'error': 0}}
-    empty = {'content': {'comments': []}, 'response': {'error': 0}}
-    offline_api.session.request.side_effect = [
-        mock_response(first), mock_response(second), mock_response(empty),
-    ]
-
-    before = offline_api.snapshot(10)
-    after = offline_api.snapshot(11)
-    assert len(before['collaboration']) == 1
-    assert before == after
-    assert offline_api.snapshot(12)['collaboration'] == set()
-    first_request = offline_api.session.request.call_args_list[0]
-    assert first_request.args[0] == 'GET'
-    assert first_request.args[1].endswith('/collaboration/get_comments/10/320')
-
-
-def test_collaboration_snapshot_detects_changed_message_content(offline_api):
-    probe = offline_api.config['merge_verification']['categories']['collaboration']
-    offline_api.config['merge_verification']['categories'] = {'collaboration': probe}
-    comment = {'sender_id': '320', 'receiver_id': None, 'content_type': 'rich_text',
-               'content': 'original message', 'status': 'Active'}
-    changed = dict(comment, content='changed message')
-    offline_api.session.request.side_effect = [
-        mock_response({'content': {'comments': [comment]}, 'response': {'error': 0}}),
-        mock_response({'content': {'comments': [changed]}, 'response': {'error': 0}}),
-    ]
-    assert offline_api.snapshot(10) != offline_api.snapshot(11)
-
-
 def configure_offline_merge(offline_api):
     """Synthetic contract and IDs used only by offline tests."""
     categories = offline_api.config['merge_verification']['categories']
-    for category in ('report', 'collaboration'):
+    for category in ('report',):
         categories[category].update(path='/example/{case_id}', fields=['id'])
     offline_api.config['merge_pairs']['POS-03'] = {
         'php': {'parent_case_id': 1, 'child_case_id': 2},
@@ -2105,8 +2054,8 @@ class MergeCaseAPI:
             prior_rows = value(prior_body, prior_settings['rows_path'])
             assert isinstance(prior_rows, list), 'Prior study records must be a list'
         probes = self.config['merge_verification']['categories'].items()
-        # Reject empty comments/attachments before downloading primary reports.
-        priority = {'scan': 0, 'collaboration': 1, 'attachment': 2, 'report': 3}
+        # Check scans and attachments before downloading primary reports.
+        priority = {'scan': 0, 'attachment': 1, 'report': 2}
         for category, probe in sorted(probes, key=lambda item: priority.get(item[0], 4)):
             path = probe['path'].format(case_id=quote(str(case_id), safe=''))
             if path not in documents:
@@ -2542,3 +2491,276 @@ def login_second_opinion(config):
     except Exception as exc:
         # Playwright call logs can contain filled credentials. Never surface them.
         raise RuntimeError(f'Second Opinion login failed at {step} ({type(exc).__name__})') from None
+
+
+# Configured C# merge scenarios.
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / '.env')
+with (ROOT / 'config.json').open(encoding='utf-8') as stream:
+    CONFIG = json.load(stream)
+SETTINGS = CONFIG['MERGE_CONFIGURED_CONFIG']
+CASES = CONFIG['MERGE_TEST_CASES']
+USED_IDS = set()
+
+
+def decode_configured_merge(response, label):
+    try:
+        if 'text/event-stream' in response.headers.get('Content-Type', '').lower():
+            result = []
+            for block in response.text.replace('\r\n', '\n').split('\n\n'):
+                data = '\n'.join(line[5:].lstrip() for line in block.splitlines() if line.startswith('data:'))
+                if data and data != '[DONE]':
+                    result.append(json.loads(data))
+            return result
+        return response.json()
+    except (ValueError, TypeError):
+        pytest.fail(f'{label}: response is not valid JSON.', pytrace=False)
+
+
+def body_ok(body, label):
+    for event in body if isinstance(body, list) else [body]:
+        if isinstance(event, dict) and isinstance(event.get('response'), dict):
+            status = event['response']
+            assert status.get('error') in (0, False, '0'), f'{label}: API error: {status.get("message", "unknown error")}.'
+
+
+def find_records(body, field):
+    if isinstance(body, list):
+        return [v for child in body for v in find_records(child, field)]
+    if isinstance(body, dict):
+        if field in body:
+            return [body]
+        return [v for child in body.values() for v in find_records(child, field)]
+    return []
+
+
+def identities(value, names):
+    if isinstance(value, list):
+        return set().union(*(identities(item, names) for item in value)) if value else set()
+    if isinstance(value, dict):
+        result = set()
+        for key, item in value.items():
+            if key.casefold() in names and isinstance(item, (str, int)) and str(item).strip():
+                result.add(str(item))
+            elif isinstance(item, (dict, list)):
+                result.update(identities(item, names))
+        return result
+    return set()
+
+
+class MergeClient:
+    def __init__(self, node, scenario):
+        self.node = node
+        self.scenario = scenario
+        self.node.api_activity = []
+        self.token = os.getenv(SETTINGS['token_env'], '').removeprefix('Bearer ').strip()
+        self.base = os.getenv(SETTINGS['base_url_env'], '').strip().rstrip('/')
+        assert self.token, f'{scenario}: Set {SETTINGS["token_env"]} in .env.'
+        assert self.base, f'{scenario}: Set {SETTINGS["base_url_env"]} in .env.'
+        assert urlsplit(self.base).hostname and 'r4r-marketplace-api' not in self.base.lower(), f'{scenario}: C# base URL points to the PHP API or is invalid.'
+        self.session = requests.Session()
+
+    def request(self, method, path, *, params=None, payload=None, show=False, inputs=None, operation='C# Merge API', summary_only=False):
+        url = self.base + path
+        try:
+            response = self.session.request(method, url, params=params, json=payload,
+                headers={'Authorization': 'Bearer ' + self.token, 'Accept': 'application/json'},
+                timeout=SETTINGS['timeout_seconds'], allow_redirects=False)
+        except requests.RequestException as exc:
+            if show:
+                self.node.api_activity.append({'method': method, 'url': url, 'operation': operation,
+                    'inputs': inputs or {}, 'response_message': f'Transport failed: {type(exc).__name__}'})
+            pytest.fail(f'{self.scenario}: {operation} transport failed ({type(exc).__name__}); inspect case state before retrying.', pytrace=False)
+        if show:
+            if summary_only:
+                text = f'HTTP {response.status_code}; setup response body omitted.'
+            else:
+                try:
+                    text = json.dumps(response.json(), ensure_ascii=False)
+                except ValueError:
+                    text = response.text
+            self.node.api_activity.append({'method': method, 'url': url, 'operation': operation,
+                'backend': 'csharp', 'http_status': response.status_code, 'inputs': inputs or {},
+                'response_message': text or response.reason, 'response_body': text})
+        return response
+
+    def resolve_numbers(self, pairs):
+        numbers = [str(pair[k]).strip() for pair in pairs for k in ('parent_case_number', 'child_case_number')]
+        if any(not n for n in numbers):
+            pytest.skip(f'{self.scenario}: Configure parent_case_number and child_case_number for every pair in MERGE_TEST_CASES.')
+        assert len(numbers) == len(set(numbers)), f'{self.scenario}: Parent and child case numbers must be distinct in MERGE_TEST_CASES.{self.scenario}.pairs; no API call was made.'
+        params = {'limit': SETTINGS['worklist_limit'], 'offset': 0, 'fetch_sequence': 'true', 'token': self.token}
+        response = self.request('GET', SETTINGS['worklist_path'].format(center_id=SETTINGS['center_id']), params=params,
+                                show=False, operation='C# Unassigned worklist lookup',
+                                inputs={'center_id': SETTINGS['center_id'], 'case_numbers': numbers})
+        assert response.status_code == 200, f'{self.scenario}: C# worklist returned HTTP {response.status_code}.'
+        body = decode_configured_merge(response, 'C# worklist')
+        body_ok(body, 'C# worklist')
+        events = body if isinstance(body, list) else [body]
+        assert any(isinstance(event, dict) and isinstance(event.get('content'), list) for event in events), f'{self.scenario}: C# worklist response has no content list.'
+        rows = find_records(body, 'case_number')
+        assert len(rows) < SETTINGS['worklist_limit'], f'{self.scenario}: Worklist may be truncated; cannot safely select cases.'
+        missing = [number for number in numbers if not any(str(row.get('case_number', '')).strip() == number for row in rows)]
+        if missing:
+            pytest.skip(f'{self.scenario}: Case number(s) {", ".join(missing)} not found among {len(rows)} C# Unassigned worklist cases for center {SETTINGS["center_id"]}; configure eligible disposable cases. No merge request was sent.')
+        result = {}
+        for number in numbers:
+            matches = [row for row in rows if str(row.get('case_number', '')).strip() == number]
+            ids = {str(row.get('case_id')) for row in matches if row.get('case_id') is not None}
+            assert len(ids) == 1 and next(iter(ids)).isdigit(), f'{self.scenario}: Case number {number} has missing or ambiguous case IDs.'
+            case_id = next(iter(ids))
+            if case_id in USED_IDS:
+                pytest.skip(f'{self.scenario}: Case number {number} was already used in a merge during this run; configure a fresh case.')
+            data = self.detail(case_id, number, show=False, missing_ok=True)
+            if data is None:
+                pytest.skip(f'{self.scenario}: Case number {number} (case_id {case_id}) was not found by the C# case detail API.')
+            case = data.get('case', {})
+            assert str(case.get('case_id')) == case_id and str(case.get('case_number')) == number, f'{self.scenario}: C# detail returned a different case.'
+            center_id = str(case.get('img_center_id') or '').strip()
+            assert center_id.isdigit(), f'{self.scenario}: Case {number} detail has no valid imaging center ID.'
+            if case.get('case_status') != 'unassigned':
+                pytest.skip(f'{self.scenario}: Case number {number} is not Unassigned according to C# case detail.')
+            result[number] = {'number': number, 'id': case_id, 'center_id': center_id, 'detail': data}
+        return result
+
+    def detail(self, case_id, number, *, show, missing_ok=False):
+        path = SETTINGS['detail_path'].format(case_id=quote(str(case_id), safe=''))
+        response = self.request('GET', path, show=show, summary_only=missing_ok, operation='C# case detail lookup' if missing_ok else 'C# case detail after action', inputs={'case_id': case_id, 'case_number': number})
+        if missing_ok and response.status_code == 404:
+            return None
+        assert response.status_code == 200, f'{self.scenario}: Case {case_id} detail returned HTTP {response.status_code}.'
+        body = decode_configured_merge(response, 'C# case detail')
+        data = body.get('data') if isinstance(body, dict) else None
+        if missing_ok and isinstance(body, dict) and not (isinstance(data, dict) and isinstance(data.get('case'), dict)):
+            meta = body.get('response', {})
+            if isinstance(meta, dict) and meta.get('error') in (1, True, '1'):
+                return None
+        assert isinstance(body, dict) and isinstance(body.get('data'), dict) and isinstance(body['data'].get('case'), dict), f'{self.scenario}: C# detail is missing data.case for case {case_id}.'
+        return body['data']
+
+    def search(self, parent, child):
+        if parent['center_id'] != child['center_id']:
+            pytest.skip(f'{self.scenario}: Parent and child belong to different imaging centers; no merge request was sent.')
+        path = SETTINGS['search_path'].format(parent_number=quote(parent['number'], safe=''), child_number=quote(child['number'], safe=''), center_id=quote(parent['center_id'], safe=''), mode=SETTINGS['mode'])
+        response = self.request('GET', path, show=False, operation='C# merge eligibility search', inputs={'parent_case_number': parent['number'], 'parent_case_id': parent['id'], 'child_case_number': child['number'], 'child_case_id': child['id'], 'center_id': parent['center_id']})
+        if self.scenario == 'MERGE_001':
+            try:
+                response_body = response.json()
+            except ValueError:
+                response_body = None
+            envelope = response_body.get('response') if isinstance(response_body, dict) else None
+            message = envelope.get('message') if isinstance(envelope, dict) else None
+            self.node.api_activity.append({'operation': 'C# merge eligibility search', 'method': 'GET',
+                                           'backend': 'csharp', 'message_only': True,
+                                           'response_message': str(message or response.reason or 'No response message')})
+        assert response.status_code == 200, f'{self.scenario}: C# merge search returned HTTP {response.status_code}.'
+        body = decode_configured_merge(response, 'C# merge search')
+        assert isinstance(body, dict) and isinstance(body.get('response'), dict), f'{self.scenario}: C# merge search is missing its application result.'
+        body_ok(body, 'C# merge search')
+        assert isinstance(body, dict) and isinstance(body.get('Casedetail'), list), f'{self.scenario}: C# merge search is missing Casedetail.'
+        if not any(str(row.get('CaseId')) == child['id'] and str(row.get('CaseNumber')) == child['number'] for row in body['Casedetail'] if isinstance(row, dict)):
+            pytest.skip(f'{self.scenario}: Child case {child["number"]} is not eligible for parent case {parent["number"]} according to C# merge search.')
+
+    def snapshot(self, case, *, show):
+        data = self.detail(case['id'], case['number'], show=show)
+        prior_path = SETTINGS['priors_path'].format(case_id=case['id'])
+        response = self.request('GET', prior_path, show=show, operation='C# prior studies after action', inputs={'case_id': case['id'], 'case_number': case['number']})
+        assert response.status_code == 200, f'{self.scenario}: Prior studies returned HTTP {response.status_code}.'
+        priors = decode_configured_merge(response, 'C# prior studies')
+        body_ok(priors, 'C# prior studies')
+        return {'scan': identities(data.get('study', {}), {'study_instance_id'}) | identities(priors, {'study_instance_id'}),
+                'attachment': identities(data.get('documents', {}), {'url', 'file_url', 'fileurl', 'attachment_url'}),
+                'report': identities(data.get('reports', {}), {'pdf_link', 'report_link', 'report_publish_queue_link', 'url'}),
+                'status': {k: data['case'].get(k) for k in ('case_status', 'status', 'sub_status')}}
+
+    def merge(self, parent, child, options, payload=None):
+        data = payload if payload is not None else {'MergeCaseInfo': [{
+            'CaseId': str(child['id']),
+            'Scan': options['scan'],
+            'Attachment': options['attachment'],
+            'Collaboration': options['collaboration'],
+            'Report': options['report'],
+            'Delete': options['delete'],
+        }]}
+        path = SETTINGS['merge_path'].format(parent_case_id=quote(parent['id'], safe=''))
+        return self.request('POST', path, payload=data, show=True, inputs={'parent_case_id': parent['id'], 'parent_case_number': parent['number'], 'child_case_id': child['id'], 'child_case_number': child['number'], 'body': data})
+
+
+def succeeded(response, label):
+    assert response.status_code == 200, f'{label}: C# merge returned HTTP {response.status_code}; expected 200.'
+    body = decode_configured_merge(response, label)
+    assert isinstance(body, dict) and isinstance(body.get('response'), dict), f'{label}: C# response is missing its application result.'
+    body_ok(body, label)
+
+
+def rejected(response, label):
+    assert response.status_code in (200, 400, 404, 422), f'{label}: expected validation rejection; got HTTP {response.status_code}.'
+    body = decode_configured_merge(response, label)
+    if response.status_code == 200:
+        assert isinstance(body, dict) and isinstance(body.get('response'), dict) and body['response'].get('error') not in (None, 0, False, '0', ''), f'{label}: HTTP 200 did not contain a C# application error.'
+
+
+def options(*, report=True, delete=False):
+    return {'scan': True, 'attachment': True, 'report': report, 'collaboration': False, 'delete': delete}
+
+
+def assert_unchanged(before, after, label):
+    for key in ('scan', 'attachment', 'report', 'status'):
+        assert before[key] == after[key], f'{label}: {key} changed after the rejected request.'
+
+
+def require_verifiable(parent_snapshot, child_snapshot, selected, scenario):
+    for category in ('scan', 'attachment', 'report'):
+        if not child_snapshot[category] - parent_snapshot[category]:
+            pytest.skip(f'{scenario}: Child has no distinct {category} identity visible in the C# detail API; no merge was sent.')
+
+
+def verify_artifacts(before, child, after, selected, scenario):
+    for category in ('scan', 'attachment', 'report'):
+        expected = before[category] | child[category] if selected[category] else before[category]
+        assert after[category] == expected, f'{scenario}: {category} artifacts do not match the selected merge options (missing {len(expected - after[category])}, unexpected {len(after[category] - expected)}).'
+
+
+@pytest.mark.live
+@pytest.mark.parametrize('scenario', sorted(CASES))
+def test_configured_merge(scenario, request):
+    spec = CASES[scenario]
+    request.node.user_properties.extend([('report_case_id', scenario), ('report_description', spec['description']), ('Test Scenario', spec['description']), ('Expected Result', spec['expected'])])
+    pairs = spec['pairs']
+    expected_pairs = 1
+    assert len(pairs) == expected_pairs, f'{scenario}: Configure exactly {expected_pairs} case pair(s).'
+    if any(not str(pair.get(key) or '').strip() for pair in pairs for key in ('parent_case_number', 'child_case_number')):
+        pytest.skip(f'{scenario}: Set parent_case_number and child_case_number in MERGE_TEST_CASES.{scenario}.pairs in config.json.')
+    api = MergeClient(request.node, scenario)
+    found = api.resolve_numbers(pairs)
+    prepared = []
+    for pair in pairs:
+        parent = found[str(pair['parent_case_number']).strip()]
+        child = found[str(pair['child_case_number']).strip()]
+        api.search(parent, child)
+        prepared.append((parent, child))
+    if scenario == 'MERGE_001':
+        return
+    snapshots = [(api.snapshot(parent, show=False), api.snapshot(child, show=False)) for parent, child in prepared]
+    if scenario in ('MERGE_002', 'MERGE_003'):
+        selected = options(report=scenario == 'MERGE_002')
+        require_verifiable(*snapshots[0], selected, scenario)
+        parent, child = prepared[0]
+        USED_IDS.update((parent['id'], child['id']))
+        succeeded(api.merge(parent, child, selected), scenario)
+        after = api.snapshot(parent, show=True)
+        verify_artifacts(*snapshots[0], after, selected, scenario)
+        if scenario == 'MERGE_003':
+            child_after = api.snapshot(child, show=True)
+            assert child_after['report'] == snapshots[0][1]['report'], f'{scenario}: disabled child report data changed.'
+            assert child_after['status'] == snapshots[0][1]['status'], f'{scenario}: child case status changed unexpectedly.'
+    else:
+        parent, child = prepared[0]
+        variants = [('invalid parent', {'parent': {**parent, 'id': str(SETTINGS['invalid_case_id'])}}), ('invalid child', {'child': {**child, 'id': str(SETTINGS['invalid_case_id'])}}), ('identical IDs', {'child': parent})] if scenario == 'MERGE_004' else [('missing mergeCaseInfo', {'payload': {}})]
+        for label, changes in variants:
+            response = api.merge(changes.get('parent', parent), changes.get('child', child), options(), payload=changes.get('payload'))
+            after_parent = api.snapshot(parent, show=scenario != 'MERGE_004')
+            after_child = api.snapshot(child, show=scenario != 'MERGE_004')
+            assert_unchanged(snapshots[0][0], after_parent, f'{scenario} {label} parent')
+            assert_unchanged(snapshots[0][1], after_child, f'{scenario} {label} child')
+            rejected(response, f'{scenario} {label}')

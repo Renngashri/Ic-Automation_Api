@@ -74,6 +74,25 @@ def _collect_all_test_result(item, report):
         return
     if item.get_closest_marker('omit_from_html_report'):
         return
+    # These offline Resolve Case contract checks validate the harness itself;
+    # keep them runnable without presenting them as business test cases.
+    if (
+        Path(str(item.path)).name == 'test_resolve_case.py'
+        and item.name.split('[', 1)[0] in {
+            'test_resolve_case_config_and_worklist_matching',
+            'test_resolve_case_rta_worklist_verification',
+            'test_resolve_case_details_verification',
+        }
+    ):
+        return
+    # Unassign's non-live tests are internal regression checks for the test
+    # harness, not user-facing test cases. Keep them in pytest execution while
+    # excluding them from the consolidated functional report.
+    if (
+        Path(str(item.path)).name == 'test_unassign_case.py'
+        and not item.get_closest_marker('live')
+    ):
+        return
 
     phases = _ALL_TEST_REPORT_PHASES.setdefault(item.nodeid, {})
     phases[report.when] = report
@@ -96,7 +115,8 @@ def _collect_all_test_result(item, report):
         or params.get('test_id') or params.get('case_id') or parameter_id
         or function_name.removeprefix('test_')
     )
-    title = properties.get('Scenario') or getattr(item.function, '__doc__', '')
+    supplied_scenario = properties.get('Test Scenario')
+    title = properties.get('Scenario') or supplied_scenario or getattr(item.function, '__doc__', '')
     if not title:
         title = re.sub(r'_+', ' ', function_name.removeprefix('test_')).strip().capitalize()
         if parameter_id:
@@ -104,9 +124,12 @@ def _collect_all_test_result(item, report):
     activity = []
     is_flag_case = Path(str(item.path)).name == 'test_flag_case.py'
     is_revoke_case = Path(str(item.path)).name == 'test_revoke_case.py'
+    is_resolve_case = Path(str(item.path)).name == 'test_resolve_case.py'
     show_flag_gets = properties.get('show_get_calls', False)
     for call_data in getattr(item, 'api_activity', []) or []:
         if not isinstance(call_data, dict):
+            continue
+        if call_data.get('omit_from_report'):
             continue
         backend = call_data.get('backend')
         backend_label = {'php': 'PHP', 'csharp': 'C#'}.get(str(backend).lower())
@@ -178,11 +201,17 @@ def _collect_all_test_result(item, report):
             activity.append({
                 'operation': (
                     (
+                        f'Resolve Case Verification ({backend_label})'
+                        if str(response.get('method', 'GET')).upper() == 'GET'
+                        else f'Resolve Case API ({backend_label})'
+                    ) if is_resolve_case else (
+                    (
                         f'Revoke Case Verification ({backend_label})'
                         if str(response.get('method', 'GET')).upper() == 'GET'
                         else f'Revoke Case API ({backend_label})'
                     ) if is_revoke_case
                     else f'Case Type API ({backend_label})'
+                    )
                 ),
                 'method': response.get('method', 'PUT'),
                 'url': redact(str(response.get('url') or '')),
@@ -192,11 +221,13 @@ def _collect_all_test_result(item, report):
                 )),
                 'response_body': redact(str(response_body)),
                 'inputs': safe_body(response.get('inputs', {})),
-                # Show revoke mutation responses so the report contains the actual
-                # API result. Keep GET verification bodies omitted because they can
-                # include full case details.
+                # Keep case-detail/worklist GET bodies out of reports because they
+                # can contain patient details; still show the endpoint and status.
                 'omit_response_content': (
                     is_revoke_case
+                    and str(response.get('method', 'GET')).upper() == 'GET'
+                ) or (
+                    is_resolve_case
                     and str(response.get('method', 'GET')).upper() == 'GET'
                 ),
             })
@@ -207,18 +238,37 @@ def _collect_all_test_result(item, report):
             entry for entry in activity
             if str(entry.get('method', '')).upper() == 'PUT'
         ]
+    # Resolve Case report cards focus on the state-changing request. The GET
+    # worklist/detail calls are verification evidence and are intentionally
+    # omitted from every card.
+    if is_resolve_case:
+        activity = [
+            entry for entry in activity
+            if str(entry.get('method', '')).upper() != 'GET'
+        ]
     status_values = [entry.get('http_status') for entry in activity
                      if entry.get('http_status') not in (None, '')]
     actual = ', '.join(f'HTTP {status}' for status in status_values)
+    report_name = properties.get('report_description') or supplied_scenario or item.name
+    report_description = properties.get('report_description') or supplied_scenario or properties.get('Scenario') or title
+    if Path(str(item.path)).name == 'test_unassign_case.py' and supplied_scenario:
+        report_name = (
+            f"Preconditions: {properties.get('Preconditions', 'Not specified')} "
+            f"Test steps: {properties.get('Test Steps', 'Not specified')} "
+            f"Expected result: {properties.get('Expected Result', 'Not specified')}"
+        )
+        if properties.get('auth_variant_skipped'):
+            report_name += f" Note: {properties['auth_variant_skipped']}"
+        report_description = supplied_scenario
     item.config._all_test_results.append({
         'nodeid': item.nodeid,
         'case_id': case_id,
         'title': str(title),
-        'name': str(properties.get('report_description') or item.name),
-        'description': str(properties.get('report_description') or properties.get('Scenario') or title),
+        'name': str(report_name),
+        'description': str(report_description),
         'section': _module_label(item.path),
         'method': activity[-1].get('method', 'TEST') if activity else 'TEST',
-        'expected': str(properties.get('expected', '')),
+        'expected': str(properties.get('expected') or properties.get('Expected Result') or ''),
         'actual': actual,
         'result': result,
         'duration': sum(phase.duration for phase in phase_reports),
@@ -359,6 +409,11 @@ def redact(text):
     for env_name, secret in os.environ.items():
         if secret and any(marker in env_name.upper() for marker in ('TOKEN', 'PASSWORD', 'SECRET', 'AUTH')):
             text = text.replace(secret, '[REDACTED]')
+    text = re.sub(
+        r'(?i)([?&](?:access_)?token=)[^&\s]+',
+        r'\1[REDACTED]',
+        text,
+    )
     text = re.sub(r'(?i)(Bearer\s+)\S+', r'\1[REDACTED]', text)
     return text
 
@@ -649,10 +704,12 @@ def _duration_label(seconds):
 def _report_case_id(test):
     """Return a canonical case ID, preferring one embedded in the scenario title."""
     title = str(test.get("title") or test.get("name") or "").strip()
-    match = re.match(r"^([A-Za-z][A-Za-z0-9]*[-_]\d+)(?=$|[-_ ])", title)
-    if match:
-        return match.group(1)
-    return str(test.get("case_id") or "").strip()
+    case_text = " ".join((title, str(test.get("case_id") or "").strip()))
+    match = re.search(
+        r"(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*_TC_\d+|[A-Za-z][A-Za-z0-9]*[-_]\d+)(?=$|[-_ ])",
+        case_text,
+    )
+    return match.group(1) if match else str(test.get("case_id") or "").strip()
 
 
 def _summary_title(test):
@@ -802,6 +859,10 @@ def _api_rows(
         return message_heading + message
 
     for index, call in enumerate(activity):
+        if call.get('message_only'):
+            message = redact(str(call.get('response_message') or call.get('summary_message') or 'No response message'))
+            rows.append(f'<tr><td colspan="4" class="message"><h5>API response message</h5><pre>{_cell(message)}</pre></td></tr>')
+            continue
         inputs = call.get("inputs", {})
         message = response_content(call)
         if shared_comparison and index == 0:
@@ -910,6 +971,14 @@ def render_report(results, report_name="Test"):
         if not isinstance(test, dict):
             continue
         item = dict(test)
+        # Also discard older cached Unassign harness checks that predate the
+        # collection-time filter above. Functional Unassign scenarios carry
+        # their config-backed Test Scenario property.
+        if (
+            'test_unassign_case.py' in str(item.get('nodeid') or '')
+            and not (item.get('properties') or {}).get('Test Scenario')
+        ):
+            continue
         outcome = item.get('result') or item.get('outcome') or 'passed'
         item['result'] = {
             'pass': 'passed',
@@ -1016,7 +1085,13 @@ def render_report(results, report_name="Test"):
     deduplicated = []
     seen_variant_bases = set()
     for result in results:
-        if result.get('is_live') is not True:
+        # Reassign Case parametrizes one pytest function with distinct
+        # specification IDs. Keep those rows separate so every REASSIGN_###
+        # remains visible as its own report test case.
+        if (
+            result.get('is_live') is not True
+            or (result.get('properties') or {}).get('report_case_id')
+        ):
             deduplicated.append(result)
             continue
         nodeid = str(result.get('nodeid') or '')
@@ -1056,6 +1131,23 @@ def render_report(results, report_name="Test"):
     cards = []
     seen_live_operations = set()
     for section, section_results in grouped.items():
+        section_prefix = next(
+            (
+                (match.group(1) or match.group(2)).upper()
+                for test in section_results
+                if (match := re.match(
+                    r"^([A-Za-z][A-Za-z0-9]*_TC)_\d+|^([A-Za-z][A-Za-z0-9]*)[-_]\d+",
+                    _report_case_id(test),
+                ))
+            ),
+            None,
+        )
+        for tc_number, test in enumerate(section_results, start=1):
+            prefix = section_prefix or "TC"
+            test['tc_number'] = (
+                f'{prefix}_{tc_number:02d}' if prefix.endswith("_TC")
+                else f'{prefix}-{tc_number:03d}'
+            )
         cards.append(
             f'<h2 class="section-heading" data-section-heading="{_cell(section)}">'
             f'{_cell(section)}'
@@ -1096,10 +1188,10 @@ def render_report(results, report_name="Test"):
             activity = test.get("api_activity", [])
             if test["result"] == "skipped" and not activity:
                 activity = [{
-                    "operation": "No API request sent",
+                    "operation": "No reportable API request",
                     "method": "—",
                     "response_message": (
-                        "No API calls were made because this scenario was skipped."
+                        "No reportable API calls are available for this skipped scenario; setup calls may have occurred."
                     ),
                     "inputs": {},
                 }]
@@ -1158,9 +1250,10 @@ def render_report(results, report_name="Test"):
                 + f'data-section="{_cell(section)}">'
                 + "<summary>"
                 + f'<span class="badge">{label}</span>'
+                + f'<span class="testcase">{_cell(test["tc_number"])}</span>'
                 + (
                     f'<span class="testcase">{_cell(_report_case_id(test))}</span>'
-                    if _report_case_id(test)
+                    if not section_prefix and _report_case_id(test)
                     else ""
                 )
                 + f'<span class="test-title">{_cell(_summary_title(test))}</span>'
@@ -1327,6 +1420,10 @@ def _merge_cached_module_results(config, current_results):
         if isinstance(results, list) and module not in current_by_module
     }
     merged_by_module.update(current_by_module)
+    # Discard the old name for the configured merge runner once current
+    # Merge Case results exist; otherwise stale duplicate statuses remain.
+    if 'Merge Case' in merged_by_module:
+        merged_by_module.pop('Merge Configured', None)
     cache.set(cache_key, merged_by_module)
     return [result for results in merged_by_module.values() for result in results]
 
@@ -1535,6 +1632,7 @@ def test_unconfigured_test_file_is_captured_for_consolidated_report():
             'response_message': 'OK', 'inputs': {},
         }],
         config=SimpleNamespace(_all_test_results=[]),
+        get_closest_marker=lambda name: None,
     )
     for when in ('setup', 'call', 'teardown'):
         _collect_all_test_result(item, SimpleNamespace(
@@ -1550,3 +1648,21 @@ def test_unconfigured_test_file_is_captured_for_consolidated_report():
     report = render_report(item.config._all_test_results)
     assert 'data-module="Future Module"' in report
     assert 'All Modules' in report
+
+
+def test_merge_report_replaces_obsolete_cached_section():
+    from types import SimpleNamespace
+
+    class Cache:
+        def get(self, key, default):
+            return {'Merge Configured': [{'section': 'Merge Configured', 'result': 'skipped'}],
+                    'View Docs': [{'section': 'View Docs', 'result': 'passed'}]}
+
+        def set(self, key, value):
+            self.saved = value
+
+    cache = Cache()
+    current = [{'section': 'Merge Case', 'result': 'passed'}]
+    merged = _merge_cached_module_results(SimpleNamespace(cache=cache), current)
+    assert {row['section'] for row in merged} == {'Merge Case', 'View Docs'}
+    assert 'Merge Configured' not in cache.saved

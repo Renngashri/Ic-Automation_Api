@@ -12,6 +12,7 @@ from html import escape
 from pathlib import Path
 from time import monotonic
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import uuid4
 
 import pytest
 
@@ -22,7 +23,7 @@ SUITE_DIRECTORIES = (
     PROJECT_ROOT / "ORM_ORU_test",
 )
 sys.path[:0] = [str(PROJECT_ROOT), *(str(path) for path in SUITE_DIRECTORIES)]
-from report_layout import SUITE_FOLDERS, prepare_layout, write_workflow_report
+from report_layout import SUITE_FOLDERS, atomic_text, prepare_layout, write_workflow_report
 
 if __package__:
     from .settings_loader import redact_sensitive_text
@@ -43,14 +44,6 @@ else:
 
 LIMIT = 20000
 IST = timezone(timedelta(hours=5, minutes=30))
-
-
-def pytest_addoption(parser):
-    parser.addoption(
-        "--split-select-only",
-        action="store_true",
-        help="Preview Split Case UI selections without issuing split POSTs.",
-    )
 
 
 def pytest_collect_file(file_path, parent):
@@ -155,13 +148,11 @@ def pytest_html_results_table_row(report, cells):
 
 
 def pytest_runtest_protocol(item):
-    if item.name.split("[", 1)[0].startswith(("test_PTC_", "test_RTA_", "test_SPLIT_", "test_INS_", "test_DOC_")):
+    if item.name.split("[", 1)[0].startswith(("test_PTC_", "test_RTA_", "test_INS_", "test_DOC_")):
         if item.name.startswith("test_PTC_"):
             section = "Login API"
         elif item.name.startswith("test_INS_"):
             section = "Case instruction"
-        elif item.name.startswith("test_SPLIT_"):
-            section = "Split case"
         elif item.name.startswith("test_DOC_"):
             section = "Attachments"
         else:
@@ -498,7 +489,9 @@ def collect_report(config, report, item):
     elif row['status'] not in ('FAILED', 'ERROR'):
         if report.skipped:
             row['status'] = 'SKIPPED'
-            row['details'] = clean(str(report.longrepr))
+            reason = report.longrepr[2] if isinstance(report.longrepr, tuple) and len(report.longrepr) == 3 else str(report.longrepr)
+            row['details'] = clean(reason)
+            row['properties']['skip_reason'] = clean(reason)
         elif report.when == 'call':
             row['status'] = 'PASSED'
     for extra in getattr(report, 'extras', []):
@@ -526,8 +519,8 @@ MODULE_LABELS = {
     'export_worklist': 'Export Worklist',
     'test_login_api': 'Login API',
     'test_move_to_rta': 'Move to RTA',
+    'test_splitcase': 'Split Case',
     'test_case_instructions': 'Case Instructions',
-    'test_split_case': 'Split Case',
     'test_documents': 'Documents',
     'test_downloadallreports': 'Download All Reports',
     'test_turnaroundtme': 'Turnaround Time',
@@ -607,6 +600,9 @@ def write_suite_reports(root, rows, run_timing=None, *, module_paths=()):
                 write_report(root.parent / '.report-checks' / 'orm_oru.html', selected_rows,
                              run_timing, module_paths=selected_paths)
                 write_workflow_report(destination.parent)
+            elif suite == 'IC_modules_API_tests':
+                write_ic_module_reports(destination, selected_rows, run_timing,
+                                        module_paths=selected_paths)
             else:
                 write_report(destination, selected_rows, run_timing, module_paths=selected_paths)
         elif not destination.exists():
@@ -619,6 +615,41 @@ def write_suite_reports(root, rows, run_timing=None, *, module_paths=()):
     if rows and not recognized:
         write_report(root.parent / '.report-checks' / 'report.html', rows, run_timing, module_paths=paths)
     write_report_index(root)
+
+
+def write_ic_module_reports(destination, rows, run_timing=None, *, module_paths=()):
+    """Retain exact snapshots and show the latest result of each executed test."""
+    prepare_report_path(destination)
+    history = destination.parent / 'history'
+    stamp = datetime.now(IST).strftime('%Y%m%d_%H%M%S_%f') + '_' + uuid4().hex
+    previous_rows = {}
+    if destination.exists():
+        previous = destination.read_text(encoding='utf-8')
+        archive = history / ('previous_' + stamp + '.html')
+        prepare_report_path(archive)
+        atomic_text(archive, previous)
+        match = re.search(r'<script id="data" type="application/json">(.*?)</script>',
+                          previous, re.S)
+        if match:
+            try:
+                payload = json.loads(match.group(1))
+                for row in payload.get('tests', []):
+                    if isinstance(row, dict) and isinstance(row.get('nodeid'), str):
+                        previous_rows[row['nodeid']] = row
+            except (ValueError, AttributeError, TypeError):
+                # Even an unreadable legacy report is retained verbatim above.
+                previous_rows = {}
+    current = {}
+    for row in rows.values():
+        properties = dict(row.get('properties', {}))
+        if run_timing:
+            properties['execution_started_ist'] = run_timing.get('start_ist', '')
+            properties['execution_finished_ist'] = run_timing.get('end_ist', '')
+        current[row['nodeid']] = {**row, 'properties': properties}
+    write_report(history / ('run_' + stamp + '.html'), current, run_timing,
+                 module_paths=module_paths)
+    previous_rows.update(current)
+    write_report(destination, previous_rows, run_timing, module_paths=module_paths)
 
 
 def write_report_index(root):
@@ -694,7 +725,7 @@ const data=JSON.parse(document.getElementById('data').textContent),tests=data.te
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const sourceOf=t=>String(t.nodeid||'Unknown module').split('::')[0].replaceAll(String.fromCharCode(92),'/');
 const moduleOf=t=>t.module_path||sourceOf(t);
-const labelAliases={'accession_checker':'Accession Checker','export_worklist':'Export Worklist','test_login_api':'Login API','test_move_to_rta':'Move to RTA','test_split_case':'Split Case','test_case_instructions':'Case Instructions','case_create':'Case Create','orm_workflow':'ORM Workflow','oru_workflow':'ORU Workflow'};
+const labelAliases={'accession_checker':'Accession Checker','export_worklist':'Export Worklist','test_login_api':'Login API','test_move_to_rta':'Move to RTA','test_splitcase':'Split Case','test_case_instructions':'Case Instructions','case_create':'Case Create','orm_workflow':'ORM Workflow','oru_workflow':'ORU Workflow'};
 const moduleLabel=t=>{if(t.module_name)return t.module_name;const stem=sourceOf(t).split('/').pop().replace(/\.py$/,'');return labelAliases[stem]||stem.replace(/^test_/,'').replace(/_/g,' ').split(' ').map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(' ')};
 const isAnalyticsSearch=t=>/accession_checker\.py$/.test(sourceOf(t));
 let selectedModule='';

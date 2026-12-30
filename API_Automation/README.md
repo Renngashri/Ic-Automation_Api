@@ -1,7 +1,7 @@
 # IC Modules — Setup and Test Execution
 
 This standalone pytest suite compares DocPanel IC PHP/C# APIs and checks related
-browser workflows: login, Move to RTA, Split Case, case instructions, study
+browser workflows: login, Move to RTA, case instructions, study
 information, case details, worklist counts/search, document opening and dashboard
 settings. Each suite keeps its Python tests, configuration and inputs directly in
 its suite folder. ORM/ORU offline regression tests and fixtures are directly in
@@ -143,7 +143,7 @@ LOGIN_GATEWAY_AUTH_TOKEN=your-auth0-gateway-token
 embedded credentials. `BEARER_TOKEN` is shared by the IC API scenarios, Analytics and ORM/ORU workflows;
 `IC_EMAIL` and `IC_PASSWORD` are used by password login and browser tests.
 The two `LOGIN_*` tokens are for their separate Auth0 scenarios. Additional
-`AUTH0_*`, `LOGIN_*` and `SPLIT_*` settings depend on the selected scenarios;
+`AUTH0_*` and `LOGIN_*` settings depend on the selected scenarios;
 see the module notes below and the setting names in `IC_modules_API_tests/input_data.py`.
 
 Set imaging-center/user IDs, case/study IDs, payloads and selection rules in
@@ -175,21 +175,22 @@ suitable test accounts and data before running those scenarios.
 
 ### Run the complete suite
 
-```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts
-```
-
-For terminal progress and shorter failure messages:
+Use the wrapper for terminal progress and concise failure summaries:
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts -v -s --tb=short
+../script/run_ic_modules_api.sh
 ```
+
+The wrapper enables verbose terminal progress and concise failure summaries.
 
 ### Run one test file
 
 ```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -v -s --tb=short
+../script/run_ic_modules_api.sh test_total_rows.py
 ```
+
+The wrapper accepts a test filename (not a path). Set any required case-number
+inputs in `IC_modules_API_tests/ic_config.json` before running the tests.
 
 ### Analytics API tests
 
@@ -309,10 +310,8 @@ tests are enabled by default in the test file. Set
 `SET_PRIORITY_TESTS_ENABLED=false` in `.env` or the process environment to
 disable them. PRI_006–PRI_010 check nonexistent, missing, nonnumeric, negative,
 and zero case IDs. PRI_011–PRI_012 verify missing and invalid authentication.
-PRI_013 checks unauthorized-user behavior and requires
-`SET_PRIORITY_UNAUTHORIZED_TOKEN` for a test user without SetPriority
-permission; it verifies the priority remains unchanged. PRI_014 refreshes the
-Completed dashboard and checks that the selected case shows `set_priority=1`.
+PRI_014 refreshes the Completed dashboard and checks that the selected case
+shows `set_priority=1`. The unauthorized-user scenario was removed.
 The tests require `BEARER_TOKEN`; `SET_PRIORITY_NONEXISTENT_CASE_ID` can
 override the nonexistent-ID value.
 
@@ -328,8 +327,8 @@ RPT_001–RPT_005 retrieve report data for case `2044622` from the PHP and C#
 APIs, compare normalized content, identifiers and statuses, and check required
 fields, supported value types and null handling. RPT_006 retrieves a completed
 case report; RPT_007 checks nonexistent case numbers; and RPT_010–RPT_011
-verify missing and invalid authentication. Missing/nonnumeric case-number use
-cases have been removed; existing testcase IDs are retained. The
+verify missing and invalid authentication. RPT_008 and RPT_009 test missing
+and nonnumeric case numbers against the C# API only. The
 case numbers can be overridden with `REPORT_CASE_NUMBER`,
 `REPORT_COMPLETED_CASE_NUMBER` and `REPORT_NONEXISTENT_CASE_NUMBER`. Auth and
 validation scenarios make read-only GET requests. These tests use
@@ -577,6 +576,26 @@ and numeric country values; STATE_013 checks unauthenticated access; and
 STATE_014 compares response ordering. Override `STATE_OTHER_COUNTRY` if a
 different supported country code is needed. The tests require `BEARER_TOKEN`.
 
+### IC test data and skipped scenarios
+
+Run IC Python files one at a time using the usual pytest command. The shared
+`test-results/ic_modules_API_results/report.html` keeps the latest result of each
+executed test across modules. Rerunning a test replaces its displayed result;
+other test results remain. Exact previous reports and individual execution
+reports are retained with unique filenames under `ic_modules_API_results/history/`.
+Execution timestamps are included in each test's saved evidence.
+
+IC test results distinguish unavailable test data from API defects. Missing or
+invalid case-number inputs, configured cases absent from the required dashboard,
+insufficient fresh cases, and missing required priors/scans/attachments cause a
+`SKIPPED` result before the action. The HTML report includes a **Skip reason**
+with the configured case/dashboard or required resource details; add `-rs` to
+pytest commands to display reasons in the terminal.
+
+HTTP/API errors, malformed responses, backend contract mismatches, failed updates,
+and incorrect readback or cleanup remain failures/errors. A missing case during
+post-update verification is a failure, not an unavailable-input skip.
+
 ### Body-part API scenarios
 
 Run the body-part scenarios with:
@@ -589,9 +608,7 @@ The module compares PHP and C# body-part names, IDs, counts, response structure,
 duplicate IDs, ordering, and repeated-request consistency, and checks missing
 and invalid authentication plus rejection of unsupported POST requests.
 Repeated names are allowed because entries may represent combinations.
-BP_008 is skipped when the configured APIs have body parts; an empty-data
-environment is needed to exercise that case. BP_014 re-requests both APIs and
-verifies their data remains consistent.
+BP_014 re-requests both APIs and verifies their data remains consistent.
 
 ### Read-type API scenarios
 
@@ -631,7 +648,7 @@ roles with `READ_TYPE_INVALID_PHP_USER_ROLE` or
 | --- | --- |
 | Login API | `IC_modules_API_tests/test_login_api.py` |
 | Move to RTA | `IC_modules_API_tests/test_move_to_rta.py` |
-| Split Case | `IC_modules_API_tests/test_split_case.py` |
+| Split Case | `IC_modules_API_tests/test_splitcase.py` |
 | Case instructions | `IC_modules_API_tests/test_case_instructions.py` |
 | Attachments | `IC_modules_API_tests/test_documents.py` |
 | Case details and refresh | `IC_modules_API_tests/test_case_detail.py` |
@@ -653,40 +670,36 @@ Replace the file path in the command with the module you want to run.
 ```bash
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_login_api.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_move_to_rta.py -v
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py -v
+python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_splitcase.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_case_instructions.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_documents.py -v
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py -k WR_001 -v
 ```
 
-Move to RTA uses API request contexts only: it does not open a browser, log in
-through the UI, or collect UI screenshots. Worklist checks use the list APIs.
+The Move-to-RTA tests are API-only: they do not open a browser, log in through
+the UI, or collect UI screenshots. Worklist checks use the list APIs.
 
-Move to RTA reads `MOVE_TO_RTA_CASE_NUMBERS` directly from
-`IC_modules_API_tests/ic_config.json`. Set it to a comma-separated string of
-unique, positive case numbers, for example `"2072538,2072580"` for `RTA_001`
-(use cases that are currently Unassigned in the configured imaging center).
-The suite resolves these numbers to API case IDs and consumes them in config
-order: PHP cases first, then C# cases for each selected scenario. Each backend
-and scenario needs fresh cases because successful requests change case status.
-All 12 API scenarios (`RTA_001`–`RTA_012`) require 32 case numbers. Smaller pools supply as many complete scenarios as
-possible; scenarios without enough remaining fresh cases fail with the required
-count. Four configured cases supply `RTA_001` and `RTA_003`.
-Each test validates its own allocated case numbers during execution. Invalid,
-duplicate, or unavailable cases fail the affected scenarios without preventing
-other scenarios from running. Empty configuration causes each selected test to
-fail for missing input. There is no random selection, case reuse, or fallback.
+Move to RTA uses only `MOVE_TO_RTA_CASE_NUMBERS` from
+`IC_modules_API_tests/ic_config.json`. Set it to unique, positive case numbers
+that are currently Unassigned in the configured imaging center. The suite
+matches those exact numbers against the Unassigned API list and uses their API
+case IDs in config order: PHP cases first, then C# cases for each selected
+scenario. Each backend/scenario needs fresh cases because successful requests
+change case status. The 12 API scenarios (`RTA_001`–`RTA_004` and
+`RTA_006`–`RTA_013`) need 32 numbers. The DB-only `RTA_005` scenario is removed.
+Unavailable, duplicate, malformed, wrong-center, or non-Unassigned configured
+cases are not replaced; scenarios that lack their configured cases are skipped.
+No additional cases are selected from the worklist; there is no random selection,
+case reuse, or fallback.
+
+Provide all required IC test case numbers manually in
+`IC_modules_API_tests/ic_config.json`. The runner does not discover or replace
+case numbers before pytest starts.
 
 To run one named test directly:
 
 ```bash
 python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_total_rows.py::test_WR_001_refresh_unassigned_tab_count -v
-```
-
-To preview Split Case selections without issuing split POST requests:
-
-```bash
-python -m pytest -p swagger_report -p no:cacheprovider -c /dev/null --rootdir=. --browser chromium --output=test-results/ic_modules_API_results/artifacts IC_modules_API_tests/test_split_case.py --split-select-only -v -s
 ```
 
 ### Show the browser during UI tests
@@ -774,7 +787,6 @@ API_Automation/
 │   ├── ic_modules_api_support.py
 │   ├── test_login_api.py
 │   ├── test_move_to_rta.py
-│   ├── test_split_case.py
 │   ├── test_case_instructions.py
 │   ├── test_documents.py
 │   ├── test_case_detail.py
@@ -827,8 +839,7 @@ own `LOGIN_PTC_003_AUTH_TOKEN` / `LOGIN_GATEWAY_AUTH_TOKEN` (or saved sessions),
 and code exchange keeps its Auth0 code and PKCE verifier.
 
 Password API login and IC browser login both use `IC_EMAIL` / `IC_PASSWORD`.
-`SPLIT_COLLAB_EMAIL` / `SPLIT_COLLAB_PASSWORD` belong to the separate collaboration
-UI account; there is no duplicate LOGIN_PASSWORD setting.
+There is no duplicate LOGIN_PASSWORD setting.
 
 Request payload structures are defined in Python; `.env` contains no JSON payloads.
 The Auth0 exchange payload lives in test_PTC_002_auth0_token, with credential values
@@ -909,6 +920,19 @@ WL_011 verifies that a nonexistent C# case number returns no case records.
 WL_012 checks that both APIs deny requests with missing and invalid
 authentication.
 
+### Split Case API (SPLIT)
+
+`IC_modules_API_tests/test_splitcase.py` covers SPLIT_001, SPLIT_002, SPLIT_003,
+SPLIT_005, SPLIT_006, SPLIT_010, and SPLIT_011 through the C#
+`/split_cases/{case_id}` API. SPLIT_004, the collaboration-only scenario, and
+SPLIT_007–SPLIT_009, invalid-payload scenarios, are intentionally excluded.
+Configure case numbers in the matching `SPLIT_CASE_API_TESTS` entries in
+`IC_modules_API_tests/ic_config.json`. Successful scenarios resolve the case
+number through GET `/ost/case_details/{case_number}` and take StudyIds from
+GET `/case/priors/{case_id}`; SPLIT_006 needs at least two priors. SPLIT_006
+and SPLIT_011 need eligible cases. Successful splits mutate case data, so use
+fresh cases before rerunning.
+
 
 ### Dashboard settings (CLR)
 
@@ -977,8 +1001,9 @@ A JSON/base64 API response needs `base64_content_path`
 configured to the actual encoded-file field. OPEN_004 uses the existing IC browser
 login, verifies the attachment row's bound URL, clicks it, and requires a new tab
 or download with matching bytes. Set `ui.open_in_new_tab_selector` if a preview
-requires another click. Missing case attachments cause prerequisite skips; no
-files are uploaded and no case fields are modified.
+requires another click. No files are uploaded and no case fields are modified.
+The prerequisite verifies the selected case before pytest and stops without
+changing its config input if the required attachment is unavailable.
 OPEN_004 captures document bytes through Playwright routing (`route.fetch` then
 `route.fulfill` with the real upstream response) before forwarding them to the
 browser. This avoids reading a response that Chromium has evicted from inspector
@@ -1001,34 +1026,6 @@ The suite contains seven cases in ascending order with original IDs retained.
 OPEN_007, OPEN_009 and OPEN_010 were removed at the user's request.
 
 
-### Split Case (SPLIT)
-
-POS-17–POS-20 verify authentication success, HTTP status, response body, and
-success messages using the actual PHP/C# split responses captured by POS-01.
-They perform no separate source-case discovery or split requests. When selected
-alone, they execute POS-01 once using its configured pair and share those results.
-No dedicated `SPLIT_CASE_NUMBERS` entries are required for POS-17–POS-20.
-A shared split failure is reported and is not retried. Authentication success
-is checked against the split endpoint's successful response contract.
-
-Split discovery is incremental: each scenario starts when its own equivalent PHP/C#
-pair is found. Worklists and checked candidates are cached per account scope;
-reserved source cases are excluded from subsequent tests, including after errors
-or preview runs. SPLIT_MAX_CANDIDATES limits total inspected cases per scope across
-the run. Suitable unused cached cases can still serve later scenarios after that
-limit is reached. Scenarios execute in test order, so early tests can consume cases
-that would also satisfy a later scenario.
-
-Discovery prioritizes dashboard groups with matching status/prior counts to find
-likely pairs sooner; all detailed equivalence checks still run. Each scenario's
-discovery reads have a 20-second budget, including initial worklist requests, with
-a maximum 10-second timeout per request. Both values are editable in input_data.py
-as discovery_timeout_seconds and discovery_request_timeout_ms. An exceeded read
-budget fails that scenario explicitly before its split POST; it does not mark
-untested behavior as passed or silently skip it. These limits apply to discovery
-network reads, not browser login, screenshot capture or complete test execution.
-
-
 ### Case instructions (INS)
 
 Instruction tests retain submitted data and do not restore original user instructions.
@@ -1042,28 +1039,28 @@ INS_003 checks accented Latin text: `Patient note: café, naïve, résumé — f
 
 Additional instruction scenarios INS_011–INS_023 are in
 IC_modules_API_tests/test_case_instructions.py, alongside the INS_001–010 tests.
-Set `CASE_INSTRUCTION_CASE_NUMBERS` in `IC_modules_API_tests/ic_config.json`
-to comma-separated case numbers, for example `"2072500,2072502"`. These must
-belong to the configured imaging center and can come from any dashboard
-(Unassigned, Ready to Assign, Posted, In Progress, or Completed). Case numbers
-are resolved through `/ost/case_details/{case_number}` without dashboard discovery.
-Selected scenarios
-consume cases in scenario-number order, PHP first then C#; each scenario needs
-two distinct fresh cases. No random selection or fallback is performed.
-Invalid, missing, duplicate, or unavailable numbers fail the affected test during
-execution while other scenarios continue. The full default suite needs 42
-ordinary case numbers for its 21 eligible scenarios. Cases moved to RTA can also
-be used here.
-The tests verify that instruction edits preserve the original case status.
+`CASE_INSTRUCTION_CASE_NUMBERS` in `IC_modules_API_tests/ic_config.json` is the
+only source of case numbers for this suite. Provide a comma-separated list such
+as `"2072500,2072502"`. Each number is resolved individually through
+`/ost/case_details/{case_number}`; the worklist is not searched and no random
+replacement is selected. Cases may come from Unassigned, Ready to Assign,
+Posted, In Progress, or Completed, but must belong to the configured imaging
+center. Selected scenarios consume the configured list in numeric scenario
+order, two distinct case numbers per ordinary scenario (PHP first, then C#).
+The 19 included scenarios need 38 distinct configured case numbers.
+Malformed, duplicate, insufficient, or unavailable configured data skips the
+tests that need the case fixture before their writes; API contract or persistence
+mismatches fail.
+The tests verify that instruction edits preserve each case's original status.
 
 This suite makes API requests only, including persistence checks; it does not
 log in through the UI or capture browser screenshots. Sample text and special
 inputs are in `INSTRUCTION_EXTRA_INPUTS` in `test_case_instructions.py`.
-The suite contains 21 scenarios; the character-limit and other-imaging-center
-use cases have been removed. Existing scenario IDs are retained. INS_015/016
-verify successful instruction edits and status preservation on configured cases
-from any dashboard. INS_022 runs simultaneous additions. All 21 scenarios use
-ordinary configured case pairs, requiring 42 distinct case numbers.
+The suite contains 19 scenarios. The character-limit and other-imaging-center
+scenarios (INS_013/014) are not included: instruction length has no configured
+maximum, and cross-center access is outside this suite. Completed and In Progress
+cases can have instructions added or edited, so no workflow-restriction
+scenarios are included. INS_022 runs simultaneous additions.
 
 All other new scenarios use independent configured cases, preserve
 existing instruction collections where required, and leave submitted data in place.

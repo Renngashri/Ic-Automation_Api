@@ -36,14 +36,14 @@ def login_imaging_center(page, email=None, password=None, wait_for_dashboard=Tru
     result = body.get('response', body)
     message = redact_sensitive_text(str(result.get('message', 'Login rejected')))
     assert result.get('error') in (None, 0, '0', False, ''), f'IC UI login rejected: {message}'
-    # Hash routing does not create a new DOMContentLoaded event. Wait for the
-    # authenticated route, excluding the intermediate /web/#/login screen.
-    page.wait_for_url(
-        lambda url: url.startswith(BASE_URL + '/web/#/')
-        and url.split('/web/#/', 1)[1].split('?', 1)[0].strip('/') not in ('', 'login'),
-        wait_until='commit', timeout=NAVIGATION_TIMEOUT,
-    )
     if wait_for_dashboard:
+        # Hash routing does not create a new DOMContentLoaded event. Wait for
+        # the authenticated route, excluding the intermediate login screen.
+        page.wait_for_url(
+            lambda url: url.startswith(BASE_URL + '/web/#/')
+            and url.split('/web/#/', 1)[1].split('?', 1)[0].strip('/') not in ('', 'login'),
+            wait_until='commit', timeout=NAVIGATION_TIMEOUT,
+        )
         expect(page.locator('a.tab-padding-left').filter(
             has_text='Ready to Assign',
         )).to_be_visible(timeout=NAVIGATION_TIMEOUT)

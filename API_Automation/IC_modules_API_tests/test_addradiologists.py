@@ -15,6 +15,12 @@ import uuid
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -293,18 +299,12 @@ def posted_case_ids(add_radiologist_api):
         )
     invalid_numbers = [value for value in case_numbers if not value.isdigit()]
     if invalid_numbers:
-        pytest.fail(
-            "ADD_RADIOLOGIST_CASE_NUMBER must contain only comma-separated "
-            f"numeric case numbers; invalid: {invalid_numbers}",
-            pytrace=False,
-        )
+        require_test_data(False, "ADD_RADIOLOGIST_CASE_NUMBER must contain only comma-separated "
+            f"numeric case numbers; invalid: {invalid_numbers}")
     if len(set(case_numbers)) != len(case_numbers):
-        pytest.fail(
-            "ADD_RADIOLOGIST_CASE_NUMBER contains duplicate case numbers",
-            pytrace=False,
-        )
+        require_test_data(False, "ADD_RADIOLOGIST_CASE_NUMBER contains duplicate case numbers")
     if not POSTED_DASHBOARD_USER_ID.isdigit():
-        pytest.fail("ADD_RADIOLOGIST_POSTED_USER_ID must be numeric")
+        require_test_data(False, "ADD_RADIOLOGIST_POSTED_USER_ID must be numeric")
     token = BEARER_TOKEN.strip()
     if token.lower().startswith("bearer "):
         token = token[7:].strip()
@@ -370,15 +370,13 @@ def required_radiologist_id():
     if not RADIOLOGIST_ID:
         pytest.skip("Set ADD_RADIOLOGIST_RADIOLOGIST_ID to a valid test radiologist ID")
     if not RADIOLOGIST_ID.isdigit() or int(RADIOLOGIST_ID) <= 0:
-        pytest.fail("ADD_RADIOLOGIST_RADIOLOGIST_ID must be a positive numeric ID")
+        require_test_data(False, "ADD_RADIOLOGIST_RADIOLOGIST_ID must be a positive numeric ID")
     return int(RADIOLOGIST_ID)
 
 
 def required_reason():
     if not REASON:
-        pytest.fail(
-            "ADD_RADIOLOGIST_REASON must be non-empty for RADP_002"
-        )
+        require_test_data(False, "ADD_RADIOLOGIST_REASON must be non-empty for RADP_002")
     return REASON
 
 
@@ -814,9 +812,7 @@ def test_RADP_005_add_radiologist_to_multiple_posted_cases(
 
 
 def test_RADP_006_invalid_case_id(add_radiologist_api, record_property):
-    assert NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, (
-        "ADD_RADIOLOGIST_NONEXISTENT_CASE_ID must be a positive numeric ID"
-    )
+    require_test_data(NONEXISTENT_CASE_ID.isdigit() and int(NONEXISTENT_CASE_ID) > 0, "ADD_RADIOLOGIST_NONEXISTENT_CASE_ID must be a positive numeric ID")
     detail_response = checked_api_call(add_radiologist_api.get,
         CASE_DETAIL_URL.format(case_id=NONEXISTENT_CASE_ID), allow_business_errors=True,
         params={
@@ -833,10 +829,8 @@ def test_RADP_006_invalid_case_id(add_radiologist_api, record_property):
             {compact_key(key): value for key, value in record.items()}
         ]
     )
-    assert not case_exists, (
-        f"ADD_RADIOLOGIST_NONEXISTENT_CASE_ID {NONEXISTENT_CASE_ID} exists; "
-        "choose a confirmed nonexistent case ID to avoid modifying live data"
-    )
+    require_test_data(not case_exists, f"ADD_RADIOLOGIST_NONEXISTENT_CASE_ID {NONEXISTENT_CASE_ID} exists; "
+        "choose a confirmed nonexistent case ID to avoid modifying live data")
     response = add_radiologist(
         add_radiologist_api,
         NONEXISTENT_CASE_ID,

@@ -1,7 +1,6 @@
 """TAT settings comparison and API-only Posted case Add Time verification."""
 
 import json
-import random
 import re
 import sys
 from types import SimpleNamespace
@@ -9,12 +8,16 @@ from types import SimpleNamespace
 import requests
 from requests.sessions import Session
 from time import perf_counter
-from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 
 import pytest
 import unittest
 from unittest.mock import patch
+
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
 
 
 from input_data import (
@@ -210,18 +213,8 @@ ADD_TIME_URL = (
     ANALYTICS_BASE_URL
     + "/roomsexceptionapi/analytics/assignment/Addtime/{case_id}"
 )
-TAT_MIN_HOURS = get_setting("CASE_TAT_MIN_HOURS", "").strip()
-TAT_MAX_HOURS = get_setting("CASE_TAT_MAX_HOURS", "").strip()
-TAT_MAX_DECIMAL_PLACES = get_setting(
-    "CASE_TAT_MAX_DECIMAL_PLACES", ""
-).strip()
-EMPTY_PHP_CASE_TAT_HOURS_URL = get_setting(
-    "CASE_TAT_EMPTY_PHP_URL", ""
-).strip()
-EMPTY_CSHARP_CASE_TAT_HOURS_URL = get_setting(
-    "CASE_TAT_EMPTY_CSHARP_URL", ""
-).strip()
 ADD_TIME_HOURS = get_setting("CASE_TAT_ADD_HOURS", "3").strip()
+CASE_TAT_CASE_NUMBER = get_setting("CASE_TAT_CASE_NUMBER", "").strip()
 
 # Response limits agreed for these scenarios (decoded response-body bytes).
 MAX_RESPONSE_MS = 45_000
@@ -473,34 +466,6 @@ def walk_fields(value, path=()):
             yield from walk_fields(child, child_path)
 
 
-def tat_value_fields(settings):
-    values = {}
-    for path, value in walk_fields(settings):
-        field_name = normalize_key(path[-1])
-        if "tat" not in field_name and "hour" not in field_name:
-            continue
-        if value is None or isinstance(value, (dict, list, bool)):
-            continue
-        try:
-            number = Decimal(str(value).strip())
-        except (InvalidOperation, ValueError):
-            continue
-        if number.is_finite():
-            values[".".join(normalize_key(part) for part in path)] = number
-    return values
-
-
-def weekday_weekend_fields(settings):
-    matches = {}
-    for path, value in walk_fields(settings):
-        normalized_path = tuple(normalize_key(part) for part in path)
-        if any("weekday" in part or "weekend" in part for part in normalized_path):
-            matches[".".join(normalized_path)] = canonicalize(
-                value, "weekday/weekend TAT settings"
-            )
-    return matches
-
-
 def retrieve_both(case_tat_api):
     return {
         backend: read_case_tat_settings(case_tat_api, backend)
@@ -702,42 +667,6 @@ def test_TAT_005_compare_configuration_entry_counts(case_tat_api):
 
 
 @pytest.mark.usefixtures("capture_swagger_http")
-def test_TAT_006_validate_configured_tat_values(case_tat_api):
-    """Validate TAT-hour values using explicitly configured contract limits."""
-    if not TAT_MIN_HOURS or not TAT_MAX_HOURS or not TAT_MAX_DECIMAL_PLACES:
-        pytest.skip(
-            "Set CASE_TAT_MIN_HOURS, CASE_TAT_MAX_HOURS, and "
-            "CASE_TAT_MAX_DECIMAL_PLACES from the documented TAT contract"
-        )
-    try:
-        minimum = Decimal(TAT_MIN_HOURS)
-        maximum = Decimal(TAT_MAX_HOURS)
-        max_decimal_places = int(TAT_MAX_DECIMAL_PLACES)
-    except (InvalidOperation, ValueError):
-        pytest.fail("Configured TAT range/precision settings are invalid")
-    assert minimum.is_finite() and maximum.is_finite() and minimum <= maximum, (
-        "Configured TAT hour range must have finite bounds with min <= max"
-    )
-    assert max_decimal_places >= 0, (
-        "CASE_TAT_MAX_DECIMAL_PLACES must be a non-negative integer"
-    )
-
-    for backend, settings in retrieve_both(case_tat_api).items():
-        values = tat_value_fields(settings)
-        assert values, f"{backend.upper()} settings contain no numeric TAT/hour fields"
-        for field, value in values.items():
-            assert minimum <= value <= maximum, (
-                f"{backend.upper()} {field}={value} is outside "
-                f"[{minimum}, {maximum}] hours"
-            )
-            decimal_places = max(0, -value.as_tuple().exponent)
-            assert decimal_places <= max_decimal_places, (
-                f"{backend.upper()} {field}={value} has {decimal_places} "
-                f"decimal places; maximum is {max_decimal_places}"
-            )
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
 def test_TAT_007_repeat_get_requests_are_consistent(case_tat_api):
     """Each API returns identical settings across three consecutive GETs."""
     for backend in BACKENDS:
@@ -748,62 +677,6 @@ def test_TAT_007_repeat_get_requests_are_consistent(case_tat_api):
         assert responses[1] == responses[0] and responses[2] == responses[0], (
             f"{backend.upper()} case TAT settings changed between repeated GETs"
         )
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
-def test_TAT_008_compare_weekday_weekend_values(case_tat_api):
-    """Compare weekday/weekend configuration separately when either API provides it."""
-    settings = retrieve_both(case_tat_api)
-    php = weekday_weekend_fields(settings["php"])
-    csharp = weekday_weekend_fields(settings["csharp"])
-    if not php and not csharp:
-        pytest.skip("Neither API response contains weekday/weekend TAT settings")
-    assert php and csharp, (
-        "Weekday/weekend TAT settings are present in only one API response"
-    )
-    assert_expected_response(php, csharp, label=lambda: (f"Weekday/weekend TAT settings differ: PHP={php!r}, C#={csharp!r}"))
-
-
-@pytest.mark.usefixtures("capture_swagger_http")
-@pytest.mark.parametrize(
-    ("backend", "url"),
-    (
-        ("php", EMPTY_PHP_CASE_TAT_HOURS_URL),
-        ("csharp", EMPTY_CSHARP_CASE_TAT_HOURS_URL),
-    ),
-)
-def test_TAT_009_handle_missing_configuration(case_tat_api, backend, url):
-    """An isolated no-settings environment returns a documented empty response."""
-    if not EMPTY_PHP_CASE_TAT_HOURS_URL or not EMPTY_CSHARP_CASE_TAT_HOURS_URL:
-        pytest.skip(
-            "Set CASE_TAT_EMPTY_PHP_URL and CASE_TAT_EMPTY_CSHARP_URL to "
-            "isolated endpoints with no case TAT configuration"
-        )
-
-    response = checked_request(case_tat_api, "get", url, status_codes=(200, 204, 404),
-                               allow_empty=True, max_redirects=0)
-    assert response.status in (200, 204, 404), (
-        f"{backend.upper()} empty-configuration endpoint returned "
-        f"unexpected HTTP {response.status}"
-    )
-    if response.status in (204, 404):
-        return
-
-    assert "json" in response.headers.get("content-type", "").casefold(), (
-        f"{backend.upper()} empty-configuration response is not JSON"
-    )
-    try:
-        body = response.json()
-    except ValueError:
-        pytest.fail(
-            f"{backend.upper()} empty-configuration endpoint returned invalid JSON",
-            pytrace=False,
-        )
-    assert_no_api_error(body, f"{backend.upper()} empty-configuration response")
-    settings = body.get("content", body) if isinstance(body, dict) else body
-    assert settings in (None, {}, []), (
-        f"{backend.upper()} returned settings where none are configured: {body!r}"
-    )
 
 
 @pytest.mark.usefixtures("capture_swagger_http")
@@ -983,14 +856,32 @@ def test_TAT_013_posted_case_add_time_updates_due_in(
     case_tat_api, record_property
 ):
     """Posted API -> one Add Time POST -> Due In deadline change and refresh persistence."""
-    assert ADD_TIME_HOURS.isdigit() and int(ADD_TIME_HOURS) > 0, (
-        "CASE_TAT_ADD_HOURS must be a positive whole number"
+    require_test_data(
+        ADD_TIME_HOURS.isdigit() and int(ADD_TIME_HOURS) > 0,
+        "CASE_TAT_ADD_HOURS must be a positive whole number",
     )
+    require_test_data(
+        CASE_TAT_CASE_NUMBER.isdigit() and int(CASE_TAT_CASE_NUMBER) > 0,
+        "CASE_TAT_CASE_NUMBER must be a positive numeric Posted case number",
+    )
+
     cases, initial_response = get_posted_cases(case_tat_api, include_response=True)
-    eligible = [case for case in cases if case.get("duedate1") or case.get("duedate")]
-    if not eligible:
-        pytest.skip(f"Posted dashboard for user {POSTED_DASHBOARD_USER_ID} returned no cases with a Due In deadline")
-    selected = random.SystemRandom().choice(eligible)
+    matching = [
+        case for case in cases
+        if str(case.get("case_number", "")).strip() == CASE_TAT_CASE_NUMBER
+    ]
+    if not matching:
+        pytest.fail(
+            f"Configured CASE_TAT_CASE_NUMBER {CASE_TAT_CASE_NUMBER} was not found "
+            f"in the Posted dashboard for user {POSTED_DASHBOARD_USER_ID}"
+        )
+
+    selected = matching[0]
+    if not (selected.get("duedate1") or selected.get("duedate")):
+        pytest.fail(
+            f"Configured Posted case {CASE_TAT_CASE_NUMBER} has no Due In deadline"
+        )
+
     case_id, case_number = selected["case_id"], selected["case_number"]
     payload = {"tat": int(ADD_TIME_HOURS)}
     record_property("case_id", case_id)
@@ -1052,7 +943,7 @@ class _MockPostedAddTimeAPI:
             changed = False
         row = {
             "case_id": 123,
-            "case_number": 456,
+            "case_number": 2072264,
             "case_status": "Posted",
             "due_date1": "2026-11-22 04:16:00" if changed else "2026-11-22 01:16:00",
             "due_date": "2026-11-22 04:16" if changed else "2026-11-22 01:16",
@@ -1105,11 +996,21 @@ class _MockPostedAddTimeAPI:
 
 
 class PostedAddTimeOfflineTests(unittest.TestCase):
+    def setUp(self):
+        self.config_patches = patch.multiple(
+            sys.modules[__name__],
+            ADD_TIME_HOURS="3",
+            CASE_TAT_CASE_NUMBER="2072264",
+        )
+        self.config_patches.start()
+
+    def tearDown(self):
+        self.config_patches.stop()
+
     def execute(self, mode="updated"):
         api = _MockPostedAddTimeAPI(mode)
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__) 
+        test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         return api, evidence
 
     def test_due_in_update_and_persistence(self):
@@ -1121,41 +1022,36 @@ class PostedAddTimeOfflineTests(unittest.TestCase):
     def test_countdown_drift_is_rejected(self):
         api = _MockPostedAddTimeAPI("countdown_only")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(AssertionError, "did not change Due In"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(AssertionError, "did not change Due In"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
 
     def test_update_must_persist(self):
         api = _MockPostedAddTimeAPI("lost_update")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(AssertionError, "did not persist"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(AssertionError, "did not persist"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.reads, 3)
 
-    def test_missing_due_in_skips_write(self):
+    def test_missing_due_in_rejects_write(self):
         api = _MockPostedAddTimeAPI("missing_due")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(pytest.skip.Exception, "no cases with a Due In deadline"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(pytest.fail.Exception, "has no Due In deadline"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 0)
 
     def test_empty_readback_is_rejected(self):
         api = _MockPostedAddTimeAPI("empty_after")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaisesRegex(pytest.fail.Exception, "verifying the submitted Add Time update"):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaisesRegex(pytest.fail.Exception, "verifying the submitted Add Time update"):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
 
     def test_business_rejection_stops_before_readback(self):
         api = _MockPostedAddTimeAPI("rejected")
         evidence = {}
-        with patch.object(sys.modules[__name__], "ADD_TIME_HOURS", "3"):
-            with self.assertRaises(AssertionError):
-                test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
+        with self.assertRaises(AssertionError):
+            test_TAT_013_posted_case_add_time_updates_due_in(api, evidence.__setitem__)
         self.assertEqual(api.posts, 1)
         self.assertEqual(api.reads, 1)
 

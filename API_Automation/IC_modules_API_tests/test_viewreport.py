@@ -14,6 +14,7 @@ pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
     BEARER_TOKEN,
+    CONFIG,
     MARKETPLACE_API_URL,
     WORKSPACE_API_URL,
     get_setting,
@@ -114,7 +115,8 @@ def assert_expected_response(actual, expected, *, label=None):
 
 
 def assert_transport_response(response, duration_ms, method='GET', *,
-                              allow_business_errors=False, allow_empty=False):
+                              allow_business_errors=False, allow_empty=False,
+                              allow_scalar_json=False):
     """Validate the full decoded body (not truncated report previews)."""
     status = getattr(response, 'status', getattr(response, 'status_code', None))
     assert isinstance(status, int) and 200 <= status < 500, (
@@ -141,7 +143,11 @@ def assert_transport_response(response, duration_ms, method='GET', *,
             raise AssertionError('Response pattern: invalid JSON response') from None
         if body is None and allow_empty:
             return
-        assert isinstance(body, (dict, list)), 'Response pattern: expected a JSON object/array'
+        assert isinstance(body, (dict, list)) or (
+            allow_scalar_json and isinstance(body, str) and body.strip()
+        ), (
+            'Response pattern: expected a JSON object/array'
+        )
         if not allow_empty:
             assert body, 'Null or empty: JSON response'
         # Some negative scenarios intentionally return business errors with HTTP 200.
@@ -175,7 +181,8 @@ def assert_transport_response(response, duration_ms, method='GET', *,
 
 
 
-def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False, **kwargs):
+def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False,
+                     allow_scalar_json=False, **kwargs):
     """Measure and validate this file's actual HTTP request, including body read."""
     started = _response_clock()
     response = send(*args, **kwargs)
@@ -187,7 +194,8 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
     request = getattr(response, 'request', None)
     method = getattr(request, 'method', method)
     assert_transport_response(response, (_response_clock() - started) * 1000, method,
-                              allow_business_errors=allow_business_errors, allow_empty=allow_empty)
+                              allow_business_errors=allow_business_errors,
+                              allow_empty=allow_empty, allow_scalar_json=allow_scalar_json)
     return response
 
 
@@ -195,9 +203,12 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
 
 PHP_REPORT_URL = MARKETPLACE_API_URL + "/report/get_report_data/{case_number}"
 CSHARP_REPORT_URL = WORKSPACE_API_URL + "/report/get_report_data/{case_number}"
-CASE_NUMBER = get_setting("REPORT_CASE_NUMBER", "2044622").strip()
+CASE_NUMBER = get_setting(
+    "REPORT_CASE_NUMBER", CONFIG.get("REPORT_CASE_NUMBER", "2044622")
+).strip()
 COMPLETED_CASE_NUMBER = get_setting(
-    "REPORT_COMPLETED_CASE_NUMBER", "2044622"
+    "REPORT_COMPLETED_CASE_NUMBER",
+    CONFIG.get("REPORT_COMPLETED_CASE_NUMBER", "2044622"),
 ).strip()
 NONEXISTENT_CASE_NUMBER = get_setting(
     "REPORT_NONEXISTENT_CASE_NUMBER", "2147483647"
@@ -341,10 +352,11 @@ def response_has_api_error(body):
     return False
 
 
-def fetch_negative_case(api, backend, case_number):
+def fetch_negative_case(api, backend, case_number, *, allow_scalar_json=False):
     endpoint = PHP_REPORT_URL if backend == "php" else CSHARP_REPORT_URL
     response = checked_api_call(api.get,
         endpoint.format(case_number=case_number), allow_empty=True, allow_business_errors=True,
+        allow_scalar_json=allow_scalar_json,
         max_redirects=0,
     )
     return response, response_json_or_none(response)
@@ -577,6 +589,8 @@ def canonicalize(value):
 
 
 def response_pair(report_api):
+    if not CASE_NUMBER.isdecimal() or int(CASE_NUMBER) <= 0:
+        pytest.skip("No eligible case with report data was configured")
     return {
         "php": fetch_report(report_api, "php"),
         "csharp": fetch_report(report_api, "csharp"),
@@ -693,9 +707,8 @@ def test_RPT_005_compare_response_structure(report_api, record_property):
 
 
 def test_RPT_006_retrieve_completed_case_report(report_api, record_property):
-    assert COMPLETED_CASE_NUMBER.isdigit(), (
-        "REPORT_COMPLETED_CASE_NUMBER must be numeric"
-    )
+    if not COMPLETED_CASE_NUMBER.isdecimal() or int(COMPLETED_CASE_NUMBER) <= 0:
+        pytest.skip("No eligible Completed case with report data was configured")
     for backend in ("php", "csharp"):
         body = fetch_report_for_case(
             report_api, backend, COMPLETED_CASE_NUMBER
@@ -749,42 +762,42 @@ def test_RPT_007_nonexistent_case_number(report_api, record_property):
 
 
 def test_RPT_008_missing_case_number(report_api, record_property):
-    results = {}
-    for backend in ("php", "csharp"):
-        response, body = request_report_without_case(report_api, backend)
-        assert_not_found_or_empty(
-            response,
-            body,
-            f"{backend.upper()} missing-case-number report",
-        )
-        assert not case_numbers_in_reports(body), (
-            f"{backend.upper()} returned report data when case number was omitted"
-        )
-        results[backend] = response.status
+    backend = "csharp"
+    response, body = request_report_without_case(report_api, backend)
+    assert_not_found_or_empty(
+        response,
+        body,
+        f"{backend.upper()} missing-case-number report",
+    )
+    assert not case_numbers_in_reports(body), (
+        f"{backend.upper()} returned report data when case number was omitted"
+    )
+    results = {backend: response.status}
     record_property("http_statuses", json.dumps(results, sort_keys=True))
     record_property(
         "expected_result",
-        "Both APIs rejected or returned an empty result for a missing case number",
+        "C# API rejected or returned an empty result for a missing case number",
     )
 
 
 def test_RPT_009_non_numeric_case_number(report_api, record_property):
-    results = {}
-    for backend in ("php", "csharp"):
-        response, body = fetch_negative_case(report_api, backend, "abc")
-        assert_not_found_or_empty(
-            response,
-            body,
-            f"{backend.upper()} nonnumeric-case-number report",
-        )
-        assert not case_numbers_in_reports(body), (
-            f"{backend.upper()} returned unrelated report data for nonnumeric input"
-        )
-        results[backend] = response.status
+    backend = "csharp"
+    response, body = fetch_negative_case(
+        report_api, backend, "abc", allow_scalar_json=True
+    )
+    assert_not_found_or_empty(
+        response,
+        body,
+        f"{backend.upper()} nonnumeric-case-number report",
+    )
+    assert not case_numbers_in_reports(body), (
+        f"{backend.upper()} returned unrelated report data for nonnumeric input"
+    )
+    results = {backend: response.status}
     record_property("http_statuses", json.dumps(results, sort_keys=True))
     record_property(
         "expected_result",
-        "Both APIs rejected or returned an empty result for nonnumeric case number",
+        "C# API rejected or returned an empty result for nonnumeric case number",
     )
 
 

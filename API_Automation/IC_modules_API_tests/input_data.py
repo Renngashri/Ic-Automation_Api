@@ -39,11 +39,27 @@ ADD_RADIOLOGIST_CASE_NUMBER = CONFIG["ADD_RADIOLOGIST_CASE_NUMBER"]
 ADD_TIME_CASE_NUMBER = CONFIG["ADD_TIME_CASE_NUMBER"]
 CASE_DETAIL_CASE_NUMBER = CONFIG["CASE_DETAIL_CASE_NUMBER"]
 OPEN_DOCUMENT_CASE_NUMBER = CONFIG["OPEN_DOCUMENT_CASE_NUMBER"]
+DOCUMENT_CASE_NUMBERS = CONFIG["DOCUMENT_CASE_NUMBERS"]
+SPLIT_CASE_NUMBERS = CONFIG.get("SPLIT_CASE_NUMBERS", "")
 CANCEL_ADDENDUM_PENDING_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_PENDING_CASE_NUMBERS"]
 CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS = CONFIG["CANCEL_ADDENDUM_COMPLETED_CASE_NUMBERS"]
 SET_PRIORITY_CASE_NUMBERS = CONFIG["SET_PRIORITY_CASE_NUMBERS"]
 ADDENDUM_REQUEST_CASE_NUMBERS = CONFIG["ADDENDUM_REQUEST_CASE_NUMBERS"]
 CANCEL_ADDENDUM_NONEXISTENT_CASE_ID = CONFIG["CANCEL_ADDENDUM_NONEXISTENT_CASE_ID"]
+CASE_INSTRUCTION_CASE_NUMBERS = get_setting(
+    "CASE_INSTRUCTION_CASE_NUMBERS", CONFIG.get("CASE_INSTRUCTION_CASE_NUMBERS", "")
+)
+ICMODULES_CASE_INSTRUCTION_CASE_NUMBERS = get_setting(
+    "ICMODULES_CASE_INSTRUCTION_CASE_NUMBERS",
+    CONFIG.get("ICMODULES_CASE_INSTRUCTION_CASE_NUMBERS", ""),
+)
+MOVE_TO_RTA_CASE_NUMBERS = get_setting(
+    "MOVE_TO_RTA_CASE_NUMBERS", CONFIG.get("MOVE_TO_RTA_CASE_NUMBERS", "")
+)
+ICMODULES_MOVE_TO_RTA_CASE_NUMBERS = get_setting(
+    "ICMODULES_MOVE_TO_RTA_CASE_NUMBERS",
+    CONFIG.get("ICMODULES_MOVE_TO_RTA_CASE_NUMBERS", ""),
+)
 
 
 # Login API identities, URL defaults and non-secret request inputs.
@@ -189,7 +205,9 @@ def load_case_instruction_config():
 
 # Study information case selection; the APIs resolve its case ID and study IDs.
 STUDY_INFORMATION_CONFIG = {
-    "case_number": get_setting("STUDY_CASE_NUMBER", "2071867"),
+    "case_number": get_setting(
+        "STUDY_CASE_NUMBER", CONFIG.get("STUDY_CASE_NUMBER", "2071867")
+    ),
     # Confirmed absent with GET before STUDY_011 sends a PUT.
     "nonexistent_case_id": get_setting("STUDY_NONEXISTENT_CASE_ID", "2147483647"),
     # Set reject/accept when the API's validation policy is known. Observe records
@@ -246,7 +264,7 @@ SPLIT_CASE_CONFIG = {
         "copy_prefixes": {"scan": "SS", "attachment": "SA", "collaboration": "SC"},
     },
     "selection": {
-        "mode": "random",
+        "mode": "configured",
         "reuse_source_cases": True,
         "seed": get_setting("SPLIT_RANDOM_SEED") or None,
         "plan_file": get_setting("SPLIT_SELECTION_PLAN", "").strip(),
@@ -310,7 +328,13 @@ for _split_backend in SPLIT_CASE_CONFIG["backends"].values():
                             "null_scans_empty": True,
                             "scans_path": "series", "scan_id_path": "SeriesInstanceUid",
                             "scan_fingerprint_paths": ["SeriesInstanceUid", "SeriesImageCount"]},
-        "response_contract": {"error_path": "response.error", "error_value": 0, "status_code": 200},
+        "response_contract": {
+            "error_path": "response.error",
+            "error_value": 0,
+            "status_code": 200,
+            "destinations_path": "content",
+            "case_id_path": "case_id",
+        },
         "detail_params": {"user_id": get_setting("SPLIT_USER_ID", "4159"),
                           "viewer_local_accelerator": "undefined"},
         "required_source_status": "unassigned",

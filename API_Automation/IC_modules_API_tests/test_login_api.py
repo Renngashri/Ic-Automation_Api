@@ -2,21 +2,43 @@
 
 import pytest
 
-from ic_modules_api_support import (
-    GATEWAY_BASE_URL,
-    LOGIN_API_CONFIG,
-    LOGIN_BASE_URL,
-    api_context,
-    assert_expected_response,
-    auth0_configuration_diagnostic,
-    checked_api_call,
-    get_setting,
-    password_login_payload,
-    pytest,
-    quote,
-    social_registration_email,
-    verify_response,
+import base64
+import hashlib
+import json
+import random
+import re
+import sqlite3
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, BrokenBarrierError
+
+import requests
+from collections import Counter
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from html import escape
+from itertools import combinations, islice
+from pathlib import Path
+from time import monotonic
+from urllib.parse import quote, parse_qsl, urlencode, urlsplit, urlunsplit
+
+from playwright.sync_api import Playwright, expect, Error as PlaywrightError, TimeoutError as PlaywrightTimeout
+from pytest_html import extras as html_extras
+
+from input_data import (
+    BASE_URL, BEARER_TOKEN, IC_EMAIL, IC_PASSWORD, PROJECT_ROOT,
+    read_saved_settings, redact_sensitive_text, LOGIN_API_CONFIG,
+    load_rta_config, load_split_case_config, split_case_scope,
+    load_case_instruction_config, get_setting, CASE_COUNTS,
+    SPLIT_EXPECTED_RESULTS, SPLIT_SCENARIOS,
 )
+from settings_loader import NAVIGATION_TIMEOUT, RESULTS_DIR
+
+import re as _response_re
+import json as _response_json
+from time import perf_counter as _response_clock
+
+
 
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
@@ -154,3 +176,340 @@ def test_PTC_009_gateway_auth0_login(api_context, record_property):
     assert isinstance(content.get("consumer_guid"), str) and content["consumer_guid"].strip(), (
         "Expected non-empty consumer GUID"
     )
+
+_MAX_RESPONSE_MS = 45_000
+
+_MAX_RESPONSE_BYTES = 10_485_760
+
+_NO_ERROR = (None, False, 0, '0', '', [], {})
+
+_SERVER_EXCEPTION = _response_re.compile(
+    r'Traceback \(most recent call last\)|Fatal error:|Unhandled exception|'
+    r'System\.[A-Za-z.]*Exception\s*:|SQLSTATE\[', _response_re.I)
+
+def assert_no_response_errors(value, label='$', *, allow_business_errors=False):
+    """Inspect nested dictionaries/arrays; diagnostic empty strings are valid."""
+    if isinstance(value, list):
+        for index, child in enumerate(value):
+            assert_no_response_errors(child, f'{label}[{index}]',
+                                      allow_business_errors=allow_business_errors)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            field = _response_re.sub(r'[^a-z0-9]', '', str(key).lower())
+            path = f'{label}.{key}'
+            if field in {'exception', 'exceptions', 'stacktrace'}:
+                assert child in _NO_ERROR, f'Exceptions or errors inside response: {path}'
+            if not allow_business_errors:
+                if field in {'error', 'errors'}:
+                    assert child in _NO_ERROR, f'Exceptions or errors inside response: {path}'
+                if field == 'success':
+                    assert child not in (False, 0, '0', 'false'), f'Response contents assertion: {path}=false'
+                if field == 'status':
+                    assert str(child).lower() not in {'error', 'failed', 'failure'}, (
+                        f'Response contents assertion: failure status at {path}')
+            assert_no_response_errors(child, path, allow_business_errors=allow_business_errors)
+
+def assert_success_body(body, label='$', *, allow_empty=False):
+    assert isinstance(body, (dict, list)), f'Response pattern: {label} must be a JSON object/array'
+    if not allow_empty:
+        assert body, f'Null or empty: {label}'
+    assert_no_response_errors(body, label)
+    return body
+
+def assert_response_pattern(actual, expected, path='$'):
+    """Require every expected element, including every nested array position.
+
+    Inputs are the existing scenario's normalized values, so documented PHP/C#
+    naming, ordering and role differences remain handled by that scenario.
+    """
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict), f'Response pattern: {path} must be an object'
+        for key, child in expected.items():
+            assert key in actual, f'Response pattern: missing {path}.{key}'
+            assert_response_pattern(actual[key], child, f'{path}.{key}')
+    elif isinstance(expected, (list, tuple)):
+        assert type(actual) is type(expected), f'Response pattern: array type differs at {path}'
+        assert len(actual) == len(expected), f'Response pattern: element count differs at {path}'
+        for index, child in enumerate(expected):
+            assert_response_pattern(actual[index], child, f'{path}[{index}]')
+    elif expected is None:
+        assert actual is None, f'Response pattern: expected null at {path}'
+    elif isinstance(expected, bool) or isinstance(actual, bool):
+        assert type(actual) is type(expected), f'Response pattern: boolean type differs at {path}'
+    elif isinstance(expected, (str, int, float)):
+        # JSON integers/floats are both numbers; normalized IDs remain strings.
+        valid_type = isinstance(actual, (int, float)) if isinstance(expected, (int, float)) else isinstance(actual, str)
+        assert valid_type, f'Response pattern: scalar type differs at {path}'
+
+def assert_expected_response(actual, expected, *, label=None):
+    """Assert both full expected pattern and contents, preserving scenario diagnostics."""
+    try:
+        assert_response_pattern(actual, expected)
+        assert actual == expected, 'Response contents assertion: actual differs from expected'
+    except AssertionError as error:
+        context = label() if callable(label) else label
+        raise AssertionError(f'{error}' + (f' — {context}' if context else '')) from None
+    return True
+
+def assert_transport_response(response, duration_ms, method='GET', *,
+                              allow_business_errors=False, allow_empty=False):
+    """Validate the full decoded body (not truncated report previews)."""
+    status = getattr(response, 'status', getattr(response, 'status_code', None))
+    assert isinstance(status, int) and 200 <= status < 500, (
+        f'Response code: unexpected HTTP {status}; 5xx server failures are not valid responses')
+    assert 0 <= duration_ms <= _MAX_RESPONSE_MS, (
+        f'Response duration assertion: {duration_ms:.1f} ms outside 0–{_MAX_RESPONSE_MS} ms')
+    raw = response.body() if callable(getattr(response, 'body', None)) else response.content
+    # HEAD, no-content, redirects and HTTP error responses may have no body.
+    # Their specific status/body contracts are still checked by the scenario.
+    minimum = 0 if allow_empty or method.upper() == 'HEAD' or status in (204, 205, 304) or 300 <= status < 500 else 1
+    assert minimum <= len(raw) <= _MAX_RESPONSE_BYTES, (
+        f'Response size assertion: {len(raw)} bytes outside {minimum}–{_MAX_RESPONSE_BYTES}')
+    if minimum:
+        assert raw.strip(), 'Null or empty: response body is whitespace'
+    media = response.headers.get('content-type', '').lower()
+    if not raw or not any(part in media for part in ('json', 'text', 'xml', 'html')):
+        return
+    text = raw.decode('utf-8', errors='replace')
+    assert not _SERVER_EXCEPTION.search(text), 'Exceptions or errors inside response: server exception/stack trace'
+    if 'json' in media:
+        try:
+            body = _response_json.loads(text)
+        except ValueError:
+            raise AssertionError('Response pattern: invalid JSON response') from None
+        if body is None and allow_empty:
+            return
+        assert isinstance(body, (dict, list)), 'Response pattern: expected a JSON object/array'
+        if not allow_empty:
+            assert body, 'Null or empty: JSON response'
+        # Some negative scenarios intentionally return business errors with HTTP 200.
+        # Their callers assert the specific rejection and absence of state changes.
+        assert_no_response_errors(
+            body, allow_business_errors=allow_business_errors or status >= 300)
+    elif 'event-stream' in media:
+        chunks, lines = [], []
+        for line in text.splitlines() + ['']:
+            if line.startswith('data:'):
+                lines.append(line[5:].lstrip())
+            elif not line:
+                if lines:
+                    chunks.append('\n'.join(lines))
+                    lines = []
+        assert chunks or allow_empty, 'Null or empty: event-stream has no data events'
+        data_events = 0
+        for chunk in chunks:
+            if chunk.strip() == '[DONE]':
+                continue
+            try:
+                body = _response_json.loads(chunk)
+            except ValueError:
+                raise AssertionError('Response pattern: invalid event-stream JSON') from None
+            data_events += 1
+            assert isinstance(body, (dict, list)), 'Response pattern: expected a JSON event object/array'
+            assert body or allow_empty, 'Null or empty: event-stream data'
+            assert_no_response_errors(
+                body, allow_business_errors=allow_business_errors or status >= 300)
+        assert data_events or allow_empty, 'Null or empty: event-stream has no JSON data events'
+
+def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False, **kwargs):
+    """Measure and validate this file's actual HTTP request, including body read."""
+    started = _response_clock()
+    response = send(*args, **kwargs)
+    if callable(getattr(response, 'body', None)):
+        response.body()
+    else:
+        _ = response.content
+    method = kwargs.get('method', getattr(send, '__name__', 'GET')).upper()
+    request = getattr(response, 'request', None)
+    method = getattr(request, 'method', method)
+    assert_transport_response(response, (_response_clock() - started) * 1000, method,
+                              allow_business_errors=allow_business_errors, allow_empty=allow_empty)
+    return response
+
+LOGIN_BASE_URL = LOGIN_API_CONFIG["base_url"]
+
+GATEWAY_BASE_URL = LOGIN_API_CONFIG["gateway_url"]
+
+REGISTRATION_COUNTER_PATH = (
+    PROJECT_ROOT / ".local-state" / "registration-counters.sqlite3"
+)
+
+def auth0_login_token():
+    """Prefer UC3's saved token over stale terminal exports."""
+    saved = read_saved_settings()
+    name = "LOGIN_PTC_003_AUTH_TOKEN"
+    if saved.get(name) and saved[name].strip():
+        return saved[name], name, "private settings"
+    for name in ("LOGIN_PTC_003_AUTH_TOKEN", "LOGIN_AUTH_TOKEN"):
+        if get_setting(name):
+            return get_setting(name), name, "runtime/settings"
+    return "", "storage_state", "none"
+
+def api_context(playwright: Playwright, request):
+    """Give each test its own cookie/session storage."""
+    options = {"extra_http_headers": {"Accept": "application/json"}}
+    token = BEARER_TOKEN
+    storage = None
+    if request.node.name == "test_PTC_003_auth0_login":
+        token, _, _ = auth0_login_token()
+        storage = get_setting("LOGIN_PTC_003_STORAGE_STATE")
+        if not token and not storage:
+            pytest.skip(
+                "Auth0 login requires LOGIN_PTC_003_AUTH_TOKEN, LOGIN_AUTH_TOKEN, "
+                "or LOGIN_PTC_003_STORAGE_STATE; email/role alone returned HTTP 401"
+            )
+    elif request.node.name == "test_PTC_002_auth0_token":
+        token = None  # Auth0 code exchange uses its own code/PKCE credentials.
+    elif request.node.name == "test_PTC_004_password_login":
+        storage = get_setting("LOGIN_PTC_004_STORAGE_STATE")
+    elif request.node.name in (
+        "test_PTC_007_social_register",
+        "test_PTC_008_logout",
+        "test_PTC_009_gateway_auth0_login",
+    ):
+        case = request.node.name.split("_")[2]
+        token = get_setting(f"LOGIN_PTC_{case}_AUTH_TOKEN") or get_setting("LOGIN_GATEWAY_AUTH_TOKEN")
+        storage = get_setting(f"LOGIN_PTC_{case}_STORAGE_STATE")
+    if token and token.strip():
+        token = token.strip()
+        options["extra_http_headers"]["Authorization"] = (
+            token if token.lower().startswith("bearer ") else f"Bearer {token}"
+        )
+    if storage:
+        options["storage_state"] = storage
+    context = playwright.request.new_context(
+        **options,
+        timeout=30000,
+    )
+    try:
+        yield context
+    finally:
+        context.dispose()
+
+def response_diagnostic(body):
+    """Expose only error/message fields, redacting configured secrets."""
+    messages = []
+    if isinstance(body, dict):
+        for key, value in body.items():
+            if key in ("error", "message", "error_description", "msg") and isinstance(value, (str, int)):
+                messages.append(f"{key}={value}")
+            elif isinstance(value, dict):
+                messages.append(response_diagnostic(value))
+    text = "; ".join(filter(None, messages))
+    text = redact_sensitive_text(text)
+    text = re.sub(r"[\w.+-]+@[\w.-]+", "[EMAIL]", text)
+    if "invalid_grant" in text:
+        text += "; supply a fresh unused AUTH0_CODE and its matching AUTH0_CODE_VERIFIER"
+    return text[:1000]
+
+def verify_response(response, record_property, failure_hint=""):
+    """Validate HTTP and explicit API errors without logging credentials/tokens."""
+    record_property("actual_status_code", response.status)
+    record_property("expected_status", 200)
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    diagnostic = response_diagnostic(body)
+    if failure_hint:
+        diagnostic = f"{diagnostic}; {failure_hint}"
+    assert response.status == 200, (
+        f"Expected HTTP 200, received HTTP {response.status}. {diagnostic}"
+    )
+    assert "json" in response.headers.get("content-type", "").lower(), (
+        "Expected a JSON response"
+    )
+    if body is None:
+        pytest.fail("The API returned invalid JSON", pytrace=False)
+
+    assert isinstance(body, (dict, list)) and body, "Expected a non-empty JSON response"
+    if isinstance(body, dict):
+        # The API can return an application error inside an HTTP 200 envelope.
+        envelopes = [body]
+        if isinstance(body.get("response"), dict):
+            envelopes.append(body["response"])
+        for envelope in envelopes:
+            if "error" in envelope:
+                assert envelope["error"] in (None, False, 0, "0", ""), (
+                    f"The API reported an error. {diagnostic}"
+                )
+            assert envelope.get("success") not in (False, 0, "0", "false"), (
+                f"The API reported success=false. {diagnostic}"
+            )
+            assert str(envelope.get("status", "")).lower() not in (
+                "error", "failed", "failure",
+            ), f"The API reported a failure status. {diagnostic}"
+    assert_success_body(body, "verify_response")
+    return body
+
+def password_login_payload():
+    """Use the same IC credentials for API and browser login."""
+    email = get_setting("IC_EMAIL", "").strip()
+    password = get_setting("IC_PASSWORD", "")
+    role = get_setting("LOGIN_ROLE", LOGIN_API_CONFIG["password_role"]).strip()
+    if not email or not password:
+        pytest.skip("Set IC_EMAIL and IC_PASSWORD in ic_modules/.env")
+    if not role:
+        pytest.fail("LOGIN_ROLE must be non-empty", pytrace=False)
+    return {"email": email, "password": password, "role": role}
+
+def auth0_configuration_diagnostic():
+    """Compare runtime and saved private credentials without exposing either token."""
+    token, source, origin = auth0_login_token()
+    token = token.strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    fingerprint = hashlib.sha256(token.encode()).hexdigest()[:12] if token else "none"
+    file_values = read_saved_settings()
+    file_token = (file_values.get(source) or "").strip() if source else ""
+    if file_token.lower().startswith("bearer "):
+        file_token = file_token[7:].strip()
+    return (
+        f"auth_source={source}; auth_origin={origin}; token_sha256={fingerprint}; "
+        f"matches_saved_settings={token == file_token}; "
+        f"storage_state_configured={bool(get_setting('LOGIN_PTC_003_STORAGE_STATE'))}"
+    )
+
+def social_registration_email():
+    """Reserve the next persistent plus-address number for this mailbox."""
+    email = get_setting("LOGIN_PTC_007_EMAIL", LOGIN_API_CONFIG["registration_email"]).strip()
+    local, separator, domain = email.partition("@")
+    if not separator or not local or not domain or "@" in domain:
+        pytest.fail("Set LOGIN_PTC_007_EMAIL to a valid test mailbox", pytrace=False)
+    local = local.split("+", 1)[0]
+    if not local or len(local) + 2 > 64:
+        pytest.fail("LOGIN_PTC_007_EMAIL local part cannot accommodate a unique alias", pytrace=False)
+    REGISTRATION_COUNTER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(str(REGISTRATION_COUNTER_PATH), timeout=30)
+    try:
+        with connection:
+            # Serialize parallel runs so they cannot reserve the same number.
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS counters (mailbox TEXT PRIMARY KEY, last_number INTEGER NOT NULL)"
+            )
+            mailbox = f"{local}@{domain}".casefold()
+            row = connection.execute(
+                "SELECT last_number FROM counters WHERE mailbox = ?", (mailbox,)
+            ).fetchone()
+            number = row[0] + 1 if row else 1
+            alias = f"{local}+{number}"
+            if len(alias) > 64:
+                pytest.fail("Registration alias exceeds the email local-part limit", pytrace=False)
+            connection.execute(
+                "INSERT OR REPLACE INTO counters (mailbox, last_number) VALUES (?, ?)",
+                (mailbox, number),
+            )
+    finally:
+        connection.close()
+    return f"{alias}@{domain}"
+
+def field(value, path):
+    for key in path.split(".") if path else []:
+        if isinstance(value, list):
+            assert key.isdecimal() and int(key) < len(value), f"Missing array path: {path}"
+            value = value[int(key)]
+        else:
+            assert isinstance(value, dict) and key in value, f"Missing JSON path: {path}"
+            value = value[key]
+    return value

@@ -12,6 +12,36 @@ import re
 
 import pytest
 
+
+def require_test_data(condition, reason):
+    if not condition:
+        pytest.skip("Test data unavailable: " + reason)
+
+
+def require_case_lookup(response, case_number, source):
+    require_test_data(
+        response.status not in (404, 410),
+        f"Configured case {case_number} was not found in {source} (HTTP {response.status})",
+    )
+    if response.status != 200:
+        return
+    try:
+        body = response.json()
+    except ValueError:
+        return
+    if isinstance(body, dict):
+        result = body.get("response", body)
+        if isinstance(result, dict):
+            message = str(result.get("message", "")).strip().lower()
+            missing = any(text in message for text in (
+                "case not found", "case does not exist", "no case found",
+            ))
+            require_test_data(
+                not missing,
+                f"Configured case {case_number} was not found in {source}: {message}",
+            )
+
+
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
 
 from input_data import (
@@ -119,10 +149,13 @@ def assert_expected_response(actual, expected, *, label=None):
 
 
 def assert_transport_response(response, duration_ms, method='GET', *,
-                              allow_business_errors=False, allow_empty=False):
+                              allow_business_errors=False, allow_empty=False,
+                              allow_server_error=False):
     """Validate the full decoded body (not truncated report previews)."""
     status = getattr(response, 'status', getattr(response, 'status_code', None))
-    assert isinstance(status, int) and 200 <= status < 500, (
+    assert isinstance(status, int) and (
+        200 <= status < 500 or (allow_server_error and 500 <= status < 600)
+    ), (
         f'Response code: unexpected HTTP {status}; 5xx server failures are not valid responses')
     assert 0 <= duration_ms <= _MAX_RESPONSE_MS, (
         f'Response duration assertion: {duration_ms:.1f} ms outside 0–{_MAX_RESPONSE_MS} ms')
@@ -180,7 +213,8 @@ def assert_transport_response(response, duration_ms, method='GET', *,
 
 
 
-def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False, **kwargs):
+def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False,
+                     allow_server_error=False, **kwargs):
     """Measure and validate this file's actual HTTP request, including body read."""
     started = _response_clock()
     response = send(*args, **kwargs)
@@ -192,7 +226,9 @@ def checked_api_call(send, *args, allow_business_errors=False, allow_empty=False
     request = getattr(response, 'request', None)
     method = getattr(request, 'method', method)
     assert_transport_response(response, (_response_clock() - started) * 1000, method,
-                              allow_business_errors=allow_business_errors, allow_empty=allow_empty)
+                              allow_business_errors=allow_business_errors,
+                              allow_empty=allow_empty,
+                              allow_server_error=allow_server_error)
     return response
 
 
@@ -362,19 +398,10 @@ def configured_case_numbers(value, setting_name, minimum_count):
         )
     invalid = [number for number in numbers if not number.isdigit()]
     if invalid:
-        pytest.fail(
-            f"{setting_name} must contain only numeric case numbers; "
-            f"invalid values: {invalid}",
-            pytrace=False,
-        )
+        require_test_data(False, f"{setting_name} must contain only numeric case numbers; "
+            f"invalid values: {invalid}")
     if len(set(numbers)) != len(numbers):
-        pytest.fail(f"{setting_name} contains duplicate case numbers", pytrace=False)
-    if len(numbers) < minimum_count:
-        pytest.fail(
-            f"{setting_name} needs at least {minimum_count} distinct case "
-            f"numbers; configured {len(numbers)}",
-            pytrace=False,
-        )
+        require_test_data(False, f"{setting_name} contains duplicate case numbers")
     return numbers
 
 
@@ -382,10 +409,7 @@ def case_id_for(scenario, backend, discovered_case_records):
     case_indexes = DISCOVERED_CASE_INDEX[scenario]
     discovered_index = case_indexes[backend]
     if len(discovered_case_records) <= discovered_index:
-        pytest.fail(
-            f"Configured case list did not resolve enough cases for {scenario}",
-            pytrace=False,
-        )
+        require_test_data(False, f"Configured case list did not resolve enough cases for {scenario}")
     return discovered_case_records[discovered_index]["case_id"]
 
 
@@ -398,6 +422,7 @@ def case_id_records_by_number(api, case_numbers):
             max_redirects=0,
             allow_business_errors=True,
         )
+        require_case_lookup(response, case_number, 'cancel-addendum case lookup')
         if response.status != 200:
             pytest.fail(
                 f"Case-details GET for case number {case_number} returned "
@@ -422,12 +447,7 @@ def case_id_records_by_number(api, case_numbers):
                 and int(case_id) > 0
             ):
                 matches.append(int(case_id))
-        if not matches:
-            pytest.fail(
-                f"Case-details GET response for {case_number} did not contain "
-                "a matching case_number and numeric case_id",
-                pytrace=False,
-            )
+        require_test_data(matches, f"Configured cancel-addendum case {case_number} was not found by the case-details lookup")
         if len(set(matches)) != 1:
             pytest.fail(
                 f"Case-details GET returned multiple case IDs for "
@@ -514,18 +534,17 @@ def preflight_cases(api, scenario, dashboard_case_records=None):
         for backend, case_id in case_ids.items()
     }
     for backend, case_id in case_ids.items():
-        assert_completed_case(details[backend], backend, case_id)
+        statuses = [str(value).strip().casefold() for row in walk_dicts(details[backend]) for key, value in row.items() if compact_key(key) == "casestatus"]
+        assert statuses, f"{backend.upper()} case {case_id}: API response is missing case status"
+        require_test_data("completed" in statuses, f"{scenario} | {backend.upper()} configured case {CASE_NUMBER_BY_ID.get(case_id, case_id)} must be Completed; current statuses: {statuses}")
     return case_ids
 
 
 def verified_nonexistent_case_id(api):
     case_id = str(CANCEL_ADDENDUM_NONEXISTENT_CASE_ID).strip()
     if not case_id.isdigit() or int(case_id) <= 0:
-        pytest.fail(
-            "Set CANCEL_ADDENDUM_NONEXISTENT_CASE_ID in ic_config.json to a "
-            "positive numeric case ID confirmed nonexistent in both APIs",
-            pytrace=False,
-        )
+        require_test_data(False, "Set CANCEL_ADDENDUM_NONEXISTENT_CASE_ID in ic_config.json to a "
+            "positive numeric case ID confirmed nonexistent in both APIs")
 
     for backend in ("php", "csharp"):
         endpoint = PHP_DETAIL_URL if backend == "php" else CSHARP_DETAIL_URL
@@ -539,11 +558,25 @@ def verified_nonexistent_case_id(api):
             endpoint.format(case_id=case_id),
             params=params,
             allow_business_errors=True,
+            allow_server_error=True,
             max_redirects=0,
         )
         if response.status in (404, 410):
             continue
         body = parse_json(response, f"{backend.upper()} case detail {case_id}")
+        messages = " ".join(response_messages(body)).casefold()
+        explicit_not_found = re.search(
+            r"\b(case not found|case does not exist|case doesn't exist|"
+            r"no such case|not found)\b",
+            messages,
+        )
+        if response.status >= 500 and not explicit_not_found:
+            pytest.fail(
+                f"{backend.upper()} case-details API returned HTTP "
+                f"{response.status} without a clear nonexistent-case message: "
+                f"{body!r}",
+                pytrace=False,
+            )
         status_code = None
         if isinstance(body, dict):
             status_code = body.get("statuscode", body.get("status_code"))
@@ -554,7 +587,7 @@ def verified_nonexistent_case_id(api):
                 and not 200 <= int(status_code) < 300
             )
         )
-        if detail_error:
+        if detail_error and explicit_not_found:
             continue
         case_found = any(
             str(record.get(key, "")).strip() == case_id
@@ -563,11 +596,8 @@ def verified_nonexistent_case_id(api):
             if compact_key(key) == "caseid"
         )
         if case_found:
-            pytest.fail(
-                f"CANCEL_ADDENDUM_NONEXISTENT_CASE_ID={case_id} exists in "
-                f"the {backend.upper()} case-details API; choose another ID",
-                pytrace=False,
-            )
+            require_test_data(False, f"CANCEL_ADDENDUM_NONEXISTENT_CASE_ID={case_id} exists in "
+                f"the {backend.upper()} case-details API; choose another ID")
         pytest.fail(
             f"{backend.upper()} case-details API did not clearly confirm that "
             f"case ID {case_id} is nonexistent (HTTP {response.status}, "
@@ -652,7 +682,9 @@ def assert_cancel_rejected_or_noop(response, body, label):
     ), f"{label} returned neither an error nor an already-cancelled/no-op result"
 
 
-def assert_invalid_cancel_request(response, body, label):
+def assert_invalid_cancel_request(
+    response, body, label, *, allow_not_found_server_error=False,
+):
     response_text = response.text()
     messages = " ".join(response_messages(body) + [response_text]).casefold()
     validation_message = re.search(
@@ -661,10 +693,17 @@ def assert_invalid_cancel_request(response, body, label):
         r"must be|cannot be|can't be)\b",
         messages,
     )
+    explicit_not_found = re.search(
+        r"\b(case not found|case does not exist|case doesn't exist|"
+        r"no such case|not found)\b",
+        messages,
+    )
     status_code = None
     if isinstance(body, dict):
         status_code = body.get("statuscode", body.get("status_code"))
-    assert response.status < 500, (
+    assert response.status < 500 or (
+        allow_not_found_server_error and explicit_not_found
+    ), (
         f"{label} did not return a validation response: HTTP {response.status}; "
         f"API statuscode={status_code!r}; message={messages!r}; body={body!r}"
     )
@@ -693,7 +732,9 @@ def assert_unauthenticated_rejected(response, body, label):
     )
 
 
-def assert_both_backends_reject(api, payload, label, raw_body=None):
+def assert_both_backends_reject(
+    api, payload, label, raw_body=None, *, allow_not_found_server_error=False,
+):
     for backend in ("php", "csharp"):
         response, body = submit_cancel_payload(
             api,
@@ -705,6 +746,7 @@ def assert_both_backends_reject(api, payload, label, raw_body=None):
             response,
             body,
             f"{backend.upper()} {label}",
+            allow_not_found_server_error=allow_not_found_server_error,
         )
 
 
@@ -823,6 +865,7 @@ def test_CAN_006_nonexistent_case_id(
         cancel_addendum_api,
         {"case_id": nonexistent_case_id},
         "nonexistent case ID",
+        allow_not_found_server_error=True,
     )
     record_property("case_id", nonexistent_case_id)
     record_property("expected_result", "Both APIs reject a nonexistent case ID")

@@ -291,3 +291,46 @@ def test_export_summary_includes_zero_counts_and_does_not_invent_failed_counts(t
     payload = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S).group(1))
     assert payload['export_summary'] == summary
     assert 'id="export-summary"' in html
+
+
+def test_sequential_ic_runs_keep_previous_modules_and_exact_history(tmp_path):
+    from swagger_report import write_suite_reports
+    root = tmp_path / 'results'
+    def run(filename, status):
+        nodeid = 'IC_modules_API_tests/' + filename + '::test_example'
+        row = {'nodeid': nodeid, 'name': 'test_example', 'status': status,
+               'properties': {'case_number': '123'}}
+        write_suite_reports(root, {'current': row}, {'start_ist': status})
+        return row
+    first = run('assign_case.py', 'FAILED')
+    destination = root / 'ic_modules_API_results/report.html'
+    original = destination.read_bytes()
+    second = run('test_addtime.py', 'SKIPPED')
+    def payload():
+        return json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', destination.read_text(), re.S).group(1))
+    tests = {row['nodeid']: row for row in payload()['tests']}
+    assert tests[first['nodeid']]['status'] == 'FAILED'
+    assert tests[second['nodeid']]['status'] == 'SKIPPED'
+    history = destination.parent / 'history'
+    assert original in [path.read_bytes() for path in history.glob('previous_*.html')]
+    assert len(list(history.glob('run_*.html'))) == 2
+    run('assign_case.py', 'PASSED')
+    tests = {row['nodeid']: row for row in payload()['tests']}
+    assert len(tests) == 2
+    assert tests[first['nodeid']]['status'] == 'PASSED'
+    assert tests[second['nodeid']]['status'] == 'SKIPPED'
+    assert len(list(history.glob('run_*.html'))) == 3
+    assert tests[first['nodeid']]['properties']['execution_started_ist'] == 'PASSED'
+    assert tests[second['nodeid']]['properties']['execution_started_ist'] == 'SKIPPED'
+
+
+def test_legacy_ic_report_preserved_even_without_embedded_results(tmp_path):
+    from swagger_report import write_suite_reports
+    destination = tmp_path / 'ic_modules_API_results/report.html'
+    destination.parent.mkdir()
+    original = '<html>Old report without embedded data</html>'
+    destination.write_text(original)
+    row = {'nodeid': 'IC_modules_API_tests/assign_case.py::test_example',
+           'name': 'test_example', 'status': 'PASSED'}
+    write_suite_reports(tmp_path, {'current': row})
+    assert original in [path.read_text() for path in (destination.parent / 'history').glob('previous_*.html')]

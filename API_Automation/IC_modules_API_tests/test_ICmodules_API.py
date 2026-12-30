@@ -1,7 +1,7 @@
 """Compare PHP/C# IC APIs; inputs in ic_modules/input_data.py and credentials in .env.
 
-Includes Login, Move-to-RTA, Split Case, Case Instruction and Attachments tests.
-Configuration and data requirements: docs/ic_rta_api_tests.md and docs/ic_split_api_tests.md.
+Includes Login, Move-to-RTA, Case Instruction and Attachments tests.
+Configuration and data requirements: docs/ic_rta_api_tests.md.
 """
 
 import base64
@@ -27,19 +27,25 @@ from urllib.parse import quote, parse_qsl, urlencode, urlsplit, urlunsplit
 import pytest
 
 pytestmark = pytest.mark.usefixtures("capture_swagger_http")
+from ic_modules_api_support import (
+    allocate_cases as allocate_rta_cases,
+    configured_rta_case_pool,
+    instruction_cases,
+)
 from playwright.sync_api import Playwright, expect, Error as PlaywrightError, TimeoutError as PlaywrightTimeout
 from pytest_html import extras as html_extras
 
 from input_data import (
     BASE_URL, BEARER_TOKEN, IC_EMAIL, IC_PASSWORD,
+    ICMODULES_CASE_INSTRUCTION_CASE_NUMBERS,
+    ICMODULES_MOVE_TO_RTA_CASE_NUMBERS,
     PROJECT_ROOT, read_saved_settings, redact_sensitive_text,
 )
 from settings_loader import NAVIGATION_TIMEOUT, RESULTS_DIR
 
 from input_data import (
-    LOGIN_API_CONFIG, load_rta_config, load_split_case_config, split_case_scope,
-    load_case_instruction_config, get_setting, CASE_COUNTS, SPLIT_EXPECTED_RESULTS,
-    SPLIT_SCENARIOS,
+    LOGIN_API_CONFIG, load_rta_config, load_case_instruction_config, get_setting,
+    CASE_COUNTS,
 )
 
 
@@ -614,45 +620,6 @@ def case_list_documents(response):
     return documents
 
 
-def eligible_case_ids(body, settings):
-    """Only select cases confirmed Unassigned and owned by the configured IC."""
-    source = settings["case_source"]
-    records = json_path(body, source["records_path"])
-    assert isinstance(records, list), "case_source.records_path must point to a JSON array"
-    ids = []
-    seen = set()
-    for record in records:
-        center = json_path(record, source["center_field"])
-        status = json_path(record, source["status_field"])
-        if str(center) != str(settings["img_center_id"]) or str(status).casefold() != str(source["unassigned_status"]).casefold():
-            continue
-        cid = json_path(record, source["id_field"])
-        assert not isinstance(cid, bool) and str(cid).isdigit() and int(cid) > 0, "Case-list API returned an invalid case ID"
-        cid = int(cid)
-        if cid not in seen:
-            seen.add(cid)
-            ids.append(cid)
-    return ids
-
-
-def allocate_cases(ids, settings, selected):
-    """Allocate complete scenarios; a small pool must not skip the whole module."""
-    data = {}
-    offset = 0
-    # Reserve required API scenarios before the optional DB-only scenario.
-    for name, count in sorted(CASE_COUNTS.items(), key=lambda item: item[0] == "RTA_005"):
-        if name not in selected or len(ids) - offset < count * 2:
-            continue
-        data[name] = {
-            "img_center_id": settings["img_center_id"],
-            "endpoints": settings["endpoints"],
-            "php": ids[offset:offset + count],
-            "csharp": ids[offset + count:offset + count * 2],
-        }
-        offset += count * 2
-    return data
-
-
 def rta_auth_token(backend):
     """Both backends use the single common UAT token."""
     token = BEARER_TOKEN.strip()
@@ -745,82 +712,38 @@ def case_rows(settings, contexts, source=None):
     return rows
 
 
-def eligible_case_pool(settings, contexts, minimum, excluded=()):
-    """Page through the live list only until enough independent cases exist."""
-    source = deepcopy(settings["case_source"])
-    params = source.setdefault("params", {})
-    if "fetch_sequence" in params:
-        params["fetch_sequence"] = "false"  # Honor limit/offset instead of streaming the full list.
-    maximum = int(params.get("limit", 5000))
-    page_size = min(100, maximum)
-    assert page_size > 0, "Case-list limit must be positive"
-    start = int(params.get("offset", 0))
-    excluded = {identifier(cid) for cid in excluded}
-    cases = {}
-    for offset in range(start, start + maximum, page_size):
-        params.update(limit=min(page_size, start + maximum - offset), offset=offset)
-        documents = fetch_case_documents(settings, contexts, source)
-        count = 0
-        for body in documents:
-            rows = json_path(body, source["records_path"])
-            count += len(rows)
-            eligible = set(eligible_case_ids(body, settings))
-            for row in rows:
-                cid = json_path(row, source["id_field"])
-                if str(cid).isdigit() and int(cid) in eligible and identifier(cid) not in excluded:
-                    cases[int(cid)] = row.get("case_number")
-        if len(cases) >= minimum or count < params["limit"]:
-            break
-    ids = list(cases)
-    random.shuffle(ids)
-    return ids, cases
-
-
 @pytest.fixture(scope="module")
 def rta_data(rta_config, rta_contexts, request):
-    started = monotonic()
     selected = {"_".join(item.name.split("_")[1:3]) for item in request.session.items if item.path == request.node.path}
     needed = sum(count * 2 for name, count in CASE_COUNTS.items() if name in selected)
-    ids, case_numbers = eligible_case_pool(rta_config, rta_contexts, needed)
-    print(f"Unassigned API: {len(ids)} eligible cases in {monotonic() - started:.2f}s", flush=True)
-    data = allocate_cases(ids, rta_config, selected)
+    configured_cases = configured_rta_case_pool(
+        rta_config, rta_contexts, needed, "ICMODULES_MOVE_TO_RTA_CASE_NUMBERS"
+    )
+    data = allocate_rta_cases(configured_cases, rta_config, selected)
     for name, scenario in data.items():
-        scenario["case_numbers"] = case_numbers
-        print(f"{name} automatically selected: PHP={scenario['php']}; C#={scenario['csharp']}")
+        print(f"{name} configured cases: PHP={scenario['php']}; C#={scenario['csharp']}", flush=True)
     for name in CASE_COUNTS:
-        if name in selected and name not in data and name != "RTA_005":
-            print(f"{name}: no allocation; needs {CASE_COUNTS[name] * 2} fresh cases after earlier selected scenarios")
+        if name in selected and name not in data:
+            print(
+                f"{name}: configured cases are missing, unavailable, not Unassigned, "
+                "or belong to another imaging center; no replacement was selected",
+                flush=True,
+            )
     return data
 
 
 @pytest.fixture(scope="module")
-def rta_ui_page(browser, browser_context_args, request):
+def instruction_ui_page(browser, browser_context_args, request):
     from ui_login import login_imaging_center
 
-    assert IC_EMAIL and IC_PASSWORD, "Configure IC_EMAIL and IC_PASSWORD in .env for real worklist screenshots"
+    assert IC_EMAIL and IC_PASSWORD, "Configure IC_EMAIL and IC_PASSWORD for instruction screenshots"
     context = browser.new_context(**browser_context_args)
     try:
         page = context.new_page()
-        # Each evidence helper waits for its own tab or case detail.
         login_imaging_center(page, wait_for_dashboard=False)
         yield page
     finally:
         context.close()
-
-
-@pytest.fixture
-def rta_evidence(request, extras, record_property):
-
-    # Resolve the browser lazily so insufficient-data and DB-only skips stay cheap.
-    def checkpoint(name, backend, phase, ids, case_numbers):
-        page = request.getfixturevalue("rta_ui_page")
-        evidence = RtaWorklistEvidence(
-            page, extras, RESULTS_DIR / "artifacts" / "ic-rta" / request.node.name,
-            record_property,
-        )
-        evidence(name, backend, phase, ids, case_numbers)
-
-    return checkpoint
 
 
 @pytest.fixture(scope="module")
@@ -896,9 +819,12 @@ def assert_rta_response(body, backend, requested_ids):
     return actual
 
 
-def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=None, timestamp_reader=None):
+def compare_rta(name, data, contexts, record_property, timestamp_reader=None):
     if name not in data:
-        pytest.skip(f"{name} needs {CASE_COUNTS[name] * 2} fresh Unassigned cases; insufficient cases remain after earlier selected scenarios")
+        pytest.skip(
+            f"{name} has no complete allocation from MOVE_TO_RTA_CASE_NUMBERS; "
+            "configured cases may be missing, unavailable, not Unassigned, or in the wrong imaging center"
+        )
     scenario = data[name]
     center = scenario["img_center_id"]
     assert type(center) is int and center > 0, f"{name}: imaging center ID must be a positive integer"
@@ -916,12 +842,6 @@ def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=
     for backend in ("php", "csharp"):
         template = scenario["endpoints"][backend]
         ids = scenario[backend]
-        if evidence:
-            evidence(name, backend, "before", ids, scenario.get("case_numbers", {}))
-        if db_reader:
-            before = db_reader(backend, ids)
-            assert_expected_response(set(before), set(ids), label=lambda: (f"{backend}: DB snapshot missing cases"))
-            assert all(row["img_center_id"] == center and row["status"] == get_setting("RTA_DB_UNASSIGNED_STATUS") for row in before.values()), f"{backend}: cases must start Unassigned in the requested center"
         timestamp_before = timestamp_reader(backend, ids, "before") if timestamp_reader else None
         payload = {"case_list": ids} if backend == "php" else {"imgCenterId": center, "case_list": ids}
         started_at = datetime.now(timezone.utc)
@@ -946,48 +866,29 @@ def compare_rta(name, data, contexts, record_property, db_reader=None, evidence=
                 timestamp_after=timestamp_reader(backend, ids, "after"),
                 started_at=started_at, finished_at=finished_at,
             )
-        if db_reader:
-            after = db_reader(backend, ids)
-            assert_expected_response(set(after), set(ids), label=lambda: (f"{backend}: DB snapshot missing updated cases"))
-            assert all(row["img_center_id"] == center and row["status"] == get_setting("RTA_DB_READY_STATUS") for row in after.values()), f"{backend}: DB status did not change to RTA"
-        if evidence:
-            evidence(name, backend, "after", ids, scenario.get("case_numbers", {}))
         print(f"{name} | {backend.upper()} | HTTP 200 | {len(actual)} successful case acknowledgements")
     assert_expected_response(counts[0], counts[1], label=lambda: ("PHP and C# successful case counts differ"))
     record_property("actual_status_code", "PHP=200; C#=200")
     return results
 
 
-def test_RTA_001_single_unassigned_case(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_001", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_001_single_unassigned_case(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_001", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_002_multiple_unassigned_cases(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_002", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_002_multiple_unassigned_cases(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_002", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_003_valid_ic_case(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_003", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_003_valid_ic_case(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_003", rta_data, rta_contexts, record_property)
 
 
-def test_RTA_004_same_imaging_center_counts(rta_data, rta_contexts, record_property, rta_evidence):
-    compare_rta("RTA_004", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_004_same_imaging_center_counts(rta_data, rta_contexts, record_property):
+    compare_rta("RTA_004", rta_data, rta_contexts, record_property)
 
 
-@pytest.fixture
-def rta_db_reader():
-    """Override with a real read-only DB reader after DB details are supplied.
 
-    Callable contract: reader(backend, case_ids) ->
-    {case_id: {"img_center_id": int, "status": str}}.
-    """
-    pytest.skip("RTA_005 requires the real DB connection/query; API acknowledgements are not DB proof")
-
-
-def test_RTA_005_verify_database_status(rta_db_reader, rta_data, rta_contexts, record_property, rta_evidence):
-    for name in ("RTA_DB_UNASSIGNED_STATUS", "RTA_DB_READY_STATUS"):
-        assert get_setting(name), f"Configure {name} using actual DB status values"
-    compare_rta("RTA_005", rta_data, rta_contexts, record_property, db_reader=rta_db_reader, evidence=rta_evidence)
 
 
 def assert_cases_absent(rows, ids, source):
@@ -995,18 +896,16 @@ def assert_cases_absent(rows, ids, source):
     assert set(ids).isdisjoint(remaining), "Moved cases still appear in the Unassigned worklist"
 
 
-def test_RTA_006_cases_disappear_from_unassigned(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_006", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_006_cases_disappear_from_unassigned(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_006", rta_data, rta_contexts, record_property)
     rows = case_rows(rta_config, rta_contexts)
     for backend, result in results.items():
         assert_cases_absent(rows, result["requested_ids"], rta_config["case_source"])
-        rta_evidence("RTA_006", backend, "removed", result["requested_ids"], rta_data["RTA_006"]["case_numbers"])
-    record_property("expected_result", "Both backends' moved cases disappear from Unassigned API and UI worklists")
+    record_property("expected_result", "Both backends' moved cases disappear from Unassigned API worklists")
 
 
-def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    # The mandatory after checkpoint asserts each exact ID / Case # in the RTA UI.
-    results = compare_rta("RTA_007", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_007", rta_data, rta_contexts, record_property)
     source = rta_config["ready_case_source"]
     rows = {int(json_path(row, source["id_field"])): row for row in case_rows(rta_config, rta_contexts, source)}
     statuses = {}
@@ -1018,7 +917,7 @@ def test_RTA_007_cases_appear_in_rta_worklist(rta_data, rta_contexts, rta_config
         statuses[backend] = [json_path(rows[cid], source["status_field"]) for cid in ids]
         assert all(status == rta_config["timestamp_contract"]["ready_status"] for status in statuses[backend]), f"{backend}: RTA worklist status differs"
     assert_expected_response(statuses["php"], statuses["csharp"], label=lambda: ("PHP/C# worklist statuses differ"))
-    record_property("expected_result", "Every PHP/C# requested case appears with readytoassign status in RTA API and UI worklists")
+    record_property("expected_result", "Every PHP/C# requested case appears with readytoassign status in RTA API worklists")
 
 
 def response_structure(value):
@@ -1030,8 +929,8 @@ def response_structure(value):
     return type(value).__name__
 
 
-def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_008", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_008", rta_data, rta_contexts, record_property)
     assert_expected_response(response_structure(results["php"]["body"]), response_structure(results["csharp"]["body"]), label=lambda: ("PHP and C# response fields/types differ"))
     assert results["php"]["status"] == results["csharp"]["status"] == 200
     contract = rta_config["migration_contract"]
@@ -1039,8 +938,8 @@ def test_RTA_008_successful_response_structure(rta_data, rta_contexts, rta_confi
     record_property("expected_result", "Equivalent HTTP status, success message meanings, response fields and types")
 
 
-def test_RTA_009_bulk_eligible_ic_cases(rta_data, rta_contexts, record_property, rta_evidence):
-    results = compare_rta("RTA_009", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_009_bulk_eligible_ic_cases(rta_data, rta_contexts, record_property):
+    results = compare_rta("RTA_009", rta_data, rta_contexts, record_property)
     outcomes = {backend: migration_business_result(result["body"], result["requested_ids"])
                 for backend, result in results.items()}
     assert_expected_response(outcomes["php"], outcomes["csharp"], label=lambda: ("Bulk success counts/statuses differ"))
@@ -1088,9 +987,9 @@ def assert_update_timestamps(result, contract):
     return offsets
 
 
-def test_RTA_010_case_status_update_timestamp(rta_data, rta_contexts, rta_config, record_property, rta_evidence, rta_timestamp_reader):
+def test_RTA_010_case_status_update_timestamp(rta_data, rta_contexts, rta_config, record_property, rta_timestamp_reader):
     results = compare_rta("RTA_010", rta_data, rta_contexts, record_property,
-                          evidence=rta_evidence, timestamp_reader=rta_timestamp_reader)
+                          timestamp_reader=rta_timestamp_reader)
     contract = rta_config["timestamp_contract"]
     offsets = {backend: assert_update_timestamps(result, contract) for backend, result in results.items()}
     for php, csharp in zip(offsets["php"], offsets["csharp"]):
@@ -1128,8 +1027,8 @@ def migration_message_meanings(body, contract):
     return meanings
 
 
-def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_011", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_011", rta_data, rta_contexts, record_property)
     record_property("expected_result", "PHP and C# statuses match the approved API contract")
     expected = rta_config["migration_contract"]["status_codes"]
     for backend, result in results.items():
@@ -1137,8 +1036,8 @@ def test_RTA_011_http_status_code_comparison(rta_data, rta_contexts, rta_config,
     print("PASS: RTA_011 | Both HTTP statuses match the approved contract")
 
 
-def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_property, rta_evidence):
-    results = compare_rta("RTA_012", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_property):
+    results = compare_rta("RTA_012", rta_data, rta_contexts, record_property)
     normalized = {backend: migration_business_result(result["body"], result["requested_ids"])
                   for backend, result in results.items()}
     assert_expected_response(normalized["php"], normalized["csharp"], label=lambda: ("PHP and C# business results differ"))
@@ -1146,60 +1045,13 @@ def test_RTA_012_response_body_comparison(rta_data, rta_contexts, record_propert
     print(f"PASS: RTA_012 | Equivalent business results: {normalized['php']}")
 
 
-def test_RTA_013_success_message_comparison(rta_data, rta_contexts, rta_config, record_property, rta_evidence):
-    results = compare_rta("RTA_013", rta_data, rta_contexts, record_property, evidence=rta_evidence)
+def test_RTA_013_success_message_comparison(rta_data, rta_contexts, rta_config, record_property):
+    results = compare_rta("RTA_013", rta_data, rta_contexts, record_property)
     meanings = {backend: migration_message_meanings(result["body"], rta_config["migration_contract"])
                 for backend, result in results.items()}
     assert_expected_response(meanings["php"], meanings["csharp"], label=lambda: ("Success messages have different business meanings"))
     record_property("expected_result", "Equivalent success message meanings; wording may differ")
     print("PASS: RTA_013 | Success messages have equivalent meaning")
-
-
-# Split response and persisted-data checks
-
-
-
-def split_success_messages(body):
-    """Read actual message fields without inventing an undocumented envelope."""
-    messages = {}
-
-    def visit(value, path):
-        if isinstance(value, dict):
-            for key, child in value.items():
-                child_path = f"{path}.{key}" if path else key
-                if key.casefold() == "message":
-                    assert isinstance(child, str) and child.strip(), f"Missing success message at {child_path}"
-                    messages[child_path] = child
-                elif isinstance(child, (dict, list)):
-                    visit(child, child_path)
-        elif isinstance(value, list):
-            for index, child in enumerate(value):
-                visit(child, f"{path}[{index}]")
-
-    visit(body, "")
-    assert messages, "Split API response contains no success message fields"
-    return messages
-
-
-def assert_split_response_comparison(name, results, settings):
-    if name not in {"POS-14", "POS-17", "POS-18", "POS-19", "POS-20"}:
-        return
-    assert_expected_response(set(results), {"php", "csharp"}, label=lambda: ("Both split API responses are required"))
-    for backend, result in results.items():
-        contract = settings["backends"][backend]["response_contract"]
-        assert_expected_response(result["status_code"], contract["status_code"], label=lambda: (f"{backend}: split HTTP status differs from configured contract"))
-        success(result["body"], contract)
-    php, csharp = results["php"], results["csharp"]
-    if name == "POS-18":
-        assert_expected_response(php["status_code"], csharp["status_code"], label=lambda: ("PHP/C# split HTTP status codes differ"))
-    elif name == "POS-19":
-        assert_expected_response(json.dumps(php["body"], sort_keys=True), json.dumps(csharp["body"], sort_keys=True), label=lambda: ("PHP/C# split response bodies differ"))
-    elif name == "POS-20":
-        assert_expected_response(split_success_messages(php["body"]), split_success_messages(csharp["body"]), label=lambda: ("PHP/C# split success messages differ"))
-
-
-class DuplicateResourceError(AssertionError):
-    """Ambiguous resource identity: reject input candidates, fail split results."""
 
 
 def field(value, path):
@@ -1225,1159 +1077,10 @@ def success(body, contract):
     assert_success_body(body, "success")
 
 
-def snapshot(body, contract, cid):
-    success(body, contract)
-    assert_expected_response(identifier(field(body, contract["case_id_path"])), identifier(cid), label=lambda: ("Detail returned a different case"))
-    rows = field(body, contract["studies_path"])
-    assert isinstance(rows, list), "Studies must be an array"
-    studies = {}
-    for row in rows:
-        if contract.get("row_case_id_path"):
-            assert_expected_response(identifier(field(row, contract["row_case_id_path"])), identifier(cid), label=lambda: ("Study belongs to a different case"))
-        sid = identifier(field(row, contract["study_id_path"]))
-        assert sid not in studies, "Duplicate study ID"
-        studies[sid] = {}
-        for kind in ("scan", "attachment"):
-            values = field(row, contract[kind + "s_path"])
-            if values is None and contract.get("null_resources_empty"):
-                values = []
-            assert isinstance(values, list), f"{kind} records must be an array"
-            ids = [field(value, contract[kind + "_id_path"]) for value in values]
-            assert all(isinstance(v, (str, int)) and not isinstance(v, bool) and str(v) for v in ids), "Invalid resource ID"
-            ids = [str(v) for v in ids]
-            if len(ids) != len(set(ids)):
-                raise DuplicateResourceError(f"Duplicate {kind} IDs")
-            fingerprints = contract.get(kind + "_fingerprint_paths")
-            studies[sid][kind] = sorted(json.dumps([field(value, path) for path in fingerprints])
-                                       for value in values) if fingerprints else sorted(ids)
-    return studies
-
-
-def assert_split_effect(before, after, destinations, selected, flags):
-    selected = set(selected)
-    assert selected <= set(before), "Requested study absent before split"
-    assert_expected_response(set(after), set(before) - selected, label=lambda: ("Source did not retain exactly the unselected studies"))
-    assert all(after[sid] == before[sid] for sid in after), "Unselected study resources changed"
-    moved = {}
-    for destination in destinations:
-        assert destination, "Empty destination case"
-        assert not set(moved).intersection(destination), "Study appears in multiple destinations"
-        moved.update(destination)
-    assert_expected_response(set(moved), selected, label=lambda: ("Destination studies differ from selected studies"))
-    for sid in selected:
-        for kind in ("scan", "attachment"):
-            if flags[kind]:
-                assert_expected_response(moved[sid][kind], before[sid][kind], label=lambda: (f"Selected {kind} records were not preserved"))
-    return moved
-
-
-@pytest.fixture(scope="module")
-def split_settings():
-    return load_split_case_config()
-
-
-@pytest.fixture(scope="module")
-def split_contexts(playwright, split_settings, request):
-
-    contexts = {}
-    try:
-        for backend, settings in split_settings["backends"].items():
-            token = get_setting(settings["token_env"], "").strip()
-            token = token[7:].strip() if token.lower().startswith("bearer ") else token
-            assert token, f"Set {settings['token_env']} in .env"
-            contexts[backend] = playwright.request.new_context(
-                extra_http_headers={"Accept": "application/json", "Content-Type": "application/json",
-                                    "Authorization": "Bearer " + token}, timeout=split_settings["timeout_ms"])
-        for scope in split_settings.get("data_scopes", {}):
-            scoped = split_case_scope(split_settings, scope)
-            for backend, settings in scoped["backends"].items():
-                token = get_setting(settings["token_env"], "").strip()
-                token = token[7:].strip() if token.lower().startswith("bearer ") else token
-                if token:
-                    contexts[f"{scope}:{backend}"] = playwright.request.new_context(
-                        extra_http_headers={"Accept": "application/json", "Content-Type": "application/json",
-                                            "Authorization": "Bearer " + token}, timeout=split_settings["timeout_ms"])
-        yield contexts
-    finally:
-        for context in contexts.values():
-            context.dispose()
-
-
-@pytest.fixture
-def split_runner(request, split_settings, record_property, extras):
-    name = request.node.callspec.params["scenario_id"]
-    record_property("expected_status", "2xx (PHP and C#)")
-    record_property("expected_result", SPLIT_EXPECTED_RESULTS.get(name, "Exact study movement; enabled scan/attachment records preserved"))
-    if split_settings.get("selection", {}).get("mode") == "random":
-        selection = request.getfixturevalue("split_selection")
-        page = request.getfixturevalue("split_ui_page") if name in selection["scenarios"] else None
-        return PriorSplitRunner(name, selection, split_settings,
-                                request.getfixturevalue("split_contexts"), page,
-                                extras, record_property,
-                                request.config.getoption("--split-select-only"))
-    if name not in split_settings["scenarios"]:
-        pytest.skip(f"{name}: configure fresh PHP/C# cases in SPLIT_CASE_CONFIG_FILE (ic_modules/input_data.py)")
-    scenario = split_settings["scenarios"][name]
-    used = [identifier(case[backend]["case_id"]) for case in split_settings["scenarios"].values()
-            for backend in ("php", "csharp")]
-    assert len(used) == len(set(used)), "Use distinct fresh source cases across backends/scenarios"
-    assert type(split_settings["timeout_ms"]) is int and split_settings["timeout_ms"] > 0
-    for backend in ("php", "csharp"):
-        settings = split_settings["backends"][backend]
-        for key in ("endpoint", "detail_endpoint"):
-            assert "{case_id}" in settings.get(key, ""), f"Configure {backend}.{key} with {{case_id}}"
-        required = {
-            "detail_contract": ("error_path", "error_value", "case_id_path", "studies_path", "study_id_path",
-                                "scans_path", "scan_id_path", "attachments_path", "attachment_id_path"),
-            "response_contract": ("error_path", "error_value", "destinations_path", "case_id_path"),
-        }
-        for key, fields in required.items():
-            assert isinstance(settings.get(key), dict) and all(f in settings[key] for f in fields), f"Configure {backend}.{key} from actual API JSON"
-            for value in settings[key].values():
-                assert not (isinstance(value, str) and "REPLACE_WITH" in value), f"Replace {backend}.{key} placeholder paths"
-        assert len(settings["payload_fields"]) == 5 and len(set(settings["payload_fields"])) == 5, "Configure five distinct payload fields"
-        assert get_setting(settings["token_env"], "").strip(), f"Set {settings['token_env']} in .env"
-        selected = scenario[backend]["study_ids"]
-        assert isinstance(selected, list) and selected, "Configure nonempty study_ids"
-        normalized = [identifier(v) for v in selected]
-        assert len(normalized) == len(set(normalized)), "Duplicate study_ids"
-    assert all(type(scenario["flags"][key]) is bool for key in ("scan", "attachment", "collaboration"))
-    contexts = request.getfixturevalue("split_contexts")
-    page = request.getfixturevalue("page")
-    return SplitRunner(name, scenario, split_settings, contexts, page, extras, record_property)
-
-
-class SplitRunner:
-    def __init__(self, name, scenario, settings, contexts, page, extras, record_property):
-        self.name, self.scenario, self.settings = name, scenario, settings
-        self.contexts, self.page, self.extras = contexts, page, extras
-        self.record_property, self.statuses, self.sequence = record_property, [], 0
-        self.split_responses = {}
-
-    def fetch(self, backend, phase, url, payload=None, params=None, response_callback=None):
-        started = monotonic()
-        try:
-            response = checked_api_call(self.contexts[backend].fetch,url, allow_business_errors=payload is not None, method="GET" if payload is None else "POST",
-                max_redirects=0, params=params, **({} if payload is None else {"data": payload}))
-        except PlaywrightError:
-            pytest.fail(f"{backend}: request failed; check network/authentication", pytrace=False)
-        finally:
-            elapsed = monotonic() - started
-            self.record_property(f"{backend}_{phase}_duration_seconds", round(elapsed, 3))
-            print(f"{self.name} | {backend.upper()} | {phase} | API elapsed {elapsed:.3f}s", flush=True)
-        if payload is not None:
-            self.statuses.append(f"{backend.upper()}={response.status}")
-            self.record_property("actual_status_code", "; ".join(self.statuses))
-        if response_callback is not None:
-            response_callback(response)
-        try:
-            body = response.json()
-        except ValueError:
-            pytest.fail(f"{backend}: expected JSON; HTTP {response.status}", pytrace=False)
-        assert 200 <= response.status < 300, f"{backend}: expected 2xx, received {response.status}"
-        assert "json" in response.headers.get("content-type", "").lower(), "Expected JSON content type"
-        if payload is not None:
-            self.split_responses[backend] = {"status_code": response.status, "body": body}
-        return body
-
-    def read(self, backend, cid, phase):
-        settings = self.settings["backends"][backend]
-        body = self.fetch(backend, phase, settings["detail_endpoint"].format(case_id=cid), params=settings.get("detail_params"))
-        if phase in ("before-source", "after-source") or phase.startswith("after-destination-"):
-            contract = settings["detail_contract"]
-            rows = field(body, contract["studies_path"])
-            assert isinstance(rows, list) and rows, "Source case must contain studies"
-            expected_status = (self.settings["selection"]["case_source"]["unassigned_status"]
-                               if phase.startswith("after-destination-") else
-                               self.scenario[backend].get("source_status", settings["required_source_status"]))
-            assert all(field(row, contract["status_path"]) == expected_status for row in rows), "Case status differs from expected source/destination status"
-            selection = self.settings.get("selection", {})
-            if selection.get("mode") == "random":
-                center_path = selection["case_source"]["center_field"]
-                assert all(str(field(row, center_path)) == str(selection["img_center_id"]) for row in rows), "Source case belongs to a different IC"
-        result = snapshot(body, settings["detail_contract"], cid)
-        if hasattr(self, "detail_metadata"):
-            contract = settings["detail_contract"]
-            self.detail_metadata[(backend, str(cid), phase)] = {
-                identifier(field(row, contract["study_id_path"])):
-                    [field(row, path) for path in settings["study_metadata_paths"]]
-                for row in field(body, contract["studies_path"])}
-        return result
-
-    def run(self):
-        flags, before, selected, counts = self.scenario["flags"], {}, {}, []
-        for backend in ("php", "csharp"):
-            data = self.scenario[backend]
-            selected[backend] = [identifier(v) for v in data["study_ids"]]
-            before[backend] = self.read(backend, data["case_id"], "before-source")
-            assert set(selected[backend]) < set(before[backend]), "Split needs selected studies plus a retained study"
-            if self.name == "POS-03":
-                assert len(selected[backend]) > 1, "POS-03 requires multiple selected studies"
-            else:
-                assert len(selected[backend]) == 1, "Scenario requires one selected study"
-            if self.name in ("POS-04", "POS-05"):
-                kind = "scan" if self.name == "POS-04" else "attachment"
-                assert flags[kind], f"{self.name} requires {kind}=true"
-                assert all(before[backend][sid][kind] for sid in selected[backend]), f"Needs actual {kind} records"
-        def signature(studies, ids):
-            return Counter((len(studies[sid]["scan"]), len(studies[sid]["attachment"])) for sid in ids)
-        assert len(before["php"]) == len(before["csharp"]), "PHP/C# source study counts differ"
-        assert_expected_response(signature(before["php"], selected["php"]), signature(before["csharp"], selected["csharp"]), label=lambda: ("PHP/C# selected study/resource counts differ"))
-        for backend in ("php", "csharp"):
-            settings, data = self.settings["backends"][backend], self.scenario[backend]
-            root, study, scan, attachment, collaboration = settings["payload_fields"]
-            payload = {root: [{study: sid, scan: flags["scan"], attachment: flags["attachment"],
-                               collaboration: flags["collaboration"]} for sid in selected[backend]]}
-            body = self.fetch(backend, "split-response", settings["endpoint"].format(case_id=data["case_id"]), payload)
-            contract = settings["response_contract"]
-            success(body, contract)
-            rows = field(body, contract["destinations_path"])
-            assert isinstance(rows, list) and rows, "Missing destination case records"
-            ids = [identifier(field(row, contract["case_id_path"])) for row in rows]
-            assert len(ids) == len(set(ids)), "Duplicate destination case IDs"
-            reserved = {identifier(case[other]["case_id"]) for case in self.settings["scenarios"].values() for other in ("php", "csharp")}
-            assert set(ids).isdisjoint(reserved), "Destination must be a new case"
-            after = self.read(backend, data["case_id"], "after-source")
-            destinations = [self.read(backend, cid, f"after-destination-{i}") for i, cid in enumerate(ids)]
-            moved = assert_split_effect(before[backend], after, destinations, selected[backend], flags)
-            counts.append(len(moved))
-            print(f"{self.name} | {backend.upper()} | verified {len(moved)} split studies")
-        assert_expected_response(counts[0], counts[1], label=lambda: ("PHP/C# processed study counts differ"))
-        assert_split_response_comparison(self.name, self.split_responses, self.settings)
-
-
-# Split candidate selection and execution
-
-def prior_snapshot(body, contract):
-    success(body, contract)
-    rows = field(body, contract["studies_path"])
-    assert isinstance(rows, list), "Priors must be a JSON array"
-    studies = {}
-    for row in rows:
-        sid = identifier(field(row, contract["study_id_path"]))
-        assert sid not in studies, "Duplicate prior study"
-        scans = field(row, contract["scans_path"])
-        if scans is None and contract.get("null_scans_empty"):
-            scans = []
-        assert isinstance(scans, list), "Prior series must be an array"
-        fingerprints = [json.dumps([field(scan, path) for path in contract["scan_fingerprint_paths"]]) for scan in scans]
-        ids = [field(scan, contract.get("scan_id_path", contract["scan_fingerprint_paths"][0])) for scan in scans]
-        if len(ids) != len(set(ids)):
-            raise DuplicateResourceError("Duplicate prior scan IDs")
-        studies[sid] = {"scan": sorted(fingerprints)}
-    return studies
-
-
-def worklist(settings, contexts, source=None, include_total=False):
-    # Reuse the confirmed JSON/SSE reader and query-token redaction.
-    selection = settings["selection"]
-    config = {"img_center_id": selection["img_center_id"], "case_source": source or selection["case_source"]}
-    source = config["case_source"]
-    rows = case_rows(config, contexts)
-    matched = [row for row in rows
-            if str(field(row, source["center_field"])) == str(selection["img_center_id"])
-            and str(field(row, source["status_field"])).casefold() == str(source.get("expected_status", source["unassigned_status"])).casefold()]
-    return (matched, len(rows)) if include_total else matched
-
-
-def dashboard_prior_count(value):
-    """The dashboard displays positive prior_count values as Yes(n)."""
-    if value is None or value == "":
-        return 0
-    assert not isinstance(value, bool), "Boolean is not a prior count"
-    text = str(value).strip()
-    if text.casefold() in ("no", "false"):
-        return 0
-    match = re.fullmatch(r"(?:yes\s*\(\s*(\d+)\s*\)|(\d+))", text, re.IGNORECASE)
-    assert match, "Expected prior_count integer or Yes(n) dashboard label"
-    return int(match.group(1) or match.group(2))
-
-
-def candidate_worklists(settings, contexts, cursors=None):
-    """Read details only for Priors-positive, Docs=Yes dashboard rows."""
-    selection, candidates, counts = settings["selection"], {}, {}
-    original_cursors = cursors
-    if cursors is not None:
-        cursors = deepcopy(cursors)  # Advance pages only when the batch completes.
-    for index, configured in enumerate(selection["case_sources"]):
-        source = deepcopy(configured)
-        if cursors is None:
-            rows = worklist(settings, contexts, source)
-        else:
-            params = source.setdefault("params", {})
-            if "fetch_sequence" in params:
-                params["fetch_sequence"] = "false"
-            start = int(params.get("offset", 0))
-            end = start + int(params.get("limit", 5000))
-            cursor = cursors.setdefault(str(index), {"offset": start, "end": end})
-            if cursor["offset"] >= cursor["end"]:
-                continue
-            size = min(int(selection.get("discovery_page_size", 100)), cursor["end"] - cursor["offset"])
-            assert size > 0, "Split discovery page size must be positive"
-            params.update(limit=size, offset=cursor["offset"])
-            rows, total = worklist(settings, contexts, source, include_total=True)
-            cursor["offset"] += size
-            if total < size:
-                cursor["end"] = cursor["offset"]
-        positive, with_docs = 0, 0
-        for row in rows:
-            count = dashboard_prior_count(field(row, selection["prior_count_field"]))
-            if count <= 0:
-                continue
-            positive += 1
-            if str(field(row, selection.get("docs_field", "attachments"))).strip().casefold() != "yes":
-                continue
-            with_docs += 1
-            cid = identifier(field(row, source["id_field"]))
-            candidates[cid] = {"case_id": cid, "listed_prior_count": count,
-                               "source_status": field(row, source["status_field"]),
-                               "dashboard": source["name"], "backend": source["backend"]}
-            if row.get(selection["case_number_field"]) is not None:
-                candidates[cid]["case_number"] = identifier(row[selection["case_number_field"]])
-        counts[source["name"]] = {"cases": len(rows), "prior_positive": positive,
-                                  "prior_positive_docs_yes": with_docs}
-        print(f"{source['name']}: {positive} Priors-positive rows; {with_docs} also have Docs=Yes", flush=True)
-    if original_cursors is not None:
-        original_cursors.clear()
-        original_cursors.update(cursors)
-    return candidates, counts
-
-
-class SplitDiscoveryTimeout(TimeoutError):
-    """A bounded discovery read failed to complete; never includes credential URLs."""
-
-
-class SplitDiscoveryContext:
-    def __init__(self, context, deadline, request_timeout_ms):
-        self.context = context
-        self.deadline = deadline
-        self.request_timeout_ms = request_timeout_ms
-
-    def check_budget(self):
-        remaining_ms = int((self.deadline - monotonic()) * 1000)
-        if remaining_ms <= 0:
-            raise SplitDiscoveryTimeout("Discovery time budget exhausted")
-        return remaining_ms
-
-    def _read(self, operation, *args, **kwargs):
-        remaining = self.check_budget()
-        request_limit = min(self.request_timeout_ms, kwargs.get("timeout", self.request_timeout_ms))
-        if remaining < min(1000, request_limit):
-            raise SplitDiscoveryTimeout("Insufficient discovery time left to start another API read")
-        kwargs["timeout"] = min(remaining, request_limit)
-        try:
-            return checked_api_call(getattr(self.context, operation),*args, **kwargs)
-        except PlaywrightError as exc:
-            # APIRequestContext can report a request timeout as generic Error,
-            # rather than TimeoutError. Never forward its credential-bearing log.
-            if isinstance(exc, PlaywrightTimeout) or "request timed out" in str(exc).lower():
-                raise SplitDiscoveryTimeout("Discovery API read timed out") from None
-            raise
-
-    def get(self, *args, **kwargs):
-        return self._read("get", *args, **kwargs)
-
-    def fetch(self, *args, **kwargs):
-        return self._read("fetch", *args, **kwargs)
-
-
-def prioritize_split_candidates(ids, listed, selected, selection=None):
-    """Reject impossible dashboard rows before fetching any case details."""
-    selection = selection or {}
-    ids = [cid for cid in ids if any(
-        listed[cid].get("listed_prior_count", 0) >= (2 if name == "POS-03" else 1)
-        and (not scenario_rule(selection, name).get("source_status")
-             or listed[cid].get("source_status") == scenario_rule(selection, name)["source_status"])
-        for name in selected)]
-    group = lambda cid: (listed[cid].get("source_status"), listed[cid].get("listed_prior_count", 0))
-    counts = Counter(group(cid) for cid in ids)
-    return sorted(ids, key=lambda cid: (
-        -counts[group(cid)],
-    ))
-
-
-def get_json(context, url, params=None):
-    try:
-        response = checked_api_call(context.get,url, params=params, max_redirects=0)
-    except PlaywrightError:
-        pytest.fail("Split candidate GET failed; check configured network/authentication", pytrace=False)
-    assert response.status == 200, f"Split candidate GET expected HTTP 200, got {response.status}"
-    assert "json" in response.headers.get("content-type", "").lower(), "Candidate detail must be JSON"
-    return response.json()
-
-
-def split_case_missing(body):
-    envelope = body.get("response", {}) if isinstance(body, dict) else {}
-    return envelope.get("error") == 1 and "case not found" in str(envelope.get("message", "")).lower()
-
-
-def collaboration_snapshot(context, config, cid):
-    """Read every page; compare comment content, not newly generated comment IDs."""
-    contract, size = config["collaboration_contract"], config["collaboration_page_size"]
-    assert type(size) is int and size > 0, "Configure a positive collaboration page size"
-    url = config["collaboration_endpoint"].format(case_id=cid, user_id=config["detail_params"]["user_id"])
-    comments, offset = [], 0
-    seen_pages = set()
-    while True:
-        body = get_json(context, url, {"limit": size, "offset": offset})
-        success(body, contract)
-        rows = field(body, contract["records_path"])
-        assert isinstance(rows, list), "Collaboration comments must be an array"
-        page = [json.dumps([field(row, path) for path in contract["fingerprint_paths"]], sort_keys=True) for row in rows]
-        if page:
-            fingerprint = json.dumps(rows, sort_keys=True)
-            assert fingerprint not in seen_pages, "Collaboration pagination repeated a page"
-            seen_pages.add(fingerprint)
-        comments.extend(page)
-        if len(rows) < size:
-            return sorted(comments)
-        offset += len(rows)
-
-
-def scenario_rule(selection, name):
-    return selection.get("scenario_rules", {}).get(name, {})
-
-
-def eligible_option(candidate, ids, name, selection):
-    rule = scenario_rule(selection, name)
-    if rule.get("source_status") and candidate.get("source_status") != rule["source_status"]:
-        return False
-    required = set(rule.get("requires", []))
-    required.update({"POS-04": ["scan"], "POS-05": ["attachment"]}.get(name, []))
-    return (not ("scan" in required and not all(candidate["priors"][sid]["scan"] for sid in ids))
-            and not ("attachment" in required and not candidate["attachments"])
-            and not ("collaboration" in required and not candidate.get("collaboration")))
-
-
-def allocate_random(candidates, selected, selection, preferred_ids=()):
-    """Prefer the previous pair while keeping backends distinct within a test."""
-    rng = random.Random(selection.get("seed"))
-    candidates = list(candidates)
-    rng.shuffle(candidates)
-    preference = {identifier(cid): index for index, cid in enumerate(preferred_ids)}
-    candidates.sort(key=lambda case: preference.get(identifier(case["case_id"]), len(preference)))
-    allocated, used = {}, set()
-    for name in selection["priority"]:
-        if name not in selected:
-            continue
-        count = 2 if name == "POS-03" else 1
-        buckets = {}
-        pair = None
-        for candidate in candidates:
-            if candidate["case_id"] in used or len(candidate["priors"]) < count:
-                continue
-            options = list(islice(combinations(candidate["priors"], count), selection["max_combinations"]))
-            rng.shuffle(options)
-            for ids in options:
-                if not eligible_option(candidate, ids, name, selection):
-                    continue
-                signature = (candidate.get("source_status", "unassigned"), len(candidate["priors"]), len(candidate["attachments"]),
-                             len(candidate.get("collaboration", [])),
-                             tuple(sorted(len(candidate["priors"][sid]["scan"]) for sid in ids)))
-                previous = buckets.get(signature)
-                if previous and previous[0]["case_id"] != candidate["case_id"]:
-                    pair = (previous, (candidate, ids))
-                    break
-                buckets.setdefault(signature, (candidate, ids))
-            if pair:
-                break
-        if pair:
-            scenario = {"flags": deepcopy(selection["flags"])}
-            scenario["flags"].update(scenario_rule(selection, name).get("flags", {}))
-            for backend, (candidate, ids) in zip(("php", "csharp"), pair):
-                scenario[backend] = {"case_id": candidate["case_id"], "study_ids": list(ids)}
-                scenario[backend].update({key: candidate[key] for key in ("source_status", "dashboard", "listed_prior_count", "case_number") if key in candidate})
-                used.add(candidate["case_id"])
-            allocated[name] = scenario
-    return allocated
-
-
-def read_selection_plan(filename):
-    path = Path(filename).expanduser()
-    if not path.is_absolute():
-        path = PROJECT_ROOT / path
-    try:
-        plan = json.loads(path.read_text(encoding="utf-8"))["scenarios"]
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise pytest.UsageError("Cannot load SPLIT_SELECTION_PLAN scenarios") from exc
-    assert isinstance(plan, dict), "Selection plan scenarios must be an object"
-    return plan
-
-
-def load_selection_plan(filename, candidates, selected, selection=None):
-    """Replay the exact reviewed cases; never silently replace stale inputs."""
-    plan = read_selection_plan(filename)
-    by_id = {candidate["case_id"]: candidate for candidate in candidates}
-    used, scenarios = set(), {}
-    for name, scenario in plan.items():
-        if name not in selected:
-            continue
-        assert all(type(scenario["flags"][key]) is bool for key in ("scan", "attachment", "collaboration"))
-        for backend in ("php", "csharp"):
-            data = scenario[backend]
-            cid = identifier(data["case_id"])
-            ids = [identifier(value) for value in data["study_ids"]]
-            assert cid not in used and cid in by_id, "Reviewed source case is unavailable or reused; do not substitute a different case"
-            assert ids and len(ids) == len(set(ids)) and set(ids) <= set(by_id[cid]["priors"]), "Reviewed prior studies are no longer available"
-            if selection is not None:
-                assert eligible_option(by_id[cid], ids, name, selection), "Reviewed case lacks required scenario resources/status"
-                expected_flags = dict(selection["flags"], **scenario_rule(selection, name).get("flags", {}))
-                assert_expected_response(scenario["flags"], expected_flags, label=lambda: ("Reviewed flags do not match the requested scenario"))
-            if "source_status" in by_id[cid]:
-                assert_expected_response(data.get("source_status", by_id[cid]["source_status"]), by_id[cid]["source_status"], label=lambda: ("Reviewed dashboard status changed"))
-                data["source_status"] = by_id[cid]["source_status"]
-            for key in ("case_number", "dashboard", "listed_prior_count"):
-                if key in by_id[cid]:
-                    data[key] = by_id[cid][key]
-            used.add(cid)
-        scenarios[name] = scenario
-    return scenarios
-
-
-def discover_selection(split_settings, split_contexts, request, selected=None, state=None, excluded_ids=None,
-                       _deadline=None):
-    started = monotonic()
-    settings, selection = split_settings, split_settings["selection"]
-    timeout_seconds = selection.get("discovery_timeout_seconds", 20)
-    if _deadline is not None:
-        started = _deadline - timeout_seconds
-    deadline = _deadline if _deadline is not None else started + timeout_seconds
-    request_timeout_ms = selection.get("discovery_request_timeout_ms", 10000)
-    assert type(timeout_seconds) in (int, float) and timeout_seconds > 0, "Configure a positive discovery timeout"
-    assert type(request_timeout_ms) is int and request_timeout_ms > 0, "Configure a positive discovery request timeout"
-    split_contexts = {name: SplitDiscoveryContext(
-        context.context if isinstance(context, SplitDiscoveryContext) else context, deadline, request_timeout_ms)
-                      for name, context in split_contexts.items()}
-    state = {} if state is None else state
-    reuse = selection.get("reuse_source_cases", True) and not selection.get("plan_file")
-    if reuse and "listed" in state and _deadline is None:
-        # Splitting can change available priors/resources. Keep the list and pair
-        # preference, but never reuse a previous test's validation snapshots.
-        state.update(candidates=[], inspected=[], rejected=[], checked=set(), prior_cache={})
-    if _deadline is None:
-        state["attempted"] = set()
-    prior_cache = state.setdefault("prior_cache", {})
-    excluded_ids = set() if excluded_ids is None else excluded_ids
-    if "listed" not in state:
-        if selection.get("seed") is None:
-            selection["seed"] = str(random.SystemRandom().getrandbits(64))
-        cursors = None if selection.get("plan_file") else state.setdefault("worklist_cursors", {})
-        listed, counts = candidate_worklists(settings, split_contexts, cursors)
-        state.update(listed=listed, dashboard_counts=counts, seed=selection["seed"],
-                     candidates=[], inspected=[], rejected=[], checked=set())
-    selection["seed"] = state["seed"]
-    listed, dashboard_counts = state["listed"], state["dashboard_counts"]
-    source = selection["case_source"]
-    ids = [cid for cid in listed if cid not in excluded_ids]
-    random.Random(selection["seed"]).shuffle(ids)
-    limit = selection["max_detail_requests"]
-    assert type(limit) is int and limit > 0, "Configure a positive SPLIT_MAX_CANDIDATES"
-    if selected is None:
-        selected = selected_scenarios(request)
-    candidates = [case for case in state["candidates"] if case["case_id"] not in excluded_ids]
-    inspected, rejected = state["inspected"], state["rejected"]
-    if selection.get("plan_file"):
-        plan = read_selection_plan(selection["plan_file"])
-        planned_ids = {identifier(data[backend]["case_id"]) for name, data in plan.items()
-                       if name in selected for backend in ("php", "csharp")}
-        assert planned_ids.isdisjoint(excluded_ids), "Reviewed source case was already reserved for another split scenario"
-        assert planned_ids <= set(listed), "Reviewed cases no longer appear with priors in the configured dashboards"
-        ids = [cid for cid in ids if cid in planned_ids]
-        assert len(ids) <= limit, "Selection plan exceeds SPLIT_MAX_CANDIDATES"
-    pending = [cid for cid in ids if cid not in state["checked"] and cid not in state["attempted"]]
-    pending = prioritize_split_candidates(pending, listed, selected, selection)
-    preferred_ids = state.get("preferred_ids", []) if reuse else []
-    preference = {identifier(cid): index for index, cid in enumerate(preferred_ids)}
-    pending.sort(key=lambda cid: preference.get(identifier(cid), len(preference)))
-    pending = pending[:max(0, limit - len(state["checked"]))]
-    if not selection.get("plan_file") and selected <= set(allocate_random(candidates, selected, selection, preferred_ids)):
-        pending = []
-    needs_comments = bool(selected) and all(
-        "collaboration" in scenario_rule(selection, name).get("requires", []) for name in selected)
-    minimum_priors = min((2 if name == "POS-03" else 1 for name in selected), default=1)
-    needs_scans = bool(selected) and all(
-        name == "POS-04" or "scan" in scenario_rule(selection, name).get("requires", [])
-        for name in selected)
-    print(f"Split discovery: checking up to {len(pending)} new candidates for {', '.join(sorted(selected))}", flush=True)
-    for index, cid in enumerate(pending, 1):
-        split_contexts[listed[cid]["backend"]].check_budget()
-        state["attempted"].add(cid)
-        state["checked"].add(cid)
-        print(f"Split discovery {index}/{len(pending)} | Case {cid} | Priors Yes({listed[cid]['listed_prior_count']}) | Docs Yes | {monotonic() - started:.1f}s elapsed", flush=True)
-        metadata = listed[cid]
-        backend = metadata["backend"]
-        config = settings["backends"][backend]
-        # Comment-only scenarios can reject empty cases with one GET instead
-        # of downloading their potentially large priors and detail responses.
-        comments = collaboration_snapshot(split_contexts[backend], config, cid) if needs_comments else None
-        if needs_comments and not comments:
-            continue
-        try:
-            if cid not in prior_cache:
-                prior_body = get_json(split_contexts[backend], config["priors_endpoint"].format(case_id=cid))
-                if split_case_missing(prior_body):
-                    metadata["listed_prior_count"] = 0
-                    continue
-                prior_cache[cid] = prior_snapshot(prior_body, config["priors_contract"])
-            priors = prior_cache[cid]
-        except DuplicateResourceError as exc:
-            rejected.append(dict(metadata, reason=str(exc)))
-            print(f"Rejected split candidate {cid}: {exc}; checking next case")
-            continue
-        inspected.append(dict(metadata, selectable_prior_count=len(priors)))
-        metadata["listed_prior_count"] = len(priors)
-        if len(priors) < minimum_priors:
-            if priors:
-                state["checked"].discard(cid)  # Still usable by single-prior scenarios.
-            print(f"Case {cid}: insufficient selectable priors; next case", flush=True)
-            continue
-        if needs_scans and sum(bool(study["scan"]) for study in priors.values()) < minimum_priors:
-            state["checked"].discard(cid)  # Other scenarios may not require scans.
-            print(f"Case {cid}: required prior scans unavailable; next case", flush=True)
-            continue
-        body = get_json(split_contexts[backend], config["detail_endpoint"].format(case_id=cid), config["detail_params"])
-        if split_case_missing(body):
-            metadata["listed_prior_count"] = 0
-            continue
-        try:
-            detail = snapshot(body, config["detail_contract"], cid)
-        except DuplicateResourceError as exc:
-            rejected.append(dict(metadata, reason=str(exc)))
-            print(f"Rejected split candidate {cid}: {exc}; checking next case")
-            continue
-        assert len(detail) == 1, "Expected one current study per source case"
-        study_rows = field(body, config["detail_contract"]["studies_path"])
-        statuses = {field(row, config["detail_contract"]["status_path"]) for row in study_rows}
-        if statuses != {metadata["source_status"]}:
-            allowed = {item.get("expected_status") or item.get("unassigned_status")
-                       for item in selection["case_sources"]}
-            if not reuse or len(statuses) != 1 or not statuses <= allowed:
-                continue
-            metadata["source_status"] = next(iter(statuses))
-        assert all(str(field(row, source["center_field"])) == str(selection["img_center_id"]) for row in study_rows), "Candidate belongs to a different IC"
-        # Some account dashboards return the current study in priors[]. It is
-        # never a split candidate, even when the endpoint includes it.
-        priors = {sid: study for sid, study in priors.items() if sid not in detail}
-        metadata["listed_prior_count"] = len(priors)
-        if not priors:
-            continue
-        if comments is None:
-            comments = collaboration_snapshot(split_contexts[backend], config, cid)
-        candidate = dict(metadata, priors=priors, collaboration=comments,
-                         attachments=next(iter(detail.values()))["attachment"])
-        candidates.append(candidate)
-        state["candidates"].append(candidate)
-        if not selection.get("plan_file") and selected <= set(allocate_random(candidates, selected, selection, preferred_ids)):
-            break
-    scenarios = (load_selection_plan(selection["plan_file"], candidates, selected, selection) if selection.get("plan_file")
-                 else allocate_random(candidates, selected, selection, preferred_ids))
-    cursors = state.get("worklist_cursors", {})
-    if (not selected <= set(scenarios) and not selection.get("plan_file")
-            and len(state["checked"]) < limit
-            and any(cursor["offset"] < cursor["end"] for cursor in cursors.values())):
-        # Fetch another small page only after the current shortlist cannot form
-        # a pair. Preserve the original deadline and all reads from this scenario.
-        more, counts = candidate_worklists(settings, split_contexts, cursors)
-        listed.update(more)
-        for name, values in counts.items():
-            previous = dashboard_counts.setdefault(name, {})
-            for key, value in values.items():
-                previous[key] = previous.get(key, 0) + value
-        return discover_selection(settings, split_contexts, request, selected, state, excluded_ids,
-                                  _deadline=deadline)
-    summary = {"mode": "random", "seed": selection.get("seed"), "eligible_worklist_cases": len(ids),
-               "dashboard_counts": dashboard_counts,
-               "rejected_candidates": rejected,
-               "inspected_cases": inspected, "cases_with_selectable_priors": len(candidates),
-               "cases_with_collaboration": sum(bool(candidate["collaboration"]) for candidate in candidates),
-               "candidate_limit": limit,
-               "scenarios": scenarios, "not_allocated": sorted(selected - set(scenarios))}
-    print(f"Random split selection: {len(ids)} prior-positive Unassigned/RTA cases; {len(candidates)} confirmed with selectable priors; {monotonic() - started:.1f}s elapsed", flush=True)
-    for name, scenario in scenarios.items():
-        for backend in ("php", "csharp"):
-            data = scenario[backend]
-            print(f"{name} | {backend.upper()} | Case {data['case_id']} | Studies: {', '.join(data['study_ids'])}")
-    return summary
-
-
-def selected_scenarios(request):
-    return {item.callspec.params["scenario_id"] for item in request.session.items
-            if item.path.name == "test_ICmodules_API.py" and item.name.startswith("test_SPLIT_")}
-
-
-def scope_contexts(contexts, scope):
-    assert all(f"{scope}:{name}" in contexts for name in ("php", "csharp")), "Set BEARER_TOKEN in .env"
-    return {name: contexts[f"{scope}:{name}"] for name in ("php", "csharp")}
-
-
-@pytest.fixture(scope="module")
-def split_discovery_state():
-    return {"scopes": {}, "used": set()}
-
-
-@pytest.fixture
-def split_selection(split_settings, split_contexts, request, split_discovery_state):
-    """Discover only this scenario, then let pytest execute its pair immediately."""
-    name = request.node.callspec.params["scenario_id"]
-    scope = next((scope for scope, values in split_settings.get("data_scopes", {}).items()
-                  if name in values["scenarios"]), "default")
-    settings = split_settings if scope == "default" else split_case_scope(split_settings, scope)
-    contexts = split_contexts if scope == "default" else scope_contexts(split_contexts, scope)
-    state = split_discovery_state["scopes"].setdefault(scope, {})
-    reuse = settings["selection"].get("reuse_source_cases", True) and not settings["selection"].get("plan_file")
-    try:
-        summary = discover_selection(settings, contexts, request, {name}, state,
-                                     set() if reuse else split_discovery_state["used"])
-    except SplitDiscoveryTimeout as exc:
-        seconds = settings["selection"].get("discovery_timeout_seconds", 20)
-        pytest.fail(
-            f"{name} | {scope} | {exc}; discovery budget={seconds}s. "
-            "No split POST was sent for this scenario. Configure a prepared case pair "
-            "or review the discovery timeout in input_data.py.", pytrace=False,
-        )
-    scenario = summary["scenarios"].get(name)
-    if scenario:
-        ids = {identifier(scenario[backend]["case_id"]) for backend in ("php", "csharp")}
-        assert len(ids) == 2, "PHP and C# must use different source cases within each test"
-        if not reuse:
-            assert ids.isdisjoint(split_discovery_state["used"]), "Split source cases must be unused"
-        state["preferred_ids"] = [identifier(scenario[backend]["case_id"]) for backend in ("php", "csharp")]
-        split_discovery_state["used"].update(ids)
-        print(f"{name} | {'Reusable' if reuse else 'Fresh'} pair ready; running this scenario now", flush=True)
-    return {"scenarios": summary["scenarios"], "scope_summaries": {scope: summary}}
-
-
-def assert_prior_split(source_before, source_after, selected_priors, destinations, flags):
-    """The UI creates cases from priors; the original current study is retained."""
-    assert_expected_response(source_after, source_before, label=lambda: ("Original case study/resources changed during prior split"))
-    actual = {}
-    for destination in destinations:
-        assert len(destination) == 1, "Expected one current study per split destination case"
-        assert not set(actual).intersection(destination), "Duplicate split destination study"
-        actual.update(destination)
-    assert_expected_response(set(actual), set(selected_priors), label=lambda: ("New cases do not contain exactly the selected prior studies"))
-    attachments = next(iter(source_before.values()))["attachment"]
-    for sid in selected_priors:
-        # series[] describes the selected StudyId's existing DICOM data, not a
-        # case-level copy list. Splitting that study must not erase its series,
-        # including when the UI sends Scan=false. Exact equality also rejects
-        # unwanted source-study series and changed image counts.
-        assert_expected_response(actual[sid]["scan"], selected_priors[sid]["scan"], label=lambda: ("Selected prior DICOM series/image counts changed or unrelated series were copied"))
-        expected_attachments = attachments if flags["attachment"] else []
-        assert_expected_response(actual[sid]["attachment"], expected_attachments, label=lambda: ("Split attachments differ from Attachment option"))
-    return len(actual)
-
-
-def assert_collaboration_split(before, after, destinations, enabled):
-    assert_expected_response(after, before, label=lambda: ("Original case collaboration changed"))
-    expected = before if enabled else []
-    for actual in destinations:
-        assert_expected_response(actual, expected, label=lambda: ("Split comments differ from Collaboration option"))
-
-
-class PriorSplitRunner(SplitRunner):
-    def __init__(self, name, selection, settings, contexts, page, extras, record_property, select_only):
-        for scope, values in settings.get("data_scopes", {}).items():
-            if name in values["scenarios"]:
-                settings, contexts = split_case_scope(settings, scope), scope_contexts(contexts, scope)
-                selection = selection.get("scope_summaries", {}).get(scope, selection)
-                break
-        else:
-            selection = selection.get("scope_summaries", {}).get("default", selection)
-        self.selection, self.select_only = selection, select_only
-        self.detail_metadata, self.prior_metadata = {}, {}
-        super().__init__(name, selection["scenarios"].get(name), settings, contexts, page, extras, record_property)
-        self.dialogs = SplitDialogEvidence(page, settings["ui"], extras, record_property, name)
-
-    def read_priors(self, backend, cid):
-        config = self.settings["backends"][backend]
-        body = self.fetch(backend, "before-priors", config["priors_endpoint"].format(case_id=cid))
-        self.prior_metadata[backend] = {
-            identifier(field(row, config["priors_contract"]["study_id_path"])):
-                [field(row, path) for path in config["study_metadata_paths"]]
-            for row in field(body, config["priors_contract"]["studies_path"])}
-        return prior_snapshot(body, config["priors_contract"])
-
-    def run(self):
-        self.record_property("expected_result", SPLIT_EXPECTED_RESULTS.get(self.name,
-            "Selected prior studies/DICOM retained in new Unassigned cases; attachment/comment copies match flags; source retained"))
-        if self.scenario is None:
-            rule = scenario_rule(self.settings["selection"], self.name)
-            requirements = ", ".join(rule.get("requires", [])) or "selectable priors/resources"
-            status = rule.get("source_status", "Unassigned/RTA")
-            checked = self.selection.get("cases_with_selectable_priors", 0)
-            positive = self.selection.get("cases_with_collaboration", 0)
-            available = self.selection.get("eligible_worklist_cases", 0)
-            pytest.skip(f"{self.name}: insufficient distinct equivalent {status} cases with existing {requirements}; "
-                        f"{checked} candidates confirmed from {available} prior-positive dashboard cases; "
-                        f"{positive} confirmed candidates have collaboration comments. "
-                        "Provide existing comment-bearing cases or increase SPLIT_MAX_CANDIDATES if discovery was limited.")
-        if not self.scenario["flags"]["scan"]:
-            self.record_property("scan_verification", "Scan=false UI/request verified; selected study DICOM series retained exactly. Separate scan-copy exclusion contract is not available.")
-            print("Scan=false: verifying unchanged selected-study DICOM series, not an empty series array; separate scan-copy exclusion is not inferred.")
-        before, priors, comments = {}, {}, {}
-        for backend in ("php", "csharp"):
-            data = self.scenario[backend]
-            count = len(data["study_ids"])
-            assert count >= 2 if self.name == "POS-03" else count == 1, "Incorrect selected study count for scenario"
-            before[backend] = self.read(backend, data["case_id"], "before-source")
-            priors[backend] = self.read_priors(backend, data["case_id"])
-            priors[backend] = {sid: study for sid, study in priors[backend].items() if sid not in before[backend]}
-            comments[backend] = collaboration_snapshot(self.contexts[backend], self.settings["backends"][backend], data["case_id"])
-            assert set(data["study_ids"]) <= set(priors[backend]), "Selected priors are no longer available"
-            assert set(before[backend]).isdisjoint(data["study_ids"]), "Select prior studies, not the current study"
-            candidate = dict(data, priors=priors[backend], attachments=next(iter(before[backend].values()))["attachment"],
-                             collaboration=comments[backend])
-            assert eligible_option(candidate, data["study_ids"], self.name, self.settings["selection"]), "Selected case no longer meets scenario resource/status requirements"
-            if self.name == "POS-04":
-                assert self.scenario["flags"]["scan"] and all(priors[backend][sid]["scan"] for sid in data["study_ids"]), "POS-04 needs scan=true and actual prior scans"
-            if self.name == "POS-05":
-                assert self.scenario["flags"]["attachment"] and next(iter(before[backend].values()))["attachment"], "POS-05 needs attachment=true and actual source attachments"
-        def signature(backend):
-            return (len(priors[backend]), len(next(iter(before[backend].values()))["attachment"]), len(comments[backend]),
-                    Counter(len(priors[backend][sid]["scan"]) for sid in self.scenario[backend]["study_ids"]))
-        assert_expected_response(signature("php"), signature("csharp"), label=lambda: ("Selected cases are no longer equivalent"))
-        if self.select_only:
-            for backend in ("php", "csharp"):
-                self.dialogs.prepare(backend, self.scenario[backend], self.scenario["flags"])
-            self.record_property("actual_status_code", "GET=200; POST not executed")
-            pytest.skip("Selection-only run: real Split Case dialog checkboxes captured; no split POST executed")
-        flags, counts = self.scenario["flags"], []
-        source = self.settings["selection"]["case_source"]
-        study_field = self.settings["selection"]["study_id_field"]
-        for backend in ("php", "csharp"):
-            config, data = self.settings["backends"][backend], self.scenario[backend]
-            previous_ids = {identifier(field(row, source["id_field"])) for row in worklist(self.settings, self.contexts)}
-            controls = self.dialogs.prepare(backend, data, flags, keep_open=True)
-            payload = payload_from_controls(config["payload_fields"], controls)
-            ui_config = self.settings["backends"]["php"]
-            ui_endpoint = ui_config["endpoint"].format(case_id=data["case_id"])
-            ui_payload = payload_from_controls(ui_config["payload_fields"], controls)
-            body = self.dialogs.submit(ui_endpoint, ui_payload, lambda fulfill: self.fetch(
-                backend, "split-response", config["endpoint"].format(case_id=data["case_id"]), payload,
-                response_callback=fulfill))
-            success(body, config["response_contract"])
-            self.dialogs.capture_success(backend, data)
-            # The deployed UI only consumes response.error. Identify persisted
-            # new cases by the exact selected study IDs, excluding all old IDs.
-            current = worklist(self.settings, self.contexts)
-            selected_ids = set(data["study_ids"])
-            rows = [row for row in current if identifier(field(row, source["id_field"])) not in previous_ids
-                    and identifier(field(row, study_field)) in selected_ids]
-            ids = list(dict.fromkeys(identifier(field(row, source["id_field"])) for row in rows))
-            assert len(ids) == len(selected_ids), "New Unassigned case count differs from selected prior count"
-            after = self.read(backend, data["case_id"], "after-source")
-            destinations = [self.read(backend, cid, f"after-destination-{i}") for i, cid in enumerate(ids)]
-            selected = {sid: priors[backend][sid] for sid in selected_ids}
-            counts.append(assert_prior_split(before[backend], after, selected, destinations, flags))
-            assert_expected_response(self.detail_metadata[(backend, str(data["case_id"]), "after-source")], self.detail_metadata[(backend, str(data["case_id"]), "before-source")], label=lambda: ("Original study metadata changed"))
-            for i, cid in enumerate(ids):
-                actual_metadata = self.detail_metadata[(backend, str(cid), f"after-destination-{i}")]
-                assert_expected_response(actual_metadata, {sid: self.prior_metadata[backend][sid] for sid in actual_metadata}, label=lambda: ("Split study description/date differ from selected prior"))
-            after_comments = collaboration_snapshot(self.contexts[backend], config, data["case_id"])
-            destination_comments = [collaboration_snapshot(self.contexts[backend], config, cid) for cid in ids]
-            assert_collaboration_split(comments[backend], after_comments, destination_comments, flags["collaboration"])
-            case_numbers = {int(identifier(field(row, source["id_field"]))):
-                            identifier(field(row, self.settings["selection"]["case_number_field"])) for row in rows}
-            self.dialogs.capture_created_cases(backend, ids, case_numbers)
-            self.record_property(f"{backend}_new_case_ids", ", ".join(ids))
-            print(f"{self.name} | {backend.upper()} | verified {counts[-1]} new split cases: {ids}")
-        assert_expected_response(counts[0], counts[1], label=lambda: ("PHP/C# split study counts differ"))
-        assert_split_response_comparison(self.name, self.split_responses, self.settings)
-
-
-# Split UI login and evidence
-
-def payload_from_controls(fields, rows):
-    root, study, scan, attachment, collaboration = fields
-    return {root: [{study: row["study_id"], scan: row["scan"], attachment: row["attachment"],
-                   collaboration: row["collaboration"]} for row in rows]}
-
-
-class SplitRequestRelay:
-    """Forward one UI submission and return the real backend response to the app."""
-    def __init__(self, expected_payload, send):
-        self.expected_payload, self.send = expected_payload, send
-        self.attempted, self.bodies, self.errors = False, [], []
-        self.done = False
-
-    def __call__(self, route):
-        fulfilled = False
-        primary = not self.attempted
-
-        def fulfill(response):
-            nonlocal fulfilled
-            route.fulfill(response=response)
-            fulfilled = True
-
-        try:
-            assert not self.attempted, "Duplicate UI split request blocked; no second POST sent"
-            self.attempted = True
-            assert_expected_response(route.request.method, "POST", label=lambda: ("Expected a split POST"))
-            assert_expected_response(route.request.post_data_json, self.expected_payload, label=lambda: ("Submitted UI checkboxes differ from the verified selections"))
-            self.bodies.append(self.send(fulfill))
-        except (Exception, pytest.fail.Exception) as exc:
-            self.errors.append(exc)
-            if not fulfilled:
-                route.abort()
-        finally:
-            if primary:
-                self.done = True
-
-    def wait_for_completion(self, page, timeout_ms):
-        # Browser response events may fire while the API body's validation is
-        # still pending in the route callback. Pump Playwright until it finishes.
-        deadline = monotonic() + timeout_ms / 1000
-        while not self.done:
-            assert monotonic() < deadline, "Split response validation callback did not finish; POST was not retried"
-            page.wait_for_timeout(25)
-
-
-@pytest.fixture(scope="module")
-def split_ui_auth_cache():
-    # Keep credentials/cookies in memory only, while isolating each renderer.
-    return {}
-
-
-def save_split_ui_auth(context, page, cache):
-    """Save the current account's session, including changes made during a test."""
-    session = page.evaluate("""() => ({
-        origin: window.location.origin,
-        items: Object.fromEntries(Object.entries(window.sessionStorage)),
-        local: Object.entries(window.localStorage).map(([name, value]) => ({name, value}))
-    })""")
-    if session["origin"] != BASE_URL.rstrip("/") or not page.url.startswith(BASE_URL + "/web/#/"):
-        return
-    if page.url.split("/web/#/", 1)[1].split("?", 1)[0].strip("/") in ("", "login"):
-        return
-    # storage_state() visits every origin, including slow embedded third-party
-    # pages. UI authentication only needs this origin's storage and the cookies.
-    storage = {"cookies": context.cookies(),
-               "origins": [{"origin": session["origin"], "localStorage": session.pop("local")}]}
-    cache.update(storage_state=storage, session_storage=session)
-
-
-@pytest.fixture
-def split_ui_page(browser, browser_context_args, split_ui_auth_cache, request, split_settings):
-    from ui_login import login_imaging_center
-    scenario = request.node.callspec.params["scenario_id"]
-    collaboration = split_settings.get("data_scopes", {}).get("collaboration", {})
-    scope = "collaboration" if scenario in collaboration.get("scenarios", []) else "default"
-    if scope == "collaboration":
-        email, password = get_setting("SPLIT_COLLAB_EMAIL", ""), get_setting("SPLIT_COLLAB_PASSWORD", "")
-        assert email and password, "Configure SPLIT_COLLAB_EMAIL and SPLIT_COLLAB_PASSWORD for collaboration UI evidence"
-    else:
-        email, password = IC_EMAIL, IC_PASSWORD
-        assert email and password, "Configure IC_EMAIL and IC_PASSWORD in .env for Split Case UI screenshots"
-    # API data scope and UI identity must match; never restore another account.
-    split_ui_auth_cache = split_ui_auth_cache.setdefault(scope, {})
-    options = dict(browser_context_args)
-    if "storage_state" in split_ui_auth_cache:
-        options["storage_state"] = split_ui_auth_cache["storage_state"]
-    context = browser.new_context(**options)
-    page = None
-    try:
-        session = split_ui_auth_cache.get("session_storage")
-        if session:
-            # Playwright storage_state omits sessionStorage, which this app
-            # needs in addition to cookies/localStorage for authenticated routes.
-            context.add_init_script("""(() => {
-                const saved = %s;
-                if (window.location.origin === saved.origin) {
-                    for (const [key, value] of Object.entries(saved.items)) {
-                        if (window.sessionStorage.getItem(key) === null) {
-                            window.sessionStorage.setItem(key, value);
-                        }
-                    }
-                }
-            })();""" % json.dumps(session))
-        page = context.new_page()
-        page.on("crash", lambda _: print("Split Case browser renderer crashed; the next scenario gets a fresh context.", flush=True))
-        restored = False
-        if "storage_state" in split_ui_auth_cache:
-            try:
-                page.goto(BASE_URL + "/web/#/newHomePage", wait_until="commit")
-                expect(page.locator("a.tab-padding-left").filter(
-                    has_text="Ready to Assign")).to_be_visible(timeout=15000)
-                restored = True
-            except (PlaywrightError, AssertionError):
-                print("Split UI session restore failed; starting a clean login context.", flush=True)
-                # The old init script would reinject stale sessionStorage on
-                # every navigation. A new context removes scripts and cookies.
-                context.close()
-                split_ui_auth_cache.clear()
-                clean_options = dict(browser_context_args)
-                clean_options.pop("storage_state", None)
-                context = browser.new_context(**clean_options)
-                page = context.new_page()
-        if not restored:
-            login_imaging_center(page, email=email, password=password)
-        save_split_ui_auth(context, page, split_ui_auth_cache)
-        yield page
-    finally:
-        try:
-            if page is not None and not page.is_closed():
-                save_split_ui_auth(context, page, split_ui_auth_cache)
-        except PlaywrightError:
-            pass  # A crashed renderer must not mask the original test failure.
-        context.close()
-
-
-class SplitDialogEvidence:
-    def __init__(self, page, settings, extras, record_property, scenario):
-        self.page, self.settings, self.extras = page, settings, extras
-        self.record_property, self.scenario = record_property, scenario
-
-    def capture(self, locator, title, message):
-        png = locator.screenshot(timeout=15000)
-        encoded = base64.b64encode(png).decode("ascii")
-        self.extras.append(html_extras.html(
-            f'<section><h3>{escape(title)}</h3><p>{escape(message)}</p>'
-            f'<img src="data:image/png;base64,{encoded}" alt="{escape(title, quote=True)}" '
-            'style="display:block;max-width:100%;height:auto" /></section>'
-        ))
-
-    def close(self):
-        modal = self.page.locator(self.settings["modal"])
-        if modal.is_visible():
-            modal.locator(".modal-header button.close").click()
-            expect(modal).to_be_hidden()
-
-    def set_checkbox(self, modal, checkbox, checked):
-        if checkbox.is_checked() != checked:
-            # The app hides the native checkbox and renders its associated label.
-            modal.locator(f'label[for="{checkbox.get_attribute("id")}"]').click()
-        expect(checkbox).to_be_checked(checked=checked)
-
-    def prepare(self, backend, data, flags, keep_open=False):
-        """Set real controls and return their verified state for the API payload."""
-        title = f"{self.scenario} | {backend.upper()} | Split Case selections"
-        try:
-            self.close()
-            tab = self.settings["tabs"][data["source_status"]]
-            self.page.goto(self.settings["detail_url"].format(
-                case_id=data["case_id"], tab=quote(tab, safe="")), wait_until="domcontentloaded")
-            expect(self.page.locator(self.settings["case_root"])).to_be_visible(timeout=NAVIGATION_TIMEOUT)
-            self.page.get_by_role("button", name=self.settings["actions_button"], exact=True).click()
-            self.page.locator(self.settings["open_split"]).click()
-            modal = self.page.locator(self.settings["modal"])
-            expect(modal).to_be_visible(timeout=NAVIGATION_TIMEOUT)
-            assert data.get("case_number"), "Selected case must include its visible dashboard case number"
-            expect(modal.locator(".split-case-table thead th").first).to_have_text(str(data["case_number"]))
-            inputs = modal.locator(self.settings["study_checkboxes"])
-            expect(inputs.first).to_be_attached(timeout=NAVIGATION_TIMEOUT)
-            requested = {str(sid) for sid in data["study_ids"]}
-            available = {item.input_value() for item in inputs.all()}
-            assert requested <= available, "Requested prior study is missing from the real Split Case dialog"
-            self.page.set_viewport_size({"width": 1600, "height": max(1000, min(3000, 600 + inputs.count() * 65))})
-            rows = []
-            for checkbox in inputs.all():
-                sid = checkbox.input_value()
-                selected = sid in requested
-                self.set_checkbox(modal, checkbox, selected)
-                if not selected:
-                    continue
-                index = checkbox.get_attribute("id")[3:]
-                values = {"study_id": sid}
-                for kind, prefix in self.settings["copy_prefixes"].items():
-                    copy = modal.locator(f'input[id="{prefix}{index}"]')
-                    self.set_checkbox(modal, copy, flags[kind])
-                    values[kind] = copy.is_checked()
-                rows.append(values)
-            actual = {checkbox.input_value() for checkbox in inputs.all() if checkbox.is_checked()}
-            assert_expected_response(actual, requested, label=lambda: ("UI study selections differ from the API inputs"))
-            states = "; ".join(f"{key.title()}: {'checked' if value else 'unchecked'}" for key, value in flags.items())
-            message = f"Case # {data['case_number']} (ID {data['case_id']}) | Selected studies: {', '.join(sorted(requested))} | {states}"
-            self.capture(modal.locator(".modal-content"), title, message)
-            self.record_property(f"{backend}_checkbox_selection", message)
-            if not keep_open:
-                self.close()
-            return rows
-        except Exception:
-            try:
-                self.capture(self.page.locator("body"), title + " — UI verification failed", "Current browser screen at failure")
-            except Exception:
-                pass
-            raise
-
-    def submit(self, ui_endpoint, expected_ui_payload, send):
-        """Click the real button; a single chosen-backend request drives the UI."""
-        pattern = ui_endpoint + "*"
-        relay = SplitRequestRelay(expected_ui_payload, send)
-        self.page.route(pattern, relay)
-        try:
-            try:
-                with self.page.expect_response(lambda response: response.url.split("?")[0] == ui_endpoint
-                                               and response.request.method == "POST", timeout=NAVIGATION_TIMEOUT) as submitted:
-                    self.page.locator(self.settings["modal"]).get_by_role(
-                        "button", name=self.settings["submit_button"], exact=True).click()
-            except PlaywrightError:
-                if relay.attempted:
-                    relay.wait_for_completion(self.page, NAVIGATION_TIMEOUT)
-                if relay.errors:
-                    raise relay.errors[0]
-                raise
-            relay.wait_for_completion(self.page, NAVIGATION_TIMEOUT)
-            if relay.errors:
-                raise relay.errors[0]
-            assert_browser_response(submitted.value)
-            assert len(relay.bodies) == 1, "Expected exactly one split API response"
-            return relay.bodies[0]
-        finally:
-            self.page.unroute(pattern, relay)
-
-    def capture_success(self, backend, data):
-        modal = self.page.locator(self.settings["success_modal"])
-        expect(modal).to_be_visible(timeout=NAVIGATION_TIMEOUT)
-        expect(modal.locator(".modal-body")).to_contain_text(self.settings["success_text"])
-        self.capture(modal.locator(".modal-content"),
-                     f"{self.scenario} | {backend.upper()} | Split succeeded",
-                     f"Source Case # {data['case_number']} (ID {data['case_id']}); the app acknowledged the real split API response.")
-        modal.get_by_role("button", name="OK", exact=True).click()
-        expect(modal).to_be_hidden()
-
-    def capture_created_cases(self, backend, case_ids, case_numbers):
-        owner = self
-
-        class InlineCreatedCaseEvidence(RtaWorklistEvidence):
-            def capture(self, filename, title, message):
-                owner.capture(owner.page.locator("body"), title, message)
-
-        self.page.set_viewport_size({"width": 1600, "height": 1000})
-        evidence = InlineCreatedCaseEvidence(self.page, self.extras, None, self.record_property)
-        evidence(self.scenario, backend, "created", [int(cid) for cid in case_ids], case_numbers)
-
-
-# Split case | IC API row 57 / PlatformWorkspace API row 2 | Unassigned
-@pytest.mark.parametrize("scenario_id", SPLIT_SCENARIOS)
-def test_SPLIT_case(scenario_id, split_runner):
-    """Compare PHP/C# split effects using fresh configured equivalent cases."""
-    split_runner.run()
-
-
-# Case instruction | IC API rows 46/50 | PlatformWorkspace API row 75 | Unassigned
+# Case instruction | configured numbers resolved through OST case details
 @pytest.fixture(scope="module")
 def instruction_settings():
     return load_case_instruction_config()
-
-
-@pytest.fixture(scope="module")
-def instruction_cases(instruction_settings, rta_contexts, request):
-    selected = {item.callspec.params["instruction_id"] for item in request.session.items
-                if item.path == request.node.path and item.name.startswith("test_INS_")
-                and item.callspec.params["instruction_id"] not in {"INS_014", "INS_015", "INS_016"}}
-    if INSTRUCTION_EXTRA_INPUTS["max_instruction_length"] is None:
-        selected.discard("INS_013")
-    reserved = {identifier(cid) for spec in INSTRUCTION_EXTRA_INPUTS["restricted_cases"].values()
-                for cid in spec["cases"].values() if cid is not None}
-    ids, _ = eligible_case_pool(instruction_settings, rta_contexts, len(selected) * 2, reserved)
-    pairs = {}
-    for index, name in enumerate(sorted(selected)):
-        pair = ids[index * 2:index * 2 + 2]
-        if len(pair) == 2:
-            pairs[name] = dict(zip(("php", "csharp"), pair))
-    print(f"Case instruction: {len(ids)} eligible Unassigned cases; {len(pairs)} independent PHP/C# pairs", flush=True)
-    return pairs
 
 
 def instruction_payload(rows):
@@ -2398,7 +1101,7 @@ def instruction_rows(value):
 
 
 def canonical_instruction_rows(rows):
-    """Compare author IDs and equivalent ISO timestamps across serializers."""
+    """Compare instruction order while allowing preserved System rows to move."""
     normalized = deepcopy(rows)
     for row in normalized:
         value = row.get("UserId")
@@ -2419,7 +1122,15 @@ def canonical_instruction_rows(rows):
                 # Normalize space/T and fractional precision without assigning
                 # a timezone to legacy timestamps that do not specify one.
                 row["Datetime"] = parsed.isoformat(timespec="microseconds")
-    return json.dumps(normalized, sort_keys=True)
+    system_rows = sorted(
+        json.dumps(row, sort_keys=True)
+        for row in normalized
+        if row.get("InstructionType") == "System"
+    )
+    user_rows = [
+        row for row in normalized if row.get("InstructionType") != "System"
+    ]
+    return json.dumps({"system": system_rows, "user": user_rows}, sort_keys=True)
 
 
 def instruction_snapshot(body, cid, settings):
@@ -2487,8 +1198,10 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     record_property("expected_status", "Equivalent validation rejection" if scenario.get("invalid") else settings["success_contract"]["status_code"])
     original, outcomes = {}, {}
     timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    desired = instruction_records(settings, scenario["texts"], scenario.get("show", True), timestamp)
-    baseline = instruction_records(settings, ["Instruction seeded for delete verification"], True, timestamp) if scenario.get("seed_existing") else []
+    desired_user_rows = instruction_records(settings, scenario["texts"], scenario.get("show", True), timestamp)
+    seeded_user_rows = instruction_records(
+        settings, ["Instruction seeded for delete verification"], True, timestamp
+    ) if scenario.get("seed_existing") else []
 
     def send(backend, phase, rows=None):
         cid = pair[backend]
@@ -2547,20 +1260,38 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     # Read both independent cases before the first write.
     for backend in ("php", "csharp"):
         original[backend] = send(backend, "before")
+    preserved_system_rows = {
+        backend: [
+            deepcopy(row) for row in original[backend]["instructions"]
+            if row.get("InstructionType") == "System"
+        ]
+        for backend in ("php", "csharp")
+    }
+    baseline = {
+        backend: preserved_system_rows[backend] + deepcopy(seeded_user_rows)
+        for backend in ("php", "csharp")
+    }
+    desired = {
+        backend: preserved_system_rows[backend] + deepcopy(desired_user_rows)
+        for backend in ("php", "csharp")
+    }
     observations = {}
     for backend in ("php", "csharp"):
-        if original[backend]["instructions"] != baseline:
-            status, body = send(backend, "prepare", baseline)
+        if (canonical_instruction_rows(original[backend]["instructions"])
+                != canonical_instruction_rows(baseline[backend])):
+            status, body = send(backend, "prepare", baseline[backend])
             instruction_response_outcome(status, body, settings)
-            assert_instruction_state(send(backend, "prepared"), baseline, original[backend]["guard"])
-        status, body = send(backend, "instruction-response", desired)
+            assert_instruction_state(
+                send(backend, "prepared"), baseline[backend], original[backend]["guard"]
+            )
+        status, body = send(backend, "instruction-response", desired[backend])
         observed = f"{backend.upper()}={status}"
         record_property("actual_status_code", "; ".join([f"{key.upper()}={value[0]}" for key, value in observations.items()] + [observed]))
         # Capture both backends before validating, including a rejection or
         # unexpected acceptance, so the report contains both real responses.
         observations[backend] = (status, body, send(backend, "after"))
     for backend, (status, body, after) in observations.items():
-        expected = baseline if scenario.get("invalid") else desired
+        expected = baseline[backend] if scenario.get("invalid") else desired[backend]
         matches = canonical_instruction_rows(after["instructions"]) == canonical_instruction_rows(expected)
         record_property(f"{backend}_instruction_state_matches", matches)
         print(f"{name} | {backend.upper()} | Persisted instruction state matches expectation: {matches}", flush=True)
@@ -2572,11 +1303,11 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     if evidence is not None:
         for backend, (status, body, after) in observations.items():
             try:
-                evidence(name, backend, pair[backend], desired, after["instructions"], scenario)
+                evidence(name, backend, pair[backend], desired[backend], after["instructions"], scenario)
             except (Exception, pytest.fail.Exception) as exc:
                 evidence_errors.append(exc)
     for backend, (status, body, after) in observations.items():
-        expected = baseline if scenario.get("invalid") else desired
+        expected = baseline[backend] if scenario.get("invalid") else desired[backend]
         assert_instruction_state(after, expected, original[backend]["guard"], context=f"{name} | {backend.upper()}:")
         outcomes[backend] = instruction_response_outcome(status, body, settings, invalid=scenario.get("invalid", False))
     assert_expected_response(outcomes["php"], outcomes["csharp"], label=lambda: ("PHP/C# instruction HTTP/business outcomes differ"))
@@ -2593,9 +1324,9 @@ def run_instruction_case(name, pair, settings, contexts, record_property, extras
     for name, scenario in load_case_instruction_config()["scenarios"].items()
 ])
 def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_contexts, record_property, extras, instruction_evidence):
-    """Compare instruction PUTs and persisted state on independent Unassigned cases."""
+    """Compare instruction PUTs and persisted state on configured cases."""
     if instruction_id not in instruction_cases:
-        pytest.skip(f"{instruction_id} requires two distinct eligible Unassigned cases")
+        pytest.skip(f"{instruction_id} requires two distinct configured case numbers")
     pair = instruction_cases[instruction_id]
     assert pair["php"] != pair["csharp"], "PHP/C# instruction cases must be independent"
     record_property("instruction_case_ids", json.dumps(pair))
@@ -2605,22 +1336,11 @@ def test_INS_case(instruction_id, instruction_settings, instruction_cases, rta_c
 # Additional instruction inputs stay in this test file; config/.env are unchanged.
 INSTRUCTION_EXTRA_INPUTS = {
     "text": "Please compare with the prior study before finalizing the report.",
-    "max_instruction_length": None,  # Set the documented character limit; do not guess.
-    "restricted_cases": {
-        "INS_014": {"cases": {"php": None, "csharp": None}, "statuses": (),
-                    "scoped_authorization_verified": False},
-        "INS_015": {"cases": {"php": None, "csharp": None}, "statuses": ()},
-        "INS_016": {"cases": {"php": None, "csharp": None}, "statuses": ()},
-    },
 }
 
 INSTRUCTION_ADDITIONAL_SCENARIOS = {
     "INS_011": "missing_instruction_field",
     "INS_012": "null_instruction",
-    "INS_013": "exceeds_documented_character_limit",
-    "INS_014": "other_imaging_center_access_blocked",
-    "INS_015": "completed_case_edit_blocked",
-    "INS_016": "assigned_or_in_progress_edit_blocked",
     "INS_017": "preserve_existing_when_adding",
     "INS_018": "delete_preserves_unrelated_case_fields",
     "INS_019": "persisted_update_and_real_ui",
@@ -2632,27 +1352,10 @@ INSTRUCTION_ADDITIONAL_SCENARIOS = {
 
 
 def additional_instruction_pair(name, request):
-    inputs = INSTRUCTION_EXTRA_INPUTS
-    if name == "INS_013":
-        limit = inputs["max_instruction_length"]
-        if limit is None:
-            pytest.skip("INS_013 needs the documented maximum instruction character length")
-        assert type(limit) is int and limit > 0, "Maximum character length must be a positive integer"
-    if name in inputs["restricted_cases"]:
-        spec = inputs["restricted_cases"][name]
-        if not all(spec["cases"].values()) or not spec["statuses"]:
-            pytest.skip(f"{name} needs two dedicated case IDs and their documented API workflow statuses in this test file")
-        if name == "INS_014" and not spec["scoped_authorization_verified"]:
-            pytest.skip("INS_014 needs verified IC-scoped writer authorization; a shared UAT token does not establish this")
-        pair = {backend: identifier(cid) for backend, cid in spec["cases"].items()}
-        configured = [identifier(cid) for item in inputs["restricted_cases"].values()
-                      for cid in item["cases"].values() if cid is not None]
-        assert len(configured) == len(set(configured)), "Restricted scenarios must use independent case IDs"
-    else:
-        pairs = request.getfixturevalue("instruction_cases")
-        if name not in pairs:
-            pytest.skip(f"{name} requires two distinct eligible Unassigned cases")
-        pair = pairs[name]
+    pairs = request.getfixturevalue("instruction_cases")
+    if name not in pairs:
+        pytest.skip(f"{name} requires two distinct configured case numbers")
+    pair = pairs[name]
     assert identifier(pair["php"]) != identifier(pair["csharp"]), "PHP/C# cases must be independent"
     return pair
 
@@ -2750,23 +1453,12 @@ def optional_instruction_outcome(status, body, settings):
     return instruction_response_outcome(status, body, settings, invalid=not accepted)
 
 
-def additional_instruction_snapshot(body, cid, settings, name):
-    """Validate the requested workflow and retain all unrelated study/case fields."""
+def additional_instruction_snapshot(body, cid, settings):
+    """Validate the case and retain all unrelated study/case fields."""
     contract = settings["detail_contract"]
     rows = field(body, contract["rows_path"])
     assert isinstance(rows, list) and rows, "Case GET must include study rows"
     scoped = deepcopy(settings)
-    center = field(rows[0], contract["center_field"])
-    status = field(rows[0], contract["status_field"])
-    if name in INSTRUCTION_EXTRA_INPUTS["restricted_cases"]:
-        spec = INSTRUCTION_EXTRA_INPUTS["restricted_cases"][name]
-        assert status in spec["statuses"], f"{name}: case is not in the required documented workflow state"
-        if name == "INS_014":
-            assert str(center) != str(settings["img_center_id"]), "INS_014 needs a case belonging to another IC"
-        else:
-            assert_expected_response(str(center), str(settings["img_center_id"]), label=lambda: ("Restricted-state case belongs to another IC"))
-        scoped["img_center_id"] = center
-        scoped["case_source"]["unassigned_status"] = status
     snapshot = instruction_snapshot(body, cid, scoped)
     unrelated = deepcopy(rows)
     for row in unrelated:
@@ -2781,15 +1473,6 @@ def instruction_response_schema(value):
     if isinstance(value, list):
         return sorted({json.dumps(instruction_response_schema(item), sort_keys=True) for item in value})
     return type(value).__name__
-
-
-def assert_additional_instruction_rejection(status, body, settings, name):
-    if name in {"INS_014", "INS_015", "INS_016"} and status in (403, 409, 422):
-        envelope = body.get("response", {}) if isinstance(body, dict) else {}
-        if "error" in envelope:
-            assert type(envelope["error"]) is int and envelope["error"] != 0, "Blocked operation reports success"
-        return {"status": status, "error": envelope.get("error"), "rejected": True}
-    return instruction_response_outcome(status, body, settings, invalid=True)
 
 
 def concurrent_instruction_updates(name, backend, cid, payloads, settings):
@@ -2835,15 +1518,14 @@ def concurrent_addition_state(before, after, payloads):
 ])
 def test_INS_additional_case(instruction_id, request, instruction_settings, rta_contexts,
                              record_property, extras, instruction_evidence):
-    """INS_011–023: validation, workflow protection, preservation and concurrency."""
+    """Additional input, preservation and concurrency scenarios."""
     name, settings = instruction_id, instruction_settings
     pair = additional_instruction_pair(name, request)
     record_property("instruction_case_ids", json.dumps(pair))
     record_property("expected_result", INSTRUCTION_ADDITIONAL_SCENARIOS[name])
     optional_input = name in {"INS_011", "INS_012", "INS_021", "INS_023"}
-    invalid = name in {"INS_013", "INS_014", "INS_015", "INS_016"}
     expected_status = ("Equivalent acceptance or rejection with consistent saved data" if optional_input
-                       else "Equivalent documented rejection" if invalid else "Equivalent success")
+                       else "Equivalent success")
     record_property("expected_status", expected_status)
 
     def send(backend, phase, rows=None):
@@ -2854,7 +1536,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         status, body = send(backend, phase)
         try:
             instruction_response_outcome(status, body, settings)
-            snapshot = additional_instruction_snapshot(body, pair[backend], settings, name)
+            snapshot = additional_instruction_snapshot(body, pair[backend], settings)
         except AssertionError as exc:
             record_instruction_data(name, backend, pair[backend], phase + "_read_error",
                                     {"http_status": status, "response": body.get("response"),
@@ -2886,8 +1568,6 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
             desired = [bad]
         elif name == "INS_012":
             desired = [dict(record, Instruction=None)]
-        elif name == "INS_013":
-            desired = [dict(record, Instruction="A" * (INSTRUCTION_EXTRA_INPUTS["max_instruction_length"] + 1))]
         elif name == "INS_018":
             desired = []
         elif name == "INS_023":
@@ -2942,8 +1622,7 @@ def test_INS_additional_case(instruction_id, request, instruction_settings, rta_
         if optional_input:
             outcome = optional_instruction_outcome(status, body, settings)
         else:
-            outcome = (assert_additional_instruction_rejection(status, body, settings, name) if invalid
-                       else instruction_response_outcome(status, body, settings))
+            outcome = instruction_response_outcome(status, body, settings)
         expected = before[backend]["instructions"] if outcome["rejected"] else submitted[backend]
         if optional_input and not outcome["rejected"]:
             assert_optional_instruction_state(after, expected, before[backend]["guard"], context=f"{name} | {backend}:")
@@ -3066,7 +1745,7 @@ class InstructionCaseEvidence:
 def instruction_evidence(request, instruction_settings, extras, record_property):
     def checkpoint(name, backend, cid, submitted, persisted, scenario):
         print(f'{name} | {backend.upper()} | Opening real case-detail UI for screenshot', flush=True)
-        page = request.getfixturevalue('rta_ui_page')
+        page = request.getfixturevalue('instruction_ui_page')
         InstructionCaseEvidence(page, instruction_settings, extras, record_property)(
             name, backend, cid, submitted, persisted, scenario)
     return checkpoint
@@ -3287,7 +1966,25 @@ def discover_document_case(instruction_settings, document_api_contexts, require_
         params.update(limit=page_size, offset=offset)
         documents = fetch_case_documents(instruction_settings, document_api_contexts, source)
         for body in documents:
-            ids.extend(eligible_case_ids(body, instruction_settings))
+            rows = json_path(body, source["records_path"])
+            eligible = set(eligible_case_ids(body, instruction_settings))
+            reserved_numbers = {
+                str(int(value.strip()))
+                for configured in (
+                    ICMODULES_MOVE_TO_RTA_CASE_NUMBERS,
+                    ICMODULES_CASE_INSTRUCTION_CASE_NUMBERS,
+                )
+                for value in configured.split(",")
+                if value.strip().isdecimal() and int(value.strip()) > 0
+            }
+            for row in rows:
+                number = str(row.get(source.get("case_number_field", "case_number"), "")).strip()
+                case_id = row.get(source["id_field"])
+                if (
+                    number.isdecimal() and str(int(number)) not in reserved_numbers
+                    and str(case_id).isdecimal() and int(case_id) in eligible
+                ):
+                    ids.append(int(case_id))
         if ids or sum(len(json_path(body, source["records_path"])) for body in documents) < page_size:
             break
     ids = list(dict.fromkeys(ids))

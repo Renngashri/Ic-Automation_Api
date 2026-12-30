@@ -7,4 +7,4 @@ PYTHON_BIN=${PYTHON_BIN:-"$PROJECT_ROOT/.venv/bin/python"}
 
 cd "$PROJECT_ROOT"
 source "$SCRIPT_DIR/_tcms_report_args.bash"
-run_api_tests tests/test_merge_case.py "$@"
+run_api_tests tests/test_Account.py "$@"

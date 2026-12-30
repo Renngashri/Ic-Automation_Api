@@ -309,14 +309,18 @@ def assert_user_present(rows, email):
 
 
 def configured_test_email():
-    """Use the explicit environment override or choose from configured test emails."""
+    """Create a unique test address from the configured email address."""
     email_env = SETTINGS["test_email_env"]
     email = os.getenv(email_env, "").strip()
-    if email:
-        return email
-    candidates = SETTINGS["test_emails"]
-    assert candidates, "Configure test_emails or set SETTINGS_USERS_TEST_EMAIL"
-    return candidates[0]
+    if not email:
+        candidates = SETTINGS["test_emails"]
+        assert candidates, "Configure test_emails or set SETTINGS_USERS_TEST_EMAIL"
+        email = candidates[0]
+    local_part, separator, domain = email.partition("@")
+    assert separator and local_part and domain, (
+        f"Configure a valid email address in {email_env} or settings_users.test_emails"
+    )
+    return f"{local_part}+api-{uuid4().hex[:10]}@{domain}"
 
 
 @pytest.mark.parametrize(
@@ -364,11 +368,25 @@ def test_add_user(test_case, settings_user_context, record_property, api_activit
         "first_name": user_data.get("first_name"),
         "email": email,
         "mobile_number": user_data.get("mobile_number"),
-        "role_name": test_case["expected_role_name"],
     }
     for field in test_case["verify_fields"]:
-        assert added_user.get(field) == expected_values[field], (
-            f"Created user field {field!r} did not match the configured value"
+        if field == "role":
+            roles = added_user.get("role") or []
+            actual_role_codes = {
+                str(item.get("role")) if isinstance(item, dict) else str(item)
+                for item in roles
+            } if isinstance(roles, list) else {str(roles)}
+            expected_role_codes = {str(code) for code in test_case["expected_role_codes"]}
+            assert expected_role_codes.issubset(actual_role_codes), (
+                f"Created user role mismatch: expected role code(s) "
+                f"{sorted(expected_role_codes)!r}, got {sorted(actual_role_codes)!r}"
+            )
+            continue
+        actual_value = added_user.get(field)
+        expected_value = expected_values[field]
+        assert actual_value == expected_value, (
+            f"Created user field {field!r} mismatch: expected {expected_value!r}, "
+            f"got {actual_value!r}"
         )
 
 

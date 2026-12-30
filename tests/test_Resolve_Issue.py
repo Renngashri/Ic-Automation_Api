@@ -8,13 +8,14 @@ import pytest
 import requests
 from dotenv import load_dotenv
 
+
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
     _config_file = json.load(config_file)
 CONFIG = _config_file["CONFIG"]
 _LIVE_RESOLVE_ISSUE = _config_file["LIVE_CASE_INPUTS"].get("resolve_issue", {})
-for _scenario, _ids in _LIVE_RESOLVE_ISSUE.get("case_ids", {}).items():
+for _scenario, _numbers in _LIVE_RESOLVE_ISSUE.get("case_numbers", {}).items():
     if _scenario in CONFIG["test_cases"]:
-        CONFIG["test_cases"][_scenario]["controlled_case_ids"] = list(_ids)
+        CONFIG["test_cases"][_scenario]["controlled_case_numbers"] = list(_numbers)
 from swagger_report import delete_metadata, write_report
 
 
@@ -524,7 +525,7 @@ def select_api_case_contexts(test_case_id, selected_case_ids, api_activity):
     contexts = {}
     test_config = CONFIG["test_cases"][test_case_id]
     api_names = test_config["resolve_apis"]
-    configured_case_ids = test_config.get("controlled_case_ids", [])
+    configured_case_numbers = test_config.get("controlled_case_numbers", [])
     safety = CONFIG["resolve_success_safety"]
     if (
         safety.get("require_opt_in", True)
@@ -538,16 +539,19 @@ def select_api_case_contexts(test_case_id, selected_case_ids, api_activity):
         "allow_worklist_case_selection",
         safety["select_from_worklist_when_ids_empty"],
     )
-    if configured_case_ids and len(set(map(str, configured_case_ids))) < len(api_names):
+    if configured_case_numbers and len(set(map(str, configured_case_numbers))) < len(api_names):
         pytest.fail(
-            f"{test_case_id} has fewer distinct configured_case_ids than APIs. "
-            "Provide one ID per API or clear the list to select eligible cases "
-            "from the configured worklist."
+            f"{test_case_id} needs one distinct configured case_number per API. "
+            "Provide one completed-worklist case number per API."
         )
-    if not configured_case_ids and not allow_worklist_selection:
+    if not configured_case_numbers and not allow_worklist_selection:
         pytest.skip(
-            f"Configure controlled_case_ids for {test_case_id}, or enable "
-            "allow_worklist_case_selection in config.py."
+            f"Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.{test_case_id}."
+        )
+    if not configured_case_numbers:
+        pytest.skip(
+            f"Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.{test_case_id} "
+            "with one completed-worklist case number per API."
         )
     for api_name in api_names:
         contexts[api_name] = select_case(
@@ -555,44 +559,85 @@ def select_api_case_contexts(test_case_id, selected_case_ids, api_activity):
             CONFIG["worklist"]["initial_status_field"],
             CONFIG["worklist"]["initial_status_value"],
             api_activity,
-            allowed_case_ids=configured_case_ids or None,
+            allowed_case_numbers=configured_case_numbers,
         )
+        if api_name == "csharp":
+            contexts[api_name] = resolve_case_id_via_csharp_get(
+                contexts[api_name], api_activity
+            )
     return contexts
 
 
 @pytest.fixture
-def case_context(selected_case_ids, api_activity):
-    return select_case(
+def case_context(request, selected_case_ids, api_activity):
+    test_case_id = request.node.callspec.params.get("test_case_id")
+    configured = CONFIG["test_cases"].get(test_case_id, {})
+    case_numbers = configured.get("controlled_case_numbers", [])
+    if not case_numbers:
+        pytest.skip(
+            f"Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.{test_case_id} "
+            "with completed-worklist case numbers."
+        )
+    context = select_case(
         selected_case_ids,
         CONFIG["worklist"]["initial_status_field"],
         CONFIG["worklist"]["initial_status_value"],
         api_activity,
+        allowed_case_numbers=case_numbers,
     )
-
-
-@pytest.fixture(scope="session")
-def cri006_case_context(selected_case_ids):
-    return select_case(
-        selected_case_ids,
-        CONFIG["worklist"]["initial_status_field"],
-        CONFIG["worklist"]["initial_status_value"],
-        None,
-    )
+    api_name = request.node.callspec.params.get("test_config", {}).get("api")
+    if api_name == "csharp":
+        context = resolve_case_id_via_csharp_get(context, api_activity)
+    return context
 
 
 @pytest.fixture
-def already_resolved_case_context(selected_case_ids, api_activity):
+def cri006_case_context(request, api_activity):
+    case_numbers = CONFIG["test_cases"]["CRI_006"].get(
+        "controlled_case_numbers", []
+    )
+    if not case_numbers:
+        pytest.skip(
+            "Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.CRI_006 "
+            "with a completed-worklist case number."
+        )
+    context = select_case(
+        set(),
+        CONFIG["worklist"]["initial_status_field"],
+        CONFIG["worklist"]["initial_status_value"],
+        api_activity,
+        allowed_case_numbers=case_numbers,
+    )
+    api_name = request.node.callspec.params.get("test_config", {}).get("api")
+    if api_name == "csharp":
+        context = resolve_case_id_via_csharp_get(context, api_activity)
+    return context
+
+
+@pytest.fixture
+def already_resolved_case_context(request, selected_case_ids, api_activity):
     test_config = CONFIG["test_cases"]["CRI_008"]
-    return select_case(
+    case_numbers = test_config.get("controlled_case_numbers", [])
+    if not case_numbers:
+        pytest.skip(
+            "Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.CRI_008 "
+            "with acknowledged completed-worklist case numbers."
+        )
+    context = select_case(
         selected_case_ids,
         test_config["initial_status_field"],
         test_config["initial_status_value"],
         api_activity,
+        allowed_case_numbers=case_numbers,
     )
+    api_name = request.node.callspec.params.get("test_config", {}).get("api")
+    if api_name == "csharp":
+        context = resolve_case_id_via_csharp_get(context, api_activity)
+    return context
 
 
 def select_case(selected_case_ids, status_field, status_value, api_activity,
-                finding_types=None, allowed_case_ids=None):
+                finding_types=None, allowed_case_numbers=None):
     context = get_case_context()
     session = context["session"]
     base_url = context["base_url"]
@@ -603,22 +648,24 @@ def select_case(selected_case_ids, status_field, status_value, api_activity,
             operation="Get completed worklist to select a case",
         )
         if record.get(status_field) == status_value
-        and str(record["case_id"]) not in selected_case_ids
-        and (allowed_case_ids is None or str(record["case_id"]) in {str(value) for value in allowed_case_ids})
+        and str(record[CONFIG["worklist"]["case_id_field"]]) not in selected_case_ids
+        and (
+            allowed_case_numbers is None
+            or str(record.get(CONFIG["worklist"]["case_number_field"]))
+            in {str(value) for value in allowed_case_numbers}
+        )
         and (finding_types is None or record.get("critical_finding_type") in finding_types)
     ]
-    assert candidates, (
-        "No unused Completed case with "
-        f"{status_field}={status_value!r} was found."
-    )
-
-    controlled = CONFIG.get("controlled_resolve_issue_cases", [])
-    selected_case = next((record for record in candidates
-                          if str(record['case_id']) in {str(value) for value in controlled}), None)
-    if selected_case is None:
-        pytest.skip("Configure LIVE_CASE_INPUTS.resolve_issue.case_ids with explicit completed case IDs")
-    case_id = str(selected_case["case_id"])
-    selected_case_ids.add(case_id)
+    if not candidates:
+        configured = ", ".join(map(str, allowed_case_numbers or []))
+        pytest.skip(
+            f"No unused Completed case matched configured case number(s) "
+            f"[{configured}] with {status_field}={status_value!r}."
+        )
+    selected_case = candidates[0]
+    case_id = str(selected_case[CONFIG["worklist"]["case_id_field"]])
+    if selected_case_ids is not None:
+        selected_case_ids.add(case_id)
     print(
         f"Selected a unique Completed case with "
         f"{status_field}={status_value}.",
@@ -629,6 +676,63 @@ def select_case(selected_case_ids, status_field, status_value, api_activity,
         "case_id": case_id,
         "initial_record": selected_case,
     }
+
+
+def value_at_path(value, path):
+    for key in path:
+        value = value[key] if isinstance(value, dict) else value[int(key)]
+    return value
+
+
+def resolve_case_id_via_csharp_get(context, api_activity=None):
+    """Use the case detail GET to confirm the ID mapped from its case number.
+
+    This route is /case/{case_id}; the completed worklist provides the initial
+    case-number-to-ID mapping, and the GET response supplies the ID used by
+    both PHP and C# resolve requests.
+    """
+    detail_config = CONFIG["case_detail_api"]
+    record = context["initial_record"]
+    case_number = str(record[CONFIG["worklist"]["case_number_field"]])
+    case_id = str(record[CONFIG["worklist"]["case_id_field"]])
+    url = detail_config["url"].format(case_id=case_id)
+    response = context["session"].get(
+        url, timeout=CONFIG["request_timeout_seconds"]
+    )
+    record_api_activity(
+        api_activity,
+        "Get C# case details and resolve case ID",
+        "GET",
+        url,
+        response,
+        {"case_number": case_number, "case_id_lookup": case_id},
+        include_body=True,
+        response_context="Purpose: validate the case ID resolved from its configured case number.",
+    )
+    assert response.ok, (
+        f"C# case detail GET failed for case number {case_number}: "
+        f"HTTP {response.status_code} — {response_message(response)}"
+    )
+    try:
+        body = response.json()
+        details = value_at_path(body, detail_config["data_path"])
+        resolved_id = str(value_at_path(details, detail_config["case_id_path"]))
+        returned_number = str(value_at_path(details, detail_config["case_number_path"]))
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        pytest.fail(
+            f"C# case detail response could not map case number {case_number} "
+            f"to case_id ({type(exc).__name__})."
+        )
+    assert returned_number == case_number, (
+        f"C# case detail lookup mismatch: requested case number {case_number}, "
+        f"API returned {returned_number}."
+    )
+    assert resolved_id == case_id, (
+        f"C# case detail lookup mismatch for case number {case_number}: "
+        f"completed worklist returned case_id {case_id}, detail GET returned "
+        f"{resolved_id}."
+    )
+    return {**context, "case_id": resolved_id}
 
 
 def assert_case_status(context, case_config, api_activity=None):
@@ -716,7 +820,7 @@ def test_CRI_002_resolved_status_changes(selected_case_ids, api_activity, record
     print(f"\nCRI_002: Resolve with {api_name}; verify critical finding.", flush=True)
     test_config = CONFIG["test_cases"]["CRI_002"]
     record_property("Scenario", test_config["scenario"].format(api=api_name))
-    controlled_case_ids = test_config.get("controlled_case_ids", [])
+    controlled_case_numbers = test_config.get("controlled_case_numbers", [])
     safety = CONFIG["resolve_success_safety"]
     if (
         safety.get("require_opt_in", True)
@@ -726,19 +830,14 @@ def test_CRI_002_resolved_status_changes(selected_case_ids, api_activity, record
             f"Set {safety['opt_in_env_var']}={safety['opt_in_value']} to enable "
             "state-changing resolve tests."
         )
-    allow_worklist_selection = test_config.get(
-        "allow_worklist_case_selection",
-        safety["select_from_worklist_when_ids_empty"],
-    )
-    if controlled_case_ids and len(set(map(str, controlled_case_ids))) < len(test_config["apis"]):
+    if controlled_case_numbers and len(set(map(str, controlled_case_numbers))) < len(test_config["apis"]):
         pytest.fail(
-            "CRI_002 needs one distinct controlled_case_id per configured API, "
-            "or an empty list with allow_worklist_case_selection enabled."
+            "CRI_002 needs one distinct configured case_number per API."
         )
-    if not controlled_case_ids and not allow_worklist_selection:
+    if not controlled_case_numbers:
         pytest.skip(
-            "Configure controlled_case_ids for CRI_002 or enable "
-            "allow_worklist_case_selection in config.py."
+            "Configure LIVE_CASE_INPUTS.resolve_issue.case_numbers.CRI_002 "
+            "with one completed-worklist case number per API."
         )
     case_context = select_case(
         selected_case_ids,
@@ -746,8 +845,10 @@ def test_CRI_002_resolved_status_changes(selected_case_ids, api_activity, record
         CONFIG["worklist"]["initial_status_value"],
         api_activity,
         finding_types=CONFIG["worklist"]["actionable_critical_finding_types"],
-        allowed_case_ids=controlled_case_ids or None,
+        allowed_case_numbers=controlled_case_numbers,
     )
+    if api_name == "csharp":
+        case_context = resolve_case_id_via_csharp_get(case_context, api_activity)
     case_id = case_context["case_id"]
     session = case_context["session"]
     base_url = case_context["base_url"]

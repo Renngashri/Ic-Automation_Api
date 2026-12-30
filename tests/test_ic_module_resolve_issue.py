@@ -1,435 +1,314 @@
-"""Read eligible critical findings from the IC Completed worklist."""
+"""Configured IC critical-finding scenarios; live requests require --run-live."""
 import json
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 import requests
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parents[1] / '.env')
-
-with (Path(__file__).resolve().parents[1] / 'config.json').open(encoding='utf-8') as config_file:
-    _config = json.load(config_file)
-RESOLVE_ISSUE_CONFIG = _config['RESOLVE_ISSUE_CONFIG']
-RESOLVE_ISSUE_SCENARIOS = _config['RESOLVE_ISSUE_SCENARIOS']
-from swagger_report import capture_response
-
-
-def normalized(value):
-    return ''.join(character for character in str(value).casefold() if character.isalnum())
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / '.env')
+with (ROOT / 'config.json').open(encoding='utf-8') as stream:
+    settings = json.load(stream)
+CONFIG = settings['RESOLVE_ISSUE_CONFIG']
+SCENARIOS = settings['RESOLVE_ISSUE_SCENARIOS']
 
 
-def case_records(value, case_id_field):
-    records = []
-
-    def visit(item):
-        if isinstance(item, dict):
-            if case_id_field in item:
-                records.append(item)
-            for child in item.values():
-                if isinstance(child, (dict, list)):
-                    visit(child)
-        elif isinstance(item, list):
-            for child in item:
-                visit(child)
-
-    visit(value)
-    return records
+def decode(response, label):
+    try:
+        if 'text/event-stream' in response.headers.get('Content-Type', '').lower():
+            events = []
+            for block in response.text.split('\n\n'):
+                data = '\n'.join(line[5:].lstrip() for line in block.splitlines() if line.startswith('data:'))
+                if data and data != '[DONE]':
+                    events.append(json.loads(data))
+            return events
+        return response.json()
+    except (ValueError, TypeError):
+        pytest.fail(f'{label}: response is not valid JSON.', pytrace=False)
 
 
-def eligible_case_records(records, config):
-    eligible_types = {
-        normalized(value) for value in config['eligible_finding_types']
-    }
-    return [
-        row for row in records
-        if row.get(config['case_id_field']) is not None
-        and str(row[config['case_id_field']]).isdigit()
-        and normalized(row.get(config['critical_finding_type_field'])) in eligible_types
-    ]
+def records(body):
+    if isinstance(body, dict):
+        if 'case_id' in body:
+            return [body]
+        return [row for child in body.values() for row in records(child)]
+    if isinstance(body, list):
+        return [row for child in body for row in records(child)]
+    return []
 
 
-def login_completed_worklist_user(config):
-    from playwright.sync_api import sync_playwright
+def envelope(body):
+    if not isinstance(body, dict):
+        return {}
+    return body.get('response', body) if isinstance(body.get('response', body), dict) else {}
 
-    auth = config['authentication']
-    username = os.getenv(auth['username_env'], '').strip()
-    password = os.getenv(auth['password_env'], '')
-    login_url = os.getenv(auth['login_url_env'], '').strip()
-    missing = [
-        env_name for env_name, value in (
-            (auth['username_env'], username),
-            (auth['password_env'], password),
-            (auth['login_url_env'], login_url),
-        ) if not value
-    ]
-    if missing:
-        raise RuntimeError(
-            'Set the IC login credentials and URL in the environment: '
-            + ', '.join(missing)
+
+def assert_success(response, label):
+    assert response.status_code == 200, f'{label}: expected HTTP 200, got HTTP {response.status_code}.'
+    body = decode(response, label)
+    data = envelope(body)
+    assert 'error' in data and data['error'] in (0, False, '0'), (
+        f'{label}: expected application error=0, got {data.get("error")!r}; message={data.get("message", "")}.'
+    )
+
+
+def assert_rejected(response, label, statuses=None):
+    statuses = statuses or (200, 400, 401, 403, 404, 422)
+    assert response.status_code in statuses, f'{label}: unexpected HTTP {response.status_code}; expected {list(statuses)}.'
+    if response.status_code == 200:
+        data = envelope(decode(response, label))
+        assert data.get('error') not in (None, 0, False, '0', '') or str(data.get('success', '')).lower() == 'false', (
+            f'{label}: HTTP 200 did not contain an application rejection; message={data.get("message", "")}.'
         )
 
-    step = 'launch browser'
-    try:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.set_default_timeout(auth['timeout_ms'])
-                step = 'open login page'
-                page.goto(login_url)
-                step = 'enter username'
-                page.locator(auth['username_selector']).fill(username)
-                page.locator(auth['email_submit_selector']).click()
-                step = 'select Imaging Center account'
-                page.locator(auth['account_choice_selector']).click()
-                step = 'enter password'
-                page.locator(auth['password_selector']).fill(password)
-                page.locator(auth['login_submit_selector']).click()
-                step = 'wait for authenticated session'
-                page.wait_for_function(
-                    '''keys => sessionStorage.getItem(keys.user) !== null
-                        && localStorage.getItem(keys.token) !== null''',
-                    arg={
-                        'user': auth['logged_in_storage_key'],
-                        'token': auth['token_storage_key'],
-                    },
-                )
-                user = page.evaluate(
-                    'key => JSON.parse(sessionStorage.getItem(key))',
-                    auth['logged_in_storage_key'],
-                )
-                assert user.get('email', '').casefold() == username.casefold(), (
-                    'Logged-in account does not match the configured username'
-                )
-                token = page.evaluate(
-                    'key => localStorage.getItem(key)', auth['token_storage_key']
-                )
-                if not token:
-                    raise RuntimeError('IC login did not issue an API token')
-                return token
-            finally:
-                browser.close()
-    except Exception as exc:
-        raise RuntimeError(
-            f'IC login failed at {step} ({type(exc).__name__})'
-        ) from None
 
-
-class CompletedWorklistAPI:
-    def __init__(self, token):
-        self.config = RESOLVE_ISSUE_CONFIG
-        self.token = token
-        self.center_id = int(os.getenv(
-            self.config['center_id_env'], str(self.config['center_id'])
-        ))
+class ResolveAPI:
+    def __init__(self, token, node, case_number):
+        self.token = token.removeprefix('Bearer ').strip()
+        self.node = node
+        self.case_number = case_number
+        self.case_id = None
+        self.center_id = int(os.getenv(CONFIG['center_id_env'], str(CONFIG['center_id'])))
         self.session = requests.Session()
+        self.base = os.getenv(CONFIG['apis']['csharp']['base_url_env'], '').strip().rstrip('/')
+        self.php_base = os.getenv(CONFIG['apis']['php']['base_url_env'], '').strip().rstrip('/')
+        assert self.base and self.php_base, 'Set UAT_RESOLVE_ISSUE_CSHARP_BASE_URL and UAT_API_BASE_URL.'
+        self.node.api_activity = []
 
-    def request(
-        self, backend, method, path, report_item=None, *,
-        authenticated=True, json_body=None,
-    ):
-        config = self.config
-        api = config['apis'][backend]
-        base_url = os.getenv(api['base_url_env'], '').strip()
-        if not base_url:
-            pytest.fail(f'Set {api["base_url_env"]} in the environment')
+    def request(self, method, url, *, payload=None, authenticated=True, show=False, operation='API'):
         headers = {'Accept': 'application/json'}
-        if authenticated and self.token:
-            headers['Authorization'] = f'Bearer {self.token}'
-        kwargs = {
-            'headers': headers,
-            'timeout': config['timeout_seconds'],
-            'allow_redirects': False,
-        }
-        if json_body is not None:
-            kwargs['json'] = json_body
+        if authenticated:
+            headers['Authorization'] = 'Bearer ' + self.token
         try:
-            response = self.session.request(
-                method,
-                base_url.rstrip('/') + '/' + path.lstrip('/'),
-                **kwargs,
-            )
+            response = self.session.request(method, url, headers=headers, json=payload,
+                                            timeout=CONFIG['timeout_seconds'], allow_redirects=False)
         except requests.RequestException as exc:
-            raise RuntimeError(
-                f'Resolve Issue {backend} request failed ({type(exc).__name__})'
-            ) from None
-        if report_item is not None:
-            capture_response(report_item, response, backend)
+            if show:
+                self.node.api_activity.append({'operation': operation, 'method': method, 'url': url,
+                    'inputs': {'case_number': self.case_number, 'case_id': self.case_id, 'body': payload},
+                    'response_message': f'Transport failed: {type(exc).__name__}'})
+            pytest.fail(f'{operation}: transport failed ({type(exc).__name__}).', pytrace=False)
+        if show:
+            try:
+                body = response.json()
+                text = json.dumps(body, ensure_ascii=False)
+            except ValueError:
+                text = response.text
+            self.node.api_activity.append({'operation': operation, 'backend': 'csharp', 'method': method,
+                'url': url, 'http_status': response.status_code,
+                'inputs': {'case_number': self.case_number, 'case_id': self.case_id, 'body': payload},
+                'response_message': text or response.reason, 'response_body': text})
         return response
 
-    def completed_worklist(self, report_item, center_id=None):
-        config = self.config
-        center_id = self.center_id if center_id is None else int(center_id)
-        path = self.config['worklist_path'].format(center_id=center_id)
-        response = self.request('php', 'GET', path, report_item)
-        assert response.status_code in config['success_statuses'], (
-            f'Completed worklist returned HTTP {response.status_code}'
+    def find_case(self):
+        url = self.php_base + CONFIG['worklist_path'].format(center_id=self.center_id)
+        response = self.request('GET', url)
+        assert response.status_code == 200, f'Completed worklist returned HTTP {response.status_code}; expected 200.'
+        body = decode(response, 'Completed worklist')
+        assert envelope(body).get('error') not in (1, True, '1'), 'Completed worklist returned an application error.'
+        assert str(envelope(body).get('success', '')).lower() != 'false', 'Completed worklist returned success=false.'
+        matches = [row for row in records(body) if str(row.get('case_number', '')) == self.case_number]
+        if not matches:
+            pytest.skip(f'Case number {self.case_number} was not found in the Completed worklist for center {self.center_id}.')
+        assert len(matches) == 1, f'Case number {self.case_number} appears {len(matches)} times in the Completed worklist.'
+        case_id = matches[0].get('case_id')
+        assert case_id is not None and str(case_id).isdigit(), f'Case number {self.case_number} has no valid case_id.'
+        self.case_id = str(case_id)
+        detail = self.detail(show=False, missing_is_skip=True)
+        assert str(detail.get('case_number')) == self.case_number and str(detail.get('case_id')) == self.case_id, (
+            f'Case lookup returned a different case number or case_id for {self.case_number}.'
         )
-        try:
-            body = response.json()
-        except ValueError:
-            pytest.fail('Completed worklist did not return JSON')
-        envelope = body.get('response', body) if isinstance(body, dict) else body
-        if isinstance(envelope, dict):
-            assert envelope.get('error') not in (1, True, '1'), (
-                'Completed worklist returned an application error'
-            )
-            assert str(envelope.get('success', '')).casefold() != 'false', (
-                'Completed worklist returned success=false'
-            )
-        return case_records(body, config['case_id_field'])
+        return detail
 
-    def resolve(self, backend, case_id, center_id, resolve_note, report_item,
-                *, authenticated=True, omit_fields=()):
-        config = self.config
-        api = config['apis'][backend]
-        payload = {
-            config['center_id_field']: center_id,
-            config['case_id_field']: case_id,
-            'resolve_note': resolve_note,
-        }
-        for field in omit_fields:
+    def detail(self, show, missing_is_skip=False):
+        path = CONFIG['case_detail_path'].format(case_id=quote(str(self.case_id), safe=''))
+        response = self.request('GET', self.base + path, show=show, operation='C# case details after action')
+        if response.status_code == 404 and missing_is_skip:
+            pytest.skip(f'Case number {self.case_number} (case_id {self.case_id}) was not found by the case detail API.')
+        assert response.status_code == 200, f'Case detail returned HTTP {response.status_code}; expected 200.'
+        body = decode(response, 'Case detail')
+        case = body.get('data', {}).get('case') if isinstance(body, dict) and isinstance(body.get('data'), dict) else None
+        assert isinstance(case, dict), 'Case detail response is missing data.case.'
+        return case
+
+    def completed_after(self):
+        path = CONFIG['csharp_worklist_path'].format(center_id=self.center_id)
+        response = self.request('GET', self.base + path, show=True, operation='C# Completed worklist after action')
+        assert response.status_code == 200, f'C# Completed worklist returned HTTP {response.status_code}; expected 200.'
+        found = [row for row in records(decode(response, 'C# Completed worklist')) if str(row.get('case_id')) == self.case_id]
+        assert len(found) == 1, f'Case {self.case_id} appears {len(found)} times in Completed; expected once.'
+        assert found[0].get('sub_status') == 'critical_finding_acknowledged', (
+            f'Case {self.case_id} worklist sub_status={found[0].get("sub_status")!r}; expected critical_finding_acknowledged.'
+        )
+
+    def resolve(self, *, case_id=None, note='Automated resolve issue validation', omit=(), authenticated=True):
+        payload = {'img_center_id': self.center_id, 'case_id': int(case_id or self.case_id), 'resolve_note': note}
+        for field in omit:
             payload.pop(field, None)
-        return self.request(
-            backend, 'POST', api['resolve_path'], report_item,
-            authenticated=authenticated, json_body=payload,
-        )
-
-    @staticmethod
-    def response_is_rejected(response, label):
-        if response.status_code >= 400:
-            return True
-        if not response.content:
-            return False
-        try:
-            body = response.json()
-        except ValueError:
-            pytest.fail(f'{label} did not return JSON')
-        envelope = body.get('response', body) if isinstance(body, dict) else body
-        if not isinstance(envelope, dict):
-            return False
-        return (
-            envelope.get('error') not in (None, 0, False, '0', '')
-            or str(envelope.get('success', '')).casefold() == 'false'
-        )
-
-    def assert_rejected(self, response, label):
-        assert response.status_code in self.config['rejection_statuses'], (
-            f'{label} returned unexpected HTTP {response.status_code}'
-        )
-        if response.status_code in self.config['success_statuses']:
-            assert self.response_is_rejected(response, label), (
-                f'{label} returned HTTP {response.status_code} without an '
-                'application-level rejection'
-            )
-
-    def finding_is_active(self, case_id, center_id, report_item):
-        records = self.completed_worklist(report_item, center_id)
-        return any(
-            str(row.get(self.config['case_id_field'])) == str(case_id)
-            for row in eligible_case_records(records, self.config)
-        )
+        return self.request('POST', self.base + CONFIG['apis']['csharp']['resolve_path'], payload=payload,
+                            authenticated=authenticated, show=True, operation='C# Resolve Issue API')
 
 
-def unique_eligible_cases(records, config):
-    unique = {}
-    for row in eligible_case_records(records, config):
-        unique.setdefault(str(row[config['case_id_field']]), row)
-    return list(unique.values())
-
-
-@pytest.fixture(scope='module')
-def completed_worklist_api():
-    return CompletedWorklistAPI(login_completed_worklist_user(RESOLVE_ISSUE_CONFIG))
-
-
-@pytest.mark.live
-@pytest.mark.parametrize('scenario', tuple(f'CRI_{number:03d}' for number in range(1, 5)))
-def test_completed_worklist_urgent_or_emergent_finding(
-    scenario, completed_worklist_api, request
-):
-    config = RESOLVE_ISSUE_CONFIG
-    records = completed_worklist_api.completed_worklist(request.node)
-    matches = eligible_case_records(records, config)
-    assert matches, (
-        'No case with an Urgent Finding or Emergent Finding and numeric case_id '
-        'was found in the IC Completed worklist'
+def verify_state(api, before, expected, *, show):
+    after = api.detail(show=show)
+    assert str(after.get('case_id')) == api.case_id, 'Post-action detail returned a different case_id.'
+    assert after.get('sub_status') == expected, (
+        f'Case {api.case_id} sub_status={after.get("sub_status")!r}; expected {expected!r}.'
     )
-
-
-@pytest.fixture
-def resolve_issue_case_pool(completed_worklist_api, scenario):
-    config = RESOLVE_ISSUE_CONFIG
-    scenarios = (scenario,)
-    configured = config['scenario_case_ids']
-    selected = {}
-    used = set()
-    for scenario in scenarios:
-        selected[scenario] = {}
-        for backend, api in config['apis'].items():
-            case_id = configured.get(scenario, {}).get(backend)
-            if isinstance(case_id, bool) or not str(case_id).isdigit() or int(case_id) <= 0:
-                pytest.fail(f'Configure scenario_case_ids[{scenario!r}][{backend!r}] in config.json')
-            assert str(case_id) not in used, 'Resolve Issue scenarios require distinct case IDs'
-            records = completed_worklist_api.completed_worklist(None, api['center_id'])
-            candidates = unique_eligible_cases(records, config)
-            matches = [row for row in candidates if str(row[config['case_id_field']]) == str(case_id)]
-            assert len(matches) == 1, f'{scenario}/{backend}: configured case {case_id} is not eligible in the worklist'
-            selected[scenario][backend] = matches[0]
-            used.add(str(case_id))
-    return selected
-
-
-def add_resolve_issue_properties(request, scenario, cases):
-    config = RESOLVE_ISSUE_CONFIG
-    spec = RESOLVE_ISSUE_SCENARIOS[scenario]
-    request.node.user_properties.extend((
-        ('TestCase ID', scenario),
-        ('Test Scenario', spec['Test Scenario']),
-        ('Preconditions', spec['Preconditions']),
-        ('Test Steps', spec['Test Steps']),
-        ('Expected Result', spec['Expected Result']),
-        ('selected_php_case_id', cases['php'][config['case_id_field']]),
-        ('selected_csharp_case_id', cases['csharp'][config['case_id_field']]),
-    ))
+    if expected == before.get('sub_status'):
+        assert after.get('status') == before.get('status'), (
+            f'Case {api.case_id} status changed from {before.get("status")!r} to {after.get("status")!r}.'
+        )
+    return after
 
 
 @pytest.mark.live
-@pytest.mark.parametrize(
-    'scenario', tuple(f'CRI_{number:03d}' for number in range(5, 9))
-)
-def test_resolve_issue_validation_scenarios(
-    scenario, resolve_issue_case_pool, completed_worklist_api, request
-):
-    config = RESOLVE_ISSUE_CONFIG
-    cases = resolve_issue_case_pool[scenario]
-    add_resolve_issue_properties(request, scenario, cases)
-
-    for backend, case in cases.items():
-        api_config = config['apis'][backend]
-        case_id = case[config['case_id_field']]
-        center_id = api_config['center_id']
-        assert completed_worklist_api.finding_is_active(
-            case_id, center_id, request.node
-        ), f'{backend.upper()} case {case_id} was not an active critical finding'
-
-        if scenario == 'CRI_005':
-            response = completed_worklist_api.resolve(
-                backend, case_id, center_id, '', request.node
-            )
-            rejected = completed_worklist_api.response_is_rejected(
-                response, f'{backend.upper()} empty-note request'
-            )
-            if rejected:
-                completed_worklist_api.assert_rejected(
-                    response, f'{backend.upper()} empty-note request'
-                )
-            else:
-                assert response.status_code in config['success_statuses'], (
-                    f'{backend.upper()} empty-note request returned '
-                    f'HTTP {response.status_code}'
-                )
-            active_after = completed_worklist_api.finding_is_active(
-                case_id, center_id, request.node
-            )
-            assert active_after is rejected, (
-                f'{backend.upper()} empty-note response and finding state disagree'
-            )
-        elif scenario == 'CRI_006':
-            backend_guard_cases = [
-                scenario_cases[backend]
-                for scenario_cases in resolve_issue_case_pool.values()
-            ]
-            for guard_case in backend_guard_cases:
-                guard_id = guard_case[config['case_id_field']]
-                assert completed_worklist_api.finding_is_active(
-                    guard_id, center_id, request.node
-                ), f'{backend.upper()} guard case {guard_id} was not active'
-            response = completed_worklist_api.resolve(
-                backend, config['invalid_case_id'], center_id,
-                'resolve issue negative test', request.node,
-            )
-            completed_worklist_api.assert_rejected(
-                response, f'{backend.upper()} invalid-case request'
-            )
-            for guard_case in backend_guard_cases:
-                guard_id = guard_case[config['case_id_field']]
-                assert completed_worklist_api.finding_is_active(
-                    guard_id, center_id, request.node
-                ), (
-                    f'{backend.upper()} invalid-case request changed guard '
-                    f'case {guard_id}'
-                )
-        elif scenario == 'CRI_007':
-            for missing_field in ('case_id', 'img_center_id'):
-                response = completed_worklist_api.resolve(
-                    backend, case_id, center_id, 'resolve issue negative test',
-                    request.node, omit_fields=(missing_field,),
-                )
-                completed_worklist_api.assert_rejected(
-                    response,
-                    f'{backend.upper()} request without {missing_field}',
-                )
-            assert completed_worklist_api.finding_is_active(
-                case_id, center_id, request.node
-            ), f'{backend.upper()} missing-fields requests changed case {case_id}'
+@pytest.mark.parametrize('scenario', list(SCENARIOS))
+def test_resolve_issue(scenario, request):
+    spec = SCENARIOS[scenario]
+    request.node.user_properties.extend([
+        ('report_case_id', scenario), ('report_description', spec['description']),
+        ('Test Scenario', spec['description']), ('Expected Result', spec['Expected Result']),
+    ])
+    number = str(spec.get('case_number') or '').strip()
+    if not number:
+        pytest.skip(f'{scenario}: Set RESOLVE_ISSUE_SCENARIOS.{scenario}.case_number in config.json.')
+    token = os.getenv('UAT_API_TOKEN', '').strip()
+    assert token, f'{scenario}: Set UAT_API_TOKEN in .env or the environment.'
+    api = ResolveAPI(token, request.node, number)
+    before = api.find_case()
+    desired = 'critical_finding_acknowledged' if scenario == 'CRI_008' else 'critical_finding_published'
+    if before.get('sub_status') != desired:
+        pytest.skip(f'{scenario}: Case number {number} has sub_status={before.get("sub_status")!r}; requires {desired!r}.')
+    if scenario in ('CRI_001', 'CRI_002', 'CRI_003'):
+        response = api.resolve()
+        assert_success(response, scenario)
+        verify_state(api, before, 'critical_finding_acknowledged', show=scenario in ('CRI_002', 'CRI_003'))
+        if scenario == 'CRI_002':
+            api.completed_after()
+    elif scenario == 'CRI_004':
+        response = api.resolve(note='')
+        rejected = response.status_code != 200 or envelope(decode(response, scenario)).get('error') not in (0, False, '0')
+        if rejected:
+            assert_rejected(response, scenario)
         else:
-            response = completed_worklist_api.resolve(
-                backend, case_id, center_id, 'unauthenticated request',
-                request.node, authenticated=False,
-            )
-            completed_worklist_api.assert_rejected(
-                response, f'{backend.upper()} unauthenticated request'
-            )
-            assert completed_worklist_api.finding_is_active(
-                case_id, center_id, request.node
-            ), f'{backend.upper()} unauthenticated request changed case {case_id}'
+            assert_success(response, scenario)
+        verify_state(api, before, desired if rejected else 'critical_finding_acknowledged', show=True)
+    elif scenario == 'CRI_005':
+        response = api.resolve(case_id=CONFIG['invalid_case_id'])
+        assert_rejected(response, scenario)
+        verify_state(api, before, desired, show=False)
+    elif scenario == 'CRI_006':
+        for field in ('case_id', 'img_center_id'):
+            response = api.resolve(omit=(field,))
+            assert_rejected(response, f'{scenario}: missing {field}')
+        verify_state(api, before, desired, show=False)
+    elif scenario == 'CRI_007':
+        response = api.resolve(authenticated=False)
+        assert_rejected(response, scenario, (401, 403))
+        verify_state(api, before, desired, show=True)
+    elif scenario == 'CRI_008':
+        response = api.resolve()
+        assert_rejected(response, scenario)
+        verify_state(api, before, desired, show=True)
+        pytest.skip(f'{scenario}: Repeat request was rejected and status remained acknowledged; duplicate resolution records cannot be verified because no audit-record API is configured.')
+    else:
+        response = api.resolve(omit=('case_id',))
+        assert_rejected(response, scenario)
+        verify_state(api, before, desired, show=True)
+
+# Offline contract checks for this module.
+import sys as _contract_sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+import swagger_report
+module = _contract_sys.modules[__name__]
+
+def response(status, body):
+    result = requests.Response()
+    result.status_code = status
+    result.headers['Content-Type'] = 'application/json'
+    import json
+    result._content = json.dumps(body).encode()
+    return result
 
 
-def test_completed_worklist_uses_get_with_environment_login_token(monkeypatch):
-    api = object.__new__(CompletedWorklistAPI)
-    api.config = RESOLVE_ISSUE_CONFIG
-    api.center_id = 4159
-    api.token = 'test-login-token'
-
-    class FakeResponse:
-        status_code = 200
-        headers = {'Content-Type': 'application/json'}
-        request = requests.Request('GET', 'https://uat.docpanel.com/test').prepare()
-
-        @staticmethod
-        def json():
-            return {'content': []}
-
-    class FakeSession:
-        def __init__(self):
-            self.kwargs = None
-
-        def request(self, method, url, **kwargs):
-            self.kwargs = (method, url, kwargs)
-            return FakeResponse()
-
-    api.session = FakeSession()
-    monkeypatch.setattr(
-        'test_ic_module_resolve_issue.capture_response', lambda *args: None
-    )
-
-    assert api.completed_worklist(object()) == []
-    method, url, kwargs = api.session.kwargs
-    assert method == 'GET'
-    assert url.endswith('/case/imaging_center/completed/4159')
-    assert kwargs['headers']['Authorization'] == 'Bearer test-login-token'
+@pytest.mark.omit_from_html_report
+def test_http_200_requires_explicit_application_result():
+    with pytest.raises(AssertionError, match='application error=0'):
+        module.assert_success(response(200, {'response': {'message': 'unknown'}}), 'CRI_001')
+    with pytest.raises(AssertionError, match='did not contain an application rejection'):
+        module.assert_rejected(response(200, {'response': {'error': 0}}), 'CRI_005')
+    module.assert_rejected(response(200, {'response': {'error': 1, 'message': 'invalid'}}), 'CRI_005')
 
 
-def test_eligible_case_records_require_urgent_or_emergent_type_and_numeric_id():
-    rows = [
-        {'case_id': 123, 'critical_finding_type': 'Urgent Finding'},
-        {'case_id': '456', 'critical_finding_type': 'Emergent Finding'},
-        {'case_id': 789, 'critical_finding_type': 'Critical Finding'},
-        {'case_id': 'invalid', 'critical_finding_type': 'Urgent Finding'},
-        {'critical_finding_type': 'Emergent Finding'},
-    ]
+@pytest.mark.omit_from_html_report
+@pytest.mark.parametrize(('scenario', 'calls', 'status'), [
+    ('CRI_001', [{}], 'critical_finding_acknowledged'),
+    ('CRI_002', [{}], 'critical_finding_acknowledged'),
+    ('CRI_003', [{}], 'critical_finding_acknowledged'),
+    ('CRI_004', [{'note': ''}], 'critical_finding_published'),
+    ('CRI_005', [{'case_id': module.CONFIG['invalid_case_id']}], 'critical_finding_published'),
+    ('CRI_006', [{'omit': ('case_id',)}, {'omit': ('img_center_id',)}], 'critical_finding_published'),
+    ('CRI_007', [{'authenticated': False}], 'critical_finding_published'),
+    ('CRI_009', [{'omit': ('case_id',)}], 'critical_finding_published'),
+])
+def test_each_scenario_sends_the_intended_request(monkeypatch, scenario, calls, status):
+    monkeypatch.setenv('UAT_API_TOKEN', 'test-token')
+    monkeypatch.setitem(module.SCENARIOS[scenario], 'case_number', '2071829')
+    before = {'case_id': 42, 'case_number': '2071829', 'status': 'completed', 'sub_status': 'critical_finding_published'}
+    api = Mock(case_id='42')
+    api.find_case.return_value = before
+    code = 200 if scenario in ('CRI_001', 'CRI_002', 'CRI_003') else 401 if scenario == 'CRI_007' else 400
+    api.resolve.return_value = response(code, {'response': {'error': 0 if code == 200 else 1}})
+    monkeypatch.setattr(module, 'ResolveAPI', lambda *args: api)
+    checked = Mock()
+    monkeypatch.setattr(module, 'verify_state', checked)
+    request = SimpleNamespace(node=SimpleNamespace(user_properties=[]))
+    module.test_resolve_issue(scenario, request)
+    assert [call.kwargs for call in api.resolve.call_args_list] == calls
+    assert checked.call_args.args[2] == status
+    assert api.completed_after.call_count == (scenario == 'CRI_002')
 
-    assert eligible_case_records(rows, RESOLVE_ISSUE_CONFIG) == rows[:2]
+
+@pytest.mark.omit_from_html_report
+def test_repeat_case_is_not_reported_pass_without_audit_api(monkeypatch):
+    monkeypatch.setenv('UAT_API_TOKEN', 'test-token')
+    monkeypatch.setitem(module.SCENARIOS['CRI_008'], 'case_number', '2071829')
+    api = Mock(case_id='42')
+    api.find_case.return_value = {'sub_status': 'critical_finding_acknowledged'}
+    api.resolve.return_value = response(200, {'response': {'error': 1}})
+    monkeypatch.setattr(module, 'ResolveAPI', lambda *args: api)
+    monkeypatch.setattr(module, 'verify_state', Mock())
+    with pytest.raises(pytest.skip.Exception, match='duplicate resolution records'):
+        module.test_resolve_issue('CRI_008', SimpleNamespace(node=SimpleNamespace(user_properties=[])))
+
+
+@pytest.mark.omit_from_html_report
+def test_case_number_lookup_uses_worklist_then_internal_id(monkeypatch):
+    monkeypatch.setenv('UAT_API_BASE_URL', 'https://php.example/api')
+    monkeypatch.setenv('UAT_RESOLVE_ISSUE_CSHARP_BASE_URL', 'https://csharp.example')
+    node = SimpleNamespace()
+    api = module.ResolveAPI('test-token', node, '2071829')
+    api.session.request = Mock(side_effect=[
+        response(200, {'content': [{'case_id': 20262857, 'case_number': 2071829}]}),
+        response(200, {'data': {'case': {'case_id': 20262857, 'case_number': 2071829}}}),
+    ])
+    api.find_case()
+    assert api.case_id == '20262857'
+    assert api.session.request.call_args_list[1].args[1].endswith('/case/20262857')
+    assert node.api_activity == []
+
+
+@pytest.mark.omit_from_html_report
+def test_missing_case_skips_before_any_resolve_request(monkeypatch):
+    monkeypatch.setenv('UAT_API_BASE_URL', 'https://php.example/api')
+    monkeypatch.setenv('UAT_RESOLVE_ISSUE_CSHARP_BASE_URL', 'https://csharp.example')
+    api = module.ResolveAPI('test-token', SimpleNamespace(), 'missing')
+    api.session.request = Mock(return_value=response(200, {'content': []}))
+    with pytest.raises(pytest.skip.Exception, match='not found in the Completed worklist'):
+        api.find_case()
+    assert api.session.request.call_count == 1

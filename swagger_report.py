@@ -126,7 +126,10 @@ def _collect_all_test_result(item, report):
     is_revoke_case = Path(str(item.path)).name == 'test_revoke_case.py'
     is_resolve_case = Path(str(item.path)).name == 'test_resolve_case.py'
     show_flag_gets = properties.get('show_get_calls', False)
-    for call_data in getattr(item, 'api_activity', []) or []:
+    recorded_activity = getattr(item, 'api_activity', []) or []
+    if Path(str(item.path)).name == 'test_Account.py' and not recorded_activity:
+        recorded_activity = getattr(item, 'api_calls', []) or []
+    for call_data in recorded_activity:
         if not isinstance(call_data, dict):
             continue
         if call_data.get('omit_from_report'):
@@ -246,6 +249,19 @@ def _collect_all_test_result(item, report):
             entry for entry in activity
             if str(entry.get('method', '')).upper() != 'GET'
         ]
+    if Path(str(item.path)).name.casefold() == 'test_merge_case.py':
+        posts = [entry for entry in activity if str(entry.get('method', '')).upper() == 'POST']
+        evidence = []
+        if result == 'skipped':
+            gets = [entry for entry in activity if str(entry.get('method', '')).upper() == 'GET']
+            evidence = [entry for entry in gets if entry.get('skip_evidence')]
+            if not evidence and gets:
+                evidence = gets[-1:]
+            seen = set()
+            evidence = [entry for entry in evidence if not (
+                (key := (entry.get('method'), entry.get('url'), json.dumps(entry.get('inputs', {}), sort_keys=True, default=str))) in seen
+                or seen.add(key))]
+        activity = posts + evidence
     status_values = [entry.get('http_status') for entry in activity
                      if entry.get('http_status') not in (None, '')]
     actual = ', '.join(f'HTTP {status}' for status in status_values)
@@ -394,7 +410,58 @@ def pytest_addoption(parser):
     parser.addoption('--swagger-html', metavar='PATH', help='Write the Swagger-style API report to this path')
 
 
+def account_test_metadata(name, required_address_fields=None):
+    """Assign stable, unique report IDs to Account scenarios and variants."""
+    if required_address_fields is None:
+        with (ROOT / 'config.json').open(encoding='utf-8') as stream:
+            required_address_fields = json.load(stream)['ACCOUNT_CONFIG']['required_address_fields']
+    rows = [
+        ('test_TC_001_valid_address', 'Update address with valid details'),
+        ('test_TC_001_address_readback', 'Verify the saved address'),
+    ]
+    labels = {'address_1': 'address line 1', 'city': 'city', 'state': 'state',
+              'postal_code': 'postal code', 'country': 'country', 'mobile_number': 'mobile number'}
+    for field in required_address_fields:
+        for variant in ('missing', 'empty'):
+            rows.append((f'test_TC_002_required_address[{field}-{variant}]',
+                         f'Reject address with {variant} {labels.get(field, field)}'))
+    rows.extend([
+        ('test_configured_address_fields[TC_003]', 'Update address with the configured postal code'),
+        ('test_configured_address_fields[TC_004]', 'Update address with the configured mobile number'),
+        ('test_TC_005_invalid_address_user', 'Reject address update for an invalid user'),
+        ('test_TC_006_address_auth[missing]', 'Reject address update without authorization'),
+        ('test_TC_006_address_auth[invalid]', 'Reject address update with an invalid token'),
+        ('test_TC_007_incorrect_old_password', 'Reject an incorrect current password'),
+        ('test_TC_008_required_password[missing-old_password]', 'Reject a missing current password'),
+        ('test_TC_008_required_password[missing-new_password]', 'Reject a missing new password'),
+        ('test_TC_008_required_password[empty-old_password]', 'Reject an empty current password'),
+        ('test_TC_008_required_password[empty-new_password]', 'Reject an empty new password'),
+        ('test_TC_009_invalid_new_password', 'Reject an invalid new password'),
+        ('test_TC_010_invalid_password_user', 'Reject password change for an invalid user'),
+        ('test_TC_011_password_auth[missing]', 'Reject password change without authorization'),
+        ('test_TC_011_password_auth[invalid]', 'Reject password change with an invalid token'),
+        ('test_TC_012_restricted_password', 'Reject password change for a restricted user'),
+    ])
+    name = name.replace("test_invalid_address_fields[", "test_configured_address_fields[")
+    return next(((f'TC-{i:03d}', description) for i, (test_name, description) in enumerate(rows, 1)
+                 if test_name == name), None)
+
+
 def pytest_collection_modifyitems(config, items):
+    account_items = [item for item in items if item.path.name == 'test_Account.py'
+                     and not item.get_closest_marker('omit_from_html_report')]
+    if account_items:
+        with (ROOT / 'config.json').open(encoding='utf-8') as stream:
+            required_fields = json.load(stream)['ACCOUNT_CONFIG']['required_address_fields']
+        for item in account_items:
+            metadata = account_test_metadata(item.name, required_fields)
+            if metadata:
+                case_id, description = metadata
+                item.user_properties.extend([('report_case_id', case_id),
+                                             ('report_description', description),
+                                             ('Test Scenario', description)])
+                if case_id in ('TC-015', 'TC-016'):
+                    item.user_properties.append(('Expected Result', 'HTTP 200 and response.error=0 for the configured address value'))
     if not config.getoption('--run-live'):
         for item in items:
             if 'live' in item.keywords:
@@ -1144,7 +1211,9 @@ def render_report(results, report_name="Test"):
         )
         for tc_number, test in enumerate(section_results, start=1):
             prefix = section_prefix or "TC"
+            explicit_account_id = _report_case_id(test) if section == 'Account' else ''
             test['tc_number'] = (
+                explicit_account_id if re.fullmatch(r'TC-\d{3}', explicit_account_id) else
                 f'{prefix}_{tc_number:02d}' if prefix.endswith("_TC")
                 else f'{prefix}-{tc_number:03d}'
             )

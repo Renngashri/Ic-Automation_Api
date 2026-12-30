@@ -33,7 +33,6 @@ additional location.
 
 ```bash
 ./script/Ic_resolve_issue.sh
-./script/Merge_case.sh
 ./script/Search_Radiologist.sh
 ./script/Settings_Users.sh
 ./script/Unassign_case.sh
@@ -50,34 +49,50 @@ it uses the same automatic discovery and consolidated report.
 
 Live modules require `UAT_API_TOKEN` and any module-specific environment variables in `.env` or the shell environment.
 
-## Merge Case case-number inputs
+## Merge Case tests
 
-`script/Merge_case.sh` runs `MERGE_001`–`MERGE_005` from
-`MERGE_TEST_CASES` in `config.json`. For each scenario, fill in its own
-`parent_case_number` and `child_case_number` under `pairs`:
+Configure separate eligible, disposable parent and child case numbers under each
+`MERGE_TEST_CASES` entry in `config.json`. MERGE_003 needs two fresh pairs, one
+for each delete option. Configure the merge options and `center_id` there.
+The runner finds each case number in the C# Unassigned worklist, uses its
+internal case ID to call the C# detail API, and verifies both identifiers before
+a merge. The C# candidate search uses the configured `search_context` (default
+`0`) and configured worklist `center_id`; it confirms the child appears in the
+search but does not independently
+prove that a specific parent and child are merge-compatible. The merge response
+provides the actual outcome. Cases not in that worklist skip; they may exist
+elsewhere in UAT. Center IDs 4159 and 4110 are treated as equivalent
+for pair validation through `equivalent_center_groups`.
+Mismatched or invalid IDs fail safely.
 
-```json
-"pairs": [
-  {"parent_case_number": "<parent case number>", "child_case_number": "<child case number>"}
-]
+Set `UAT_API_TOKEN` and `UAT_MERGE_CSHARP_BASE_URL` in `.env`. The latter is the
+host only (for example `https://analytics-uat.docpanel.com`). Run:
+
+```bash
+python3 -m pytest tests/test_Merge_Case.py --run-live -v --swagger-html=reports/merge_case_report.html
 ```
 
-Use separate disposable, eligible cases for every pair; merge requests change
-case state. The configured cases must be in the C#
-Unassigned worklist for `MERGE_CONFIGURED_CONFIG.center_id`. The runner resolves
-their case IDs from the worklist and confirms both numbers with the C# detail API.
-It uses the cases' imaging center from their details for eligibility search and
-skips pairs whose imaging centers differ.
-The detail URL accepts an internal case ID, not a case number. Set
-`UAT_API_TOKEN` and `UAT_DELETE_CSHARP_BASE_URL` in `.env`.
-
-Merge scenarios call C# only. Setup GET calls are omitted from the report;
-post-action verification calls are shown except for MERGE_004. MERGE_001 shows
-only the search response message. `MERGE_002` and `MERGE_003` skip
-before making a merge request if the C# detail APIs do not expose distinct
-scan, attachment and report identities needed for verification. The older
-POS/NEG merge configuration remains for legacy offline tests and is not
-used by this runner.
+Live merge requests modify UAT cases. The suite uses C# only. The report shows
+merge POST requests and responses. If a test skips, it also shows the relevant
+lookup or verification GET calls, inputs and response without duplicate calls.
+Other GET calls still run for validation but are omitted from the report. Long
+GET responses shown for skip evidence are summarized using case IDs, case numbers
+and dashboard fields; API validation uses the complete response.
+MERGE_001 and MERGE_002 verify scan, attachment, and report identities before
+and after the merge; they skip when the child has no distinct identity for a
+category. Collaboration verification is unavailable and must remain disabled.
+MERGE_003 tests child availability without requiring scans, attachments, or
+reports to be present. It sends both merge requests using separate disposable pairs. It verifies
+the retained child is readable after delete=false and checks that the child is
+unavailable through the detail API after delete=true. A 404 or an explicit
+case-not-found application response indicates unavailability; an unexpected
+server error fails rather than being treated as deletion. This check does not
+prove physical deletion from storage.
+MERGE_004 and
+MERGE_005 verify rejection and check case state afterward. MERGE_005 requires
+`response.error` to match its configured numeric `expected_error` (1 by default);
+its HTTP status must also be an accepted validation status. The report includes
+actual POST responses, with credentials redacted.
 
 ## View Docs case-number inputs
 
@@ -440,7 +455,7 @@ DEL_003-க்கு DEL_001-ல் பயன்படுத்தாத தன�
 
 
 
-naan manuala config la caseno separate ah ovoru tc kum kodupen nee get api 'https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/case/20262857' vachu config la iruka case no oda caseid eduthu api la run panu, reportla correct aana api calls, parameterized inputs like case_id,... actual response varanum, tc-no, tc-description num meaningful la irukanum.
+naan manuala config la caseno separate ah ovoru tc kum kodupen nee get api 'https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/case/20262857' vachu   safe ah config la iruka case no oda caseid eduthu api la run panu, reportla correct aana api calls, parameterized inputs like case_id,... actual response varanum, tc-no, tc-description num meaningful la irukanum.
 
 suppose case illana skip aganum, correct skip reason(s) podu and fail agura cases ku api assertion correct reason(s) ah podu then update pani report la display panu
 
@@ -453,3 +468,57 @@ Random case selection workflow ku use panina old tcs parameterized inputs ellam 
 suppose api comparison irunthal php and c# comparison la, php api ah ignore panitu reportla yum omit panidu, assertion c# validaton ku matum podu, comparison pannave koodathu, C# api oda actual response message ah display panu,
 
 php api matum ulla tcs exclude panaatha, assertion php api validation ku podu, php api oda actual response message ah display panu,. get api calls matum reportla display pannakudathu ,omit panu(tcs la after action verification mention pani irunthal matum get api calls ah reportla display panu)
+
+### Assign cases
+
+For each `ASSIGN-...` test in `CONFIG.assign_cases.test_cases` in `config.json`, enter its own `case.case_number`. The runner calls `GET /docpanel-platformworkspace-api/api/v2/case/{case_number}`, checks that the returned case number matches, and uses the returned case ID in the assignment payload. A missing number skips that test; a failed or mismatched lookup stops it before assignment. `ASSIGN-005` needs a real case number for lookup and then deliberately sends its configured `invalid_case_id` to test rejection. The HTML report includes the lookup and assignment calls, their inputs, HTTP statuses and actual response bodies. `ASSIGN-010` validates the payload locally and sends no assignment request.
+
+Run `script/Assign_cases.sh` with `UAT_API_TOKEN` configured. Assignment tests can change UAT case state; use suitable separate test cases for each scenario.
+
+
+
+
+
+
+### Account API tests
+
+The Account suite is in `tests/test_Account.py`; its settings are in
+`ACCOUNT_CONFIG` in `config.json`. Review the user IDs, address, validation
+inputs and optional `address_read_path` for dedicated disposable test accounts
+before running. Set `ACCOUNT_BASE_URL`, `Bearer_Token`, `ACCOUNT_OLD_PASSWORD`
+and `ACCOUNT_NEW_PASSWORD` in the project `.env` or shell environment. Set
+`restricted_user_id` to a user the token cannot modify. Do not put credentials
+in the JSON configuration.
+The consolidated report gives each Account scenario and parameter variant a
+stable, unique TC number and description. TC-015 checks the configured postal code and TC-016 checks the configured mobile
+number; both expect HTTP 200 and response.error=0.
+
+Run `bash script/Account.sh`, or run
+`python3 -m pytest tests/test_Account.py --run-live -v`. Without `--run-live`,
+the tests are skipped. These tests send real requests and the valid address
+case updates account data; negative and authorization cases can also change data
+if the API is defective. The optional read-back checks the address through GET;
+the restricted password case does not verify that the password is unchanged.
+The consolidated report is `reports/All_Modules.html`, which contains user IDs and
+address data; handle it accordingly. Password and token fields are redacted.
+
+
+ithea 6 use cases um readytoassign ku thaniya config.json la notes oda uassigned thani, readytoassign thaniya potu update panna mudiyuma?
+
+python3 -m pytest tests/test_Merge_Case.py --run-live -v --swagger-html=reports/merge_case_report.html
+
+
+Before sending the POST request, the test performs the following checks:
+1. Configuration Inputs: Verifies that the parent and child case numbers are configured for the test case and that they are different.
+2. Case Lookup: Searches for the configured case numbers in the C# Unassigned worklist and retrieves their internal case IDs.
+3. Case Details: Sends a GET request using the retrieved case IDs and verifies that the returned case IDs and case numbers match. Both cases must be in Unassigned status.
+4. Imaging Center: Verifies that the parent and child imaging center IDs match. As specified, imaging center IDs 4110 and 4159 are treated as equivalent.
+5. Merge Search: Verifies that the child case number and case ID are available in the Casedetail section of the C# merge search response.
+6. Data Verification Readiness: For MERGE_001 and MERGE_002 only, verifies that the child case contains distinct scan, attachment, and report identities compared to the parent case to validate the merged data after execution.
+Execution Criteria:
+- Skipped: If the required cases or test data are unavailable, the test is skipped without sending the POST request.
+- Failed: If an API error occurs or an assertion fails due to incorrect case IDs or other validation issues, the test is marked as failed.
+- Exception: Report data is not mandatory for MERGE_003.
+
+
+Ic-Automaton_Api ah commit panitu gitHub la push panu

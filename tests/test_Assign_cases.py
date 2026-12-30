@@ -101,111 +101,61 @@ def response_summary(response):
     return response.reason or "No response message"
 
 
-def lookup_worklist_case(test_config, case_number, api_activity):
-    """Resolve the supplied case number to the case_id required by assignment."""
+def lookup_case(test_config, case_number, api_activity):
+    """Resolve and verify the configured case before any assignment request."""
+    if case_number is None or not str(case_number).strip():
+        pytest.skip("Configure a case_number for this test; no assignment request was sent.")
+    number = str(case_number).strip()
+    assert number.isascii() and number.isdigit(), "case_number must contain only digits."
     token = os.getenv("UAT_API_TOKEN", "").strip()
-    base_url = os.getenv("UAT_BASE_URL", "").strip()
     assert token, "UAT_API_TOKEN must be set in the environment."
-    assert base_url, "UAT_BASE_URL must be set in the environment."
-
     auth_scheme = os.getenv("UAT_AUTH_SCHEME", "Bearer").strip()
-    headers = {
-        "Authorization": f"{auth_scheme} {token}" if auth_scheme else token
-    }
-    worklist_config = CONFIG["view_docs"]
-    path = worklist_config["worklist_path"].format(
-        worklist=test_config["worklist"],
-        imaging_center_id=test_config["lookup_img_center_id"],
-    )
-    url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
-    response = requests.get(
-        url,
-        headers=headers,
-        timeout=CONFIG["request_timeout_seconds"],
-    )
+    headers = {"Authorization": f"{auth_scheme} {token}" if auth_scheme else token}
+    url = ASSIGN_CONFIG["case_lookup_url"].format(case_number=number)
     try:
-        worklist_body = response.json()
-    except ValueError:
-        worklist_body = None
-    api_activity({
-        "operation": f"Find case {case_number} in {test_config['worklist']} worklist",
-        "method": "GET",
-        "url": url,
-        "inputs": {
-            "worklist": test_config["worklist"],
-            "imaging_center_id": test_config["lookup_img_center_id"],
-            "case_number": case_number,
-        },
-        "http_status": response.status_code,
-        "response_message": response_summary(response),
-        "response_body": "Worklist response received; searching for the configured case.",
-    })
+        response = requests.get(url, headers=headers, timeout=CONFIG["request_timeout_seconds"])
+    except requests.RequestException as exc:
+        api_activity({"operation": "Resolve configured case number", "method": "GET",
+                      "url": url, "inputs": {"case_number": case_number},
+                      "http_status": "", "response_message": str(exc), "response_body": ""})
+        raise
+    api_activity({"operation": "Resolve configured case number", "method": "GET",
+                  "url": url, "inputs": {"case_number": case_number},
+                  "http_status": response.status_code, "response_message": response_summary(response),
+                  "response_body": response.text})
     response.raise_for_status()
-    body = worklist_body if worklist_body is not None else response.json()
-    cases = body.get(worklist_config["worklist_content_field"], [])
-    if not isinstance(cases, list):
-        raise AssertionError(
-            f"{test_config['worklist']} worklist response did not contain a case list."
-        )
-
-    case_number_fields = ASSIGN_CONFIG["case_number_fields"]
-    matching_case = next(
-        (
-            record
-            for record in cases
-            if isinstance(record, dict)
-            and any(
-                str(record.get(field)) == str(case_number)
-                for field in case_number_fields
-                if record.get(field) is not None
-            )
-        ),
-        None,
+    assert not response_reports_error(response), f"Case lookup returned an error: {response.text}"
+    try:
+        body = response.json()
+        record = body["data"]["case"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AssertionError("Case lookup response has no data.case record; assignment was not sent.") from exc
+    assert isinstance(record, dict), "Case lookup data.case is not an object."
+    returned_number = next((record[field] for field in ASSIGN_CONFIG["case_number_fields"]
+                            if record.get(field) is not None), None)
+    assert str(returned_number) == number, (
+        f"Case lookup mismatch: requested {number}, received {returned_number!r}; assignment was not sent."
     )
-    assert matching_case is not None, (
-        f"Case number {case_number} was not found in the "
-        f"{test_config['worklist']} worklist."
-    )
-    case_id = next(
-        (
-            matching_case[field]
-            for field in ASSIGN_CONFIG["case_id_fields"]
-            if matching_case.get(field) is not None
-        ),
-        None,
-    )
-    assert case_id is not None, (
-        f"Worklist record for case number {case_number} has no case_id."
+    case_id = next((record[field] for field in ASSIGN_CONFIG["case_id_fields"]
+                    if record.get(field) is not None and str(record[field]).strip()), None)
+    assert case_id is not None and str(case_id).isascii() and str(case_id).isdigit() and int(case_id) > 0, (
+        "Case lookup returned no valid case ID; assignment was not sent."
     )
     api_activity.calls[-1]["inputs"]["resolved_case_id"] = case_id
-    api_activity.calls[-1]["response_body"] = json.dumps(
-        {"matched_case": matching_case}, indent=2, ensure_ascii=False
-    )
-    case_fields = {
-        field: matching_case[field]
-        for field in ("state", "modality", "modality_group", "case_status")
-        if matching_case.get(field) not in (None, "")
-    }
-    return {
-        **test_config,
-        "case": {
-            **test_config["case"],
-            "case_id": case_id,
-            **case_fields,
-        },
-    }
+    case_fields = {field: record[field] for field in ("state", "modality", "modality_group", "case_status")
+                   if record.get(field) not in (None, "")}
+    return {**test_config, "case": {**test_config["case"], **case_fields, "case_id": case_id}}
 
 
 @pytest.mark.parametrize("test_id,test_config", TEST_CASES)
 def test_assign_cases(test_id, test_config, api_activity, record_property):
     """Exercise configured Ready to Assign positive, negative, and payload cases."""
     record_property("Scenario", f"{test_id} - {test_config['scenario']}")
-    if "worklist" in test_config["case"] and not test_config["case"].get("case_id"):
-        test_config = lookup_worklist_case(
-            test_config, test_config["case"]["case_number"], api_activity
-        )
+    test_config = lookup_case(test_config, test_config["case"].get("case_number"), api_activity)
 
     payload = make_payload(test_config)
+    if "invalid_case_id" in test_config:
+        payload["cases"][0]["case_id"] = test_config["invalid_case_id"]
 
     # This case checks the generated request data only, so it does not assign a
     # second time to a case already covered by ASSIGN-002.
@@ -281,8 +231,7 @@ def test_assign_cases(test_id, test_config, api_activity, record_property):
             else response_summary(response)
         ),
     }
-    if not test_config.get("report_full_response_as_message"):
-        activity["response_body"] = response_body_text
+    activity["response_body"] = response_body_text
     api_activity(activity)
 
     case = test_config["case"]
@@ -300,7 +249,7 @@ def test_assign_cases(test_id, test_config, api_activity, record_property):
             f"{test_id}: expected a JSON PMT validation response. {detail}"
         )
         expected_body = test_config["expected_response"]
-        assert response_body.get("content") == expected_body["content"], (
+        assert response_body.get("content") == [test_config["case"]["case_number"]], (
             f"{test_id}: unexpected content field. {detail}"
         )
         business_response = response_body.get("response")

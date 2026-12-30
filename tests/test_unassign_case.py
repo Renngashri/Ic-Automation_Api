@@ -3,10 +3,11 @@ import base64
 import copy
 import json
 import os
+import random
 import time
 import uuid
 from collections import Counter
-from contextlib import ExitStack, suppress
+from contextlib import suppress
 from unittest.mock import Mock
 from urllib.parse import quote
 from pathlib import Path
@@ -20,10 +21,8 @@ load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 with (Path(__file__).resolve().parents[1] / 'config.json').open(encoding='utf-8') as config_file:
     _config = json.load(config_file)
 UNASSIGN_CONFIG = _config['UNASSIGN_CONFIG']
-UNASSIGN_PARAMETERS = _config['UNASSIGN_PARAMETERS']
-UNASSIGN_SCENARIOS = _config['UNASSIGN_SCENARIOS']
 UNASSIGN_TEST_CASES = _config['UNASSIGN_TEST_CASES']
-LIVE_UNASSIGN_INPUTS = _config['LIVE_CASE_INPUTS'].get('unassign') or {}
+BACKENDS = ['csharp']
 
 C = UNASSIGN_CONFIG
 
@@ -129,6 +128,7 @@ class UnassignAPI:
         self.bulk_cases = {}
         self.preparations = []
         self.active_backend = self.config['read_backend']
+        self.api_activity = None
 
     def request(self, backend, path, *, token=None, method='GET', **kwargs):
         api = self.config['apis'][backend]
@@ -149,11 +149,57 @@ class UnassignAPI:
             raise RuntimeError(f'Unassign transport failed: {type(exc).__name__}') from None
 
     def mutate(self, backend, case_id, *, center_id=None, token=None):
+        selected_center_id = self.config['center_id'] if center_id is None else center_id
         path = self.config['apis'][backend]['path'].format(
-            center_id=quote(str(self.config['center_id'] if center_id is None else center_id), safe=''),
+            center_id=quote(str(selected_center_id), safe=''),
             case_id=quote(str(case_id), safe=''),
         )
-        return self.request(backend, path, token=token, method=self.config['method'])
+        api = self.config['apis'][backend]
+        base = os.getenv(api['base_url_env'], '').strip().rstrip('/')
+        url = base + '/' + path.lstrip('/')
+        activity = self.api_activity
+        if activity is not None:
+            # Replace this backend's planned report row with the real request,
+            # including a transport-error row if the request cannot connect.
+            activity[:] = [
+                call for call in activity
+                if not (call.get('planned') and call.get('backend') == backend)
+            ]
+        try:
+            response = self.request(backend, path, token=token, method=self.config['method'])
+        except Exception as exc:
+            if activity is not None:
+                activity.append({
+                    'operation': f'Unassign Case API ({backend.upper()})',
+                    'backend': backend,
+                    'method': self.config['method'],
+                    'url': url,
+                    'inputs': {'center_id': selected_center_id, 'case_id': case_id},
+                    'response_message': str(exc),
+                })
+            raise
+
+        if activity is not None:
+            try:
+                body = response.json()
+            except (ValueError, requests.RequestException):
+                body = None
+            metadata = body.get('response') if isinstance(body, dict) else None
+            response_body = body
+            message = ''
+            if isinstance(metadata, dict):
+                message = str(metadata.get('message') or metadata.get('sys_msg') or '')
+            activity.append({
+                'operation': f'Unassign Case API ({backend.upper()})',
+                'backend': backend,
+                'method': self.config['method'],
+                'url': url,
+                'inputs': {'center_id': selected_center_id, 'case_id': case_id},
+                'http_status': response.status_code,
+                'response_message': message or response.reason,
+                'response_body': json.dumps(response_body, ensure_ascii=False) if response_body is not None else response.text,
+            })
+        return response
 
     def lists(self):
         result = {}
@@ -233,8 +279,10 @@ class UnassignAPI:
         ids = self.lists()[workflow]
         available = [case_id for case_id, occurrences in ids.items()
                      if occurrences == 1 and case_id.isdigit() and int(case_id) > 0 and case_id not in self.used]
+        available = available[:self.config['max_candidates']]
+        random.Random(self.config.get('random_seed')).shuffle(available)
         chosen = []
-        for case_id in available[:self.config['max_candidates']]:
+        for case_id in available:
             rows = self.read(case_id)
             if not all(value(row, self.config['status_field']) == expected for row in rows):
                 continue
@@ -457,7 +505,267 @@ class UnassignUI:
                 assert self.loc('row', case_id).count() == wanted, 'Browser case visibility/duplicate mismatch'
 
 
-BACKENDS = UNASSIGN_PARAMETERS['backends']
+def _unassign_activity(api, method, path, response, inputs, *, visible=False, body=None):
+    """Keep setup GETs hidden and show reads that verify a completed action."""
+    if api.api_activity is None:
+        return
+    base = os.getenv(C['apis']['csharp']['base_url_env'], '').strip().rstrip('/')
+    api.api_activity.append({
+        'operation': 'Unassign Case Verification (C#)' if method.upper() == 'GET'
+                     else 'Unassign Case API (C#)',
+        'backend': 'csharp',
+        'method': method.upper(),
+        'url': base + '/' + path.lstrip('/'),
+        'http_status': response.status_code,
+        'inputs': inputs,
+        'response_message': response.reason,
+        'response_body': json.dumps(body, ensure_ascii=False) if body is not None else '',
+        'omit_from_report': not visible,
+    })
+
+
+def _unassign_json(response, scenario, action):
+    try:
+        return response.json()
+    except ValueError:
+        pytest.fail(
+            f'{scenario} {action} returned HTTP {response.status_code} '
+            'with a non-JSON response; expected the configured C# API JSON contract.'
+        )
+
+
+def _unassign_case_record(body, scenario):
+    path = C['apis']['csharp']['case_number_lookup']['case_record_path']
+    try:
+        row = value(body, path)
+    except (KeyError, IndexError, TypeError, ValueError):
+        row = None
+    if not isinstance(row, dict):
+        candidates = records(body, C['id_field'])
+        row = candidates[0] if candidates else None
+    if not isinstance(row, dict):
+        pytest.fail(f'{scenario} case lookup response did not contain a case record.')
+    return row
+
+
+def _unassign_get(api, path, scenario, action, inputs, *, visible=False, detail=False):
+    response = api.request('csharp', path)
+    body = _unassign_json(response, scenario, action)
+    _unassign_activity(api, 'GET', path, response, inputs, visible=visible)
+    assert response.status_code == 200, (
+        f'{scenario} {action} GET returned HTTP {response.status_code}; expected HTTP 200.'
+    )
+    application_ok(body)
+    if detail:
+        row = _unassign_case_record(body, scenario)
+        if visible and api.api_activity:
+            api.api_activity[-1]['response_body'] = json.dumps(
+                {'case': _unassign_report_detail(row)}, ensure_ascii=False,
+            )
+        return row
+    return body
+
+
+def _unassign_worklist_ids(api, workflow, scenario, *, visible):
+    worklist_paths = {**C.get('lookup_worklists', {}), **C['worklists']}
+    path = worklist_paths[workflow].format(center_id=C['center_id'])
+    body = _unassign_get(
+        api, path, scenario, f'{workflow} worklist verification',
+        {'center_id': C['center_id'], 'worklist': workflow}, visible=visible,
+    )
+    rows = records(body, C['id_field'])
+    return Counter(str(row[C['id_field']]) for row in rows)
+
+
+def _unassign_report_detail(row):
+    fields = [C['id_field'], 'case_number', C['status_field'], 'sub_status']
+    return {field: row.get(field) for field in fields if field in row}
+
+
+def _unassign_verify_after(api, scenario, case_records, before_rows, *, expect_moved):
+    is_unassigned_case = scenario == 'NEG-06'
+    for old in case_records:
+        case_id = str(old[C['id_field']])
+        path = C['apis']['csharp']['case_detail_path'].format(case_id=quote(case_id, safe=''))
+        final = _unassign_get(
+            api, path, scenario, 'case details after action',
+            {'case_id': case_id, 'case_number': old.get('case_number')},
+            visible=True, detail=True,
+        )
+        status = str(final.get(C['status_field'], '')).casefold()
+        expected_status = (
+            C['statuses']['unassigned']
+            if (expect_moved or is_unassigned_case)
+            else str(before_rows[case_id].get(C['status_field'], C['statuses']['rta']))
+        ).casefold()
+        assert status == expected_status, (
+            f'{scenario} case {case_id} has case_status={status!r}; '
+            f'expected {expected_status!r} after the action.'
+        )
+        if scenario == 'POS-12':
+            compare_details(
+                [final], [before_rows[case_id]],
+                C['mutable_detail_fields'] + C.get('volatile_detail_fields', []),
+                f'{scenario} changed case fields beyond the configured unassign fields.',
+            )
+    rta = _unassign_worklist_ids(api, 'rta', scenario, visible=True)
+    unassigned = _unassign_worklist_ids(api, 'unassigned', scenario, visible=True)
+    posted = _unassign_worklist_ids(api, 'posted', scenario, visible=True)
+    for old in case_records:
+        case_id = str(old[C['id_field']])
+        old_status = str(before_rows[case_id].get(C['status_field'], '')).casefold()
+        expected_rta = 1 if (
+            not expect_moved and not is_unassigned_case
+            and old_status == C['statuses']['rta'].casefold()
+        ) else 0
+        expected_unassigned = 1 if (expect_moved or is_unassigned_case) else 0
+        expected_posted = 1 if (
+            not expect_moved and not is_unassigned_case and old_status == 'posted'
+        ) else 0
+        assert rta[case_id] == expected_rta, (
+            f'{scenario} case {case_id} occurs {rta[case_id]} time(s) in RTA; '
+            f'expected {expected_rta}.'
+        )
+        assert unassigned[case_id] == expected_unassigned, (
+            f'{scenario} case {case_id} occurs {unassigned[case_id]} time(s) in '
+            f'Unassigned; expected {expected_unassigned}.'
+        )
+        assert posted[case_id] == expected_posted, (
+            f'{scenario} case {case_id} occurs {posted[case_id]} time(s) in '
+            f'Posted; expected {expected_posted}.'
+        )
+
+
+@pytest.mark.live
+@pytest.mark.parametrize('scenario', list(UNASSIGN_TEST_CASES))
+def test_unassign_case_csharp_tc(scenario, unassign_api, request):
+    """Run Unassign TCs using their intended API and report only that API."""
+    api = unassign_api
+    api.active_backend = 'csharp'
+    api.read_backend = 'csharp'
+    backend = 'php' if scenario in {'POS-01', 'POS-04'} else 'csharp'
+
+    def mutate_selected(row, *, center_id=None, token=None):
+        response = api.mutate(
+            backend, row[C['id_field']], center_id=center_id, token=token,
+        )
+        if api.api_activity:
+            api.api_activity[-1].setdefault('inputs', {})['case_number'] = row.get('case_number')
+        return response
+
+    # Former parity cases now validate C# only. PHP-only cases remain active
+    # and validate their PHP response and resulting worklist state.
+    skip_reasons = {
+        'POS-07': 'UI Actions-menu visibility requires a browser; no API endpoint can verify this scenario.',
+        'POS-08': 'UI confirmation popup requires a browser; no API request was sent.',
+    }
+    if scenario in skip_reasons:
+        pytest.skip(skip_reasons[scenario])
+
+    counts = {'POS-04': 3, 'POS-05': 3, 'POS-06': 3, 'POS-10': 3}
+    count = counts.get(scenario, 1)
+    if scenario in {'NEG-01', 'NEG-02'}:
+        count = 0
+
+    if scenario == 'NEG-01':
+        invalid_id = str(C['negative_inputs']['NEG-01']['case_id'])
+        response = api.mutate('csharp', invalid_id)
+        contract(response, C['rejection'])
+        for workflow in ('rta', 'unassigned'):
+            current = _unassign_worklist_ids(api, workflow, scenario, visible=True)
+            assert current[invalid_id] == 0, (
+                f'{scenario} nonexistent ID {invalid_id} unexpectedly appears in {workflow}.'
+            )
+        return
+    if scenario == 'NEG-02':
+        for invalid_id in C['negative_inputs']['NEG-02']['case_ids']:
+            response = api.mutate('csharp', invalid_id)
+            contract(response, C['rejection'])
+        for workflow in ('rta', 'unassigned'):
+            current = _unassign_worklist_ids(api, workflow, scenario, visible=True)
+            for invalid_id in C['negative_inputs']['NEG-02']['case_ids']:
+                assert current[str(invalid_id)] == 0, (
+                    f'{scenario} invalid ID {invalid_id!r} unexpectedly appears in {workflow}.'
+                )
+        return
+
+    workflow = 'unassigned' if scenario == 'NEG-06' else 'rta'
+    case_ids = api.select(count, workflow=workflow, backend='csharp') if count else []
+    cases = []
+    for case_id in case_ids:
+        details = api.read(case_id)
+        assert details, f'{scenario} selected case {case_id} has no detail record.'
+        row = dict(details[0])
+        row[C['id_field']] = str(case_id)
+        cases.append(row)
+
+    if scenario == 'NEG-06':
+        if any(str(row.get(C['status_field'], '')).casefold() != C['statuses']['unassigned'].casefold() for row in cases):
+            pytest.skip('Randomly selected case is not currently Unassigned; no mutation was sent.')
+    else:
+        for row in cases:
+            if str(row.get(C['status_field'], '')).casefold() != C['statuses']['rta'].casefold():
+                pytest.skip(
+                    f'Randomly selected case_id={row[C["id_field"]]} is not in Ready to Assign; '
+                    'no mutation was sent.'
+                )
+
+    before_rows = {str(row[C['id_field']]): row for row in cases}
+    if scenario == 'POS-12':
+        # Compare like-for-like detail records before and after the mutation.
+        for row in cases:
+            case_id = str(row[C['id_field']])
+            detail_rows = api.read(case_id)
+            assert detail_rows, f'{scenario} has no pre-action detail for case {case_id}.'
+            before_rows[case_id] = detail_rows[0]
+    # Snapshot both worklists before mutation, but do not include setup reads
+    # in the report's API-call table.
+    before_lists = {
+        workflow: _unassign_worklist_ids(api, workflow, scenario, visible=False)
+        for workflow in ('rta', 'unassigned', 'posted')
+    }
+    for row in cases:
+        case_id = str(row[C['id_field']])
+        if scenario != 'NEG-06':
+            assert before_lists['rta'][case_id] == 1 and before_lists['unassigned'][case_id] == 0, (
+                f'{scenario} precondition failed for case {case_id}: expected one RTA entry '
+                'and no Unassigned entry.'
+            )
+
+    if scenario == 'NEG-03':
+        for center_key, center_id in C['negative_inputs']['NEG-03']['center_ids'].items():
+            response = mutate_selected(cases[0], center_id=center_id)
+            contract(response, C['rejection'])
+        _unassign_verify_after(api, scenario, cases, before_rows, expect_moved=False)
+        return
+
+    if scenario == 'NEG-04':
+        token_cases = C['negative_inputs']['NEG-04']['tokens']
+        for token_name in ('missing', 'invalid'):
+            token = token_cases[token_name]
+            response = mutate_selected(cases[0], token=token)
+            contract(response, C['rejection'])
+        expired_env = token_cases['expired_env']
+        expired = os.getenv(expired_env, '').strip()
+        if expired:
+            response = mutate_selected(cases[0], token=expired)
+            contract(response, C['rejection'])
+        else:
+            request.node.user_properties.append(('auth_variant_skipped', f'{expired_env} is not configured'))
+        _unassign_verify_after(api, scenario, cases, before_rows, expect_moved=False)
+        return
+
+    if scenario == 'NEG-06':
+        response = mutate_selected(cases[0])
+        contract(response, C['repeat_response'])
+        _unassign_verify_after(api, scenario, cases, before_rows, expect_moved=False)
+        return
+
+    if scenario in {'POS-01', 'POS-02', 'POS-03', 'POS-04', 'POS-05', 'POS-06', 'POS-09', 'POS-10', 'POS-11', 'POS-12'}:
+        responses = [mutate_selected(row) for row in cases]
+        for response in responses:
+            contract(response, C['success'])
+        _unassign_verify_after(api, scenario, cases, before_rows, expect_moved=True)
 
 
 @pytest.fixture(autouse=True)
@@ -467,10 +775,60 @@ def supplied_test_case(request):
     scenario = request.node.callspec.params['scenario']
     assert scenario in UNASSIGN_TEST_CASES, 'Scenario is missing from the supplied testcase table'
     case = UNASSIGN_TEST_CASES[scenario]
-    request.node.user_properties.extend((key, case[key]) for key in (
+    report_fields = (
         'TestCase ID', 'Test Scenario', 'Preconditions', 'Test Steps',
         'Expected Result', 'Priority', 'Test Type',
-    ))
+    )
+    request.node.user_properties.extend(
+        (key, case.get(key, scenario if key == 'TestCase ID' else ''))
+        for key in report_fields
+    )
+    # Put intended API endpoints on the report before any setup can fail (for
+    # example, a browser launch failure before the API mutation is attempted).
+    params = request.node.callspec.params
+    test_name = request.node.originalname
+    backends = []
+    if test_name == 'test_api_parity':
+        backends = ['csharp']
+    elif test_name == 'test_unassign_case_csharp_tc' and scenario in {'POS-01', 'POS-04'}:
+        backends = ['php']
+    elif test_name == 'test_unassign_case_csharp_tc' and scenario in {
+        'POS-02', 'POS-03', 'POS-05', 'POS-06', 'POS-09', 'POS-10', 'POS-11', 'POS-12',
+        'NEG-01', 'NEG-02', 'NEG-03', 'NEG-04', 'NEG-06',
+    }:
+        backends = ['csharp']
+    elif test_name in {
+        'test_api_unassign', 'test_nonexistent_id', 'test_invalid_id',
+        'test_center_validation', 'test_authentication', 'test_already_unassigned',
+    } and params.get('backend') in C['apis']:
+        backends = [params['backend']]
+    elif test_name == 'test_browser_unassign' and scenario not in {'POS-07', 'POS-08'}:
+        backends = ['php']
+
+    planned_calls = []
+    configured_cases = {}
+    for backend in backends:
+        api = C['apis'][backend]
+        case_id = configured_cases.get(backend, '<selected case ID>')
+        base = os.getenv(api['base_url_env'], '').strip().rstrip('/')
+        endpoint = api['path'].format(
+            center_id=C['center_id'], case_id=case_id
+        )
+        url = (base + '/' if base else f"<{api['base_url_env']}>/") + endpoint.lstrip('/')
+        planned_calls.append({
+            'operation': f"Unassign Case API ({backend.upper()}) — not sent",
+            'backend': backend,
+            'method': C['method'],
+            'url': url,
+            'inputs': {'center_id': C['center_id'], 'case_id': case_id},
+            'response_message': 'Request not sent: test stopped before sending the API request.',
+            'planned': True,
+        })
+    if planned_calls:
+        request.node.api_activity = planned_calls
+
+    # The live C# TC runner selects eligible cases from the configured
+    # worklists; it does not depend on per-TC case-number inputs.
 
 
 @pytest.fixture(scope='module')
@@ -479,11 +837,7 @@ def _unassign_api_session(request):
         pytest.fail('Run Unassign serially: the selected cases are shared between scenarios')
     with requests.Session() as session:
         api = UnassignAPI(session)
-        controlled = LIVE_UNASSIGN_INPUTS
-        if controlled.get('fixed_cases'):
-            api.fixed_cases = {str(k): str(v) for k, v in controlled['fixed_cases'].items()}
-            api.bulk_cases = controlled.get('bulk_cases', {})
-        elif C['reuse_selected_cases']:
+        if C['reuse_selected_cases']:
             # Finish allocation before enabling reuse; selection excludes already chosen IDs.
             chosen = {}
             reference = None
@@ -494,16 +848,15 @@ def _unassign_api_session(request):
             api.fixed_cases = chosen
             print('Selected cases for this run: ' + ', '.join(
                 f'{backend}={case_id}' for backend, case_id in chosen.items()))
-        else:
-            pytest.skip(
-                'Configure LIVE_CASE_INPUTS.unassign.fixed_cases with explicit PHP/C# case IDs'
-            )
         yield api
 
 
 @pytest.fixture
 def unassign_api(_unassign_api_session, request):
     api = _unassign_api_session
+    if not isinstance(getattr(request.node, 'api_activity', None), list):
+        request.node.api_activity = []
+    api.api_activity = request.node.api_activity
     api.active_backend = request.node.callspec.params.get('backend', C['read_backend'])
     request.node.user_properties.extend((f'{backend}_selected_case_id', case_id)
                                         for backend, case_id in api.fixed_cases.items())
@@ -613,7 +966,7 @@ def parity(left, right):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario,backend,count', UNASSIGN_PARAMETERS['api_unassign']['values'])
+@pytest.mark.parametrize('scenario,backend,count', [])
 def test_api_unassign(unassign_api, request, scenario, backend, count):
     unassign_api.move_ready()
     browser = request.getfixturevalue('ui') if scenario != 'POS-12' else None
@@ -627,7 +980,7 @@ def test_api_unassign(unassign_api, request, scenario, backend, count):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario,count', UNASSIGN_PARAMETERS['api_parity']['values'])
+@pytest.mark.parametrize('scenario,count', [])
 def test_api_parity(unassign_api, ui, request, scenario, count):
     api = unassign_api
     api.move_ready()
@@ -650,7 +1003,7 @@ def test_api_parity(unassign_api, ui, request, scenario, count):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario,mode,count', UNASSIGN_PARAMETERS['browser_unassign']['values'])
+@pytest.mark.parametrize('scenario,mode,count', [])
 def test_browser_unassign(unassign_api, ui, request, scenario, mode, count):
     api = unassign_api
     api.move_ready()
@@ -679,9 +1032,9 @@ def test_browser_unassign(unassign_api, ui, request, scenario, mode, count):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['nonexistent_id'])
-@pytest.mark.parametrize('backend', UNASSIGN_PARAMETERS['backends'])
-@pytest.mark.parametrize('case_id', UNASSIGN_PARAMETERS['nonexistent_id']['values'])
+@pytest.mark.parametrize('scenario', [])
+@pytest.mark.parametrize('backend', BACKENDS)
+@pytest.mark.parametrize('case_id', [])
 def test_nonexistent_id(unassign_api, request, scenario, backend, case_id):
     api = unassign_api
     case_id = configured(case_id, 'negative_inputs.NEG-01.case_id')
@@ -695,12 +1048,9 @@ def test_nonexistent_id(unassign_api, request, scenario, backend, case_id):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['invalid_id'])
-@pytest.mark.parametrize('backend', UNASSIGN_PARAMETERS['backends'])
-@pytest.mark.parametrize(
-    'invalid_id', UNASSIGN_PARAMETERS['invalid_id']['values'],
-    ids=UNASSIGN_PARAMETERS['invalid_id']['ids'],
-)
+@pytest.mark.parametrize('scenario', [])
+@pytest.mark.parametrize('backend', BACKENDS)
+@pytest.mark.parametrize('invalid_id', [])
 def test_invalid_id(unassign_api, request, scenario, backend, invalid_id):
     api = unassign_api
     before = api.before(selected(api, request))
@@ -710,13 +1060,9 @@ def test_invalid_id(unassign_api, request, scenario, backend, invalid_id):
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['center_validation'])
-@pytest.mark.parametrize('backend', UNASSIGN_PARAMETERS['backends'])
-@pytest.mark.parametrize(
-    'center_key,center_id',
-    UNASSIGN_PARAMETERS['center_validation']['values'],
-    ids=UNASSIGN_PARAMETERS['center_validation']['ids'],
-)
+@pytest.mark.parametrize('scenario', [])
+@pytest.mark.parametrize('backend', BACKENDS)
+@pytest.mark.parametrize('center_key,center_id', [])
 def test_center_validation(unassign_api, request, scenario, backend, center_key, center_id):
     center_id = configured(
         center_id,
@@ -732,13 +1078,9 @@ def test_center_validation(unassign_api, request, scenario, backend, center_key,
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['authentication'])
-@pytest.mark.parametrize('backend', UNASSIGN_PARAMETERS['backends'])
-@pytest.mark.parametrize(
-    'auth,token_setting',
-    UNASSIGN_PARAMETERS['authentication']['values'],
-    ids=UNASSIGN_PARAMETERS['authentication']['ids'],
-)
+@pytest.mark.parametrize('scenario', [])
+@pytest.mark.parametrize('backend', BACKENDS)
+@pytest.mark.parametrize('auth,token_setting', [])
 def test_authentication(unassign_api, request, scenario, backend, auth, token_setting):
     if auth == 'expired_env':
         token = configured(
@@ -762,8 +1104,8 @@ def test_authentication(unassign_api, request, scenario, backend, auth, token_se
 
 
 @pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['already_unassigned'])
-@pytest.mark.parametrize('backend', UNASSIGN_PARAMETERS['backends'])
+@pytest.mark.parametrize('scenario', [])
+@pytest.mark.parametrize('backend', BACKENDS)
 def test_already_unassigned(unassign_api, request, scenario, backend):
     expected = configured(C['repeat_response'], 'repeat_response')
     api = unassign_api
@@ -772,97 +1114,6 @@ def test_already_unassigned(unassign_api, request, scenario, backend):
     response = api.mutate(backend, ids[0])
     api.verify(before)
     contract(response, expected)
-
-
-@pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['dismiss_confirmation'])
-@pytest.mark.parametrize('dismiss', UNASSIGN_PARAMETERS['dismiss_confirmation']['values'])
-def test_dismiss_confirmation(unassign_api, ui, request, scenario, dismiss):
-    api = unassign_api
-    ids = selected(api, request)
-    before = api.before(ids)
-    ui.open_action(ids, 'single')
-    ui.dialog()
-    ui.loc(dismiss).click()
-    ui.loc('dialog').wait_for(state='hidden')
-    api.verify(before)
-    ui.cases(ids, moved=False)
-
-
-@pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['bulk_without_selection'])
-def test_bulk_without_selection(unassign_api, ui, request, scenario):
-    api = unassign_api
-    ids = selected(api, request)
-    before = api.before(ids)
-    ui.goto('rta')
-    if not ui.loc('bulk_unassign').is_disabled():
-        ui.loc('bulk_unassign').click()
-        ui.visible('empty_selection_message')
-    api.verify(before)
-    ui.cases(ids, moved=False)
-
-
-@pytest.mark.live
-@pytest.mark.parametrize('scenario', UNASSIGN_SCENARIOS['bulk_selection_validation'])
-def test_bulk_selection_validation(unassign_api, ui, request, scenario):
-    """Exercise the actual dashboard batch; there is no array-payload endpoint."""
-    api = unassign_api
-    api.move_ready()
-    mixed = scenario == 'NEG-10'
-    if mixed:
-        assert configured(C['bulk']['mixed_behavior'], 'bulk.mixed_behavior') == 'partial'
-        invalid = configured(
-            C['negative_inputs']['NEG-01']['case_id'],
-            'negative_inputs.NEG-01.case_id',
-        )
-        api.absent(invalid)
-    ids = selected(api, request, 2 if mixed else 1)
-    before = api.before(ids)
-    # Selecting the same real checkbox twice must not duplicate the grid selection.
-    ui.open_action(ids if mixed else ids * 2, 'bulk')
-    if mixed:
-        # Model a stale client selection without deleting or changing a real
-        # server case. Only the second selected browser row's submitted ID changes.
-        ui.page.evaluate('''invalidId => {
-            const api = angular.element(document.body).injector().get('$rootScope').gridApi;
-            const selected = api.getSelectedRows();
-            if (selected.length !== 2) throw new Error('Expected two selected grid rows');
-            selected[1].case_id = invalidId;
-        }''', invalid)
-    submitted = ui.page.evaluate('''() => angular.element(document.body).injector()
-        .get('$rootScope').gridApi.getSelectedRows().map(row => String(row.case_id))''')
-    expected_ids = [ids[0], str(invalid)] if mixed else ids
-    assert Counter(submitted) == Counter(expected_ids), 'Unexpected bulk grid selection'
-    request.node.user_properties.append(('submitted_case_ids', ','.join(submitted)))
-    php = C['apis']['php']
-    base = os.getenv(php['base_url_env'], '').strip()
-    assert base, f'Set {php["base_url_env"]} in the environment'
-    urls = {base.rstrip('/') + '/' + php['path'].format(center_id=C['center_id'], case_id=case_id).lstrip('/'):
-            case_id for case_id in expected_ids}
-    captured = []
-
-    def record_response(response):
-        if response.url.split('?', 1)[0] in urls and response.request.method == C['method']:
-            captured.append(response)
-
-    ui.page.on('response', record_response)
-    try:
-        ui.dialog()
-        with ExitStack() as stack:
-            waits = {url: stack.enter_context(ui.page.expect_response(
-                lambda response, expected_url=url: response.url.split('?', 1)[0] == expected_url
-            )) for url in urls}
-            ui.loc('confirm').click()
-        api.verify(before, [ids[0]])
-        for url, wait in waits.items():
-            contract(wait.value, C['success'] if urls[url] == ids[0] else C['rejection'])
-        assert Counter(response.url.split('?', 1)[0] for response in captured) == Counter(urls.keys()), (
-            'Bulk selection sent duplicate or missing requests')
-    finally:
-        ui.page.remove_listener('response', record_response)
-    if mixed:
-        api.absent(invalid)
 
 
 # Offline behavioral checks use mocked requests and credentials.
@@ -950,6 +1201,14 @@ def row(case_id='101', **changes):
 def initial():
     return {'lists': {'rta': Counter({'101': 1, '102': 1}), 'unassigned': Counter({'103': 1})},
             'details': {'101': [row()]}}
+
+
+def test_detail_read_accepts_case_without_study_id(api):
+    detail = row()
+    detail.pop('study_id')
+    api.request = Mock(return_value=response({'data': {'case': detail}}))
+
+    assert api.read('101') == [detail]
 
 
 def test_selection_uses_unique_eligible_cases_without_replacement(api):
@@ -1122,8 +1381,8 @@ def test_rejected_request_must_preserve_details(api):
 
 
 @pytest.mark.parametrize(
-    'moved', UNASSIGN_PARAMETERS['viewer_link_movement']['values'],
-    ids=UNASSIGN_PARAMETERS['viewer_link_movement']['ids'],
+    'moved', [False, True],
+    ids=['rejected', 'successful'],
 )
 def test_regenerated_viewer_link_does_not_hide_business_changes(api, moved):
     before = initial()

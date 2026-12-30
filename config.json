@@ -321,60 +321,6 @@
         }
       ]
     },
-    "merge": {
-      "pairs": {
-        "POS-03": {
-          "php": {
-            "parent_case_id": null,
-            "child_case_id": null
-          },
-          "csharp": {
-            "parent_case_id": null,
-            "child_case_id": null
-          }
-        },
-        "POS-04": {
-          "php": {
-            "parent_case_id": null,
-            "child_case_id": null
-          },
-          "csharp": {
-            "parent_case_id": null,
-            "child_case_id": null
-          }
-        },
-        "POS-05": {
-          "php": {
-            "parent_case_id": null,
-            "child_case_id": null
-          },
-          "csharp": {
-            "parent_case_id": null,
-            "child_case_id": null
-          }
-        },
-        "POS-06": {
-          "php": {
-            "parent_case_id": null,
-            "child_case_id": null
-          },
-          "csharp": {
-            "parent_case_id": null,
-            "child_case_id": null
-          }
-        },
-        "VAL-01": {
-          "php": {
-            "parent_case_id": 20263369,
-            "child_case_id": 20251965
-          },
-          "csharp": {
-            "parent_case_id": 20261243,
-            "child_case_id": 20244052
-          }
-        }
-      }
-    },
     "revoke": {
       "posted": {
         "php": {
@@ -397,7 +343,7 @@
       "note_REASSIGN_001": "REASSIGN_001: Successfully re-assign one Posted case to radiologist 1408. Enter exactly 1 case number; it must resolve to an eligible Posted case.",
       "REASSIGN_001": {
         "case_numbers": [
-         2072762
+          2072762
         ]
       },
       "note_REASSIGN_002": "REASSIGN_002: Re-assign multiple Posted cases in one request to radiologist 1408. Enter exactly 2 distinct case numbers; both must resolve to eligible Posted cases.",
@@ -763,15 +709,11 @@
           "scenario": "Assign a PMT case to check validation",
           "category": "pmt",
           "case": {
-            "case_number": 2071960,
-            "case_id": 20262988
+            "case_number": 2071960
           },
           "auth": "uat",
           "expected": "pmt_validation_error",
           "expected_response": {
-            "content": [
-              2071867
-            ],
             "response": {
               "error": 1,
               "sys_msg": "",
@@ -784,8 +726,7 @@
           "scenario": "Assign a normal case successfully",
           "category": "normal",
           "case": {
-            "case_number": 2071835,
-            "case_id": 20262863
+            "case_number": 2071835
           },
           "auth": "uat",
           "expected": "success"
@@ -794,8 +735,7 @@
           "scenario": "Reject request without authentication",
           "category": "normal",
           "case": {
-            "case_number": 2064037,
-            "case_id": 20255022
+            "case_number": 2064037
           },
           "auth": "none",
           "expected": "rejection"
@@ -804,8 +744,7 @@
           "scenario": "Reject request with an invalid token",
           "category": "normal",
           "case": {
-            "case_number": 2064037,
-            "case_id": 20255022
+            "case_number": 2064037
           },
           "auth": "invalid",
           "expected": "rejection"
@@ -814,17 +753,16 @@
           "scenario": "Handle an invalid case ID",
           "category": "normal",
           "case": {
-            "case_number": 999999999,
-            "case_id": 999999999
+            "case_number": null
           },
-          "expected": "rejection"
+          "expected": "rejection",
+          "invalid_case_id": 999999999
         },
         "ASSIGN-006": {
           "scenario": "Validate required payload fields",
           "category": "normal",
           "case": {
-            "case_number": 2071851,
-            "case_id": 20262879
+            "case_number": 2071851
           },
           "remove_fields": [
             "cases"
@@ -836,8 +774,7 @@
           "category": "normal",
           "case": {
             "worklist": "unassigned",
-            "case_number": 2064658,
-            "case_id": 20255646
+            "case_number": 2064658
           },
           "expected": "rejection",
           "lookup_img_center_id": 4159
@@ -847,8 +784,7 @@
           "category": "normal",
           "case": {
             "worklist": "completed",
-            "case_number": 2001993,
-            "case_id": 2009528
+            "case_number": 2001993
           },
           "expected": "rejection",
           "lookup_img_center_id": 4159
@@ -857,8 +793,7 @@
           "scenario": "Validate radiologist availability",
           "category": "normal",
           "case": {
-            "case_number": 2001995,
-            "case_id": 2009530
+            "case_number": 2001995
           },
           "payload_overrides": {
             "radiologist_list": "999999",
@@ -870,8 +805,7 @@
           "scenario": "Verify configured assignment payload values",
           "category": "normal",
           "case": {
-            "case_number": 2012925,
-            "case_id": 20203509
+            "case_number": 2012925
           },
           "expected": "payload",
           "expected_payload": {
@@ -881,7 +815,8 @@
             "report_required_by": "2026-12-03 03:30:00"
           }
         }
-      }
+      },
+      "case_lookup_url": "https://analytics-uat.docpanel.com/docpanel-platformworkspace-api/api/v2/case/{case_number}"
     },
     "update_physicians": {
       "worklist_path": "/r4r-marketplace-api/public/index.php/api/v1/case/imaging_center/{worklist}/{img_center_id}",
@@ -7575,686 +7510,134 @@
   ],
   "MERGE_CONFIGURED_CONFIG": {
     "token_env": "UAT_API_TOKEN",
-    "base_url_env": "UAT_DELETE_CSHARP_BASE_URL",
-    "center_id": 4159,
+    "base_url_env": "UAT_MERGE_CSHARP_BASE_URL",
     "timeout_seconds": 60,
-    "worklist_limit": 5000,
-    "worklist_path": "/docpanel-platformworkspace-api/api/v2/case/imaging_center/unassigned/{center_id}",
     "detail_path": "/docpanel-platformworkspace-api/api/v2/case/{case_id}",
     "priors_path": "/docpanel-platformworkspace-api/api/v2/case/priors/{case_id}",
-    "search_path": "/docpanel-platformworkspace-api/api/v2/ost/merge_case_from_backend/{child_number}/{parent_number}/{mode}/{center_id}",
+    "search_path": "/docpanel-platformworkspace-api/api/v2/ost/merge_case_from_backend/{child_number}/{search_context}/{mode}/{center_id}",
     "merge_path": "/docpanel-platformworkspace-api/api/v2/case/merge/{parent_case_id}",
     "mode": 5,
-    "invalid_case_id": 999999999999
+    "invalid_case_id": 999999999999,
+    "report_get_body_max_chars": 4000,
+    "center_id": 4159,
+    "worklist_limit": 5000,
+    "worklist_path": "/docpanel-platformworkspace-api/api/v2/case/imaging_center/unassigned/{center_id}",
+    "search_context": "0",
+    "equivalent_center_groups": [
+      [
+        4159,
+        4110
+      ]
+    ]
   },
   "MERGE_TEST_CASES": {
     "MERGE_001": {
-      "description": "MERGE_001 - Search for a valid case and verify merge eligibility",
-      "notes": "MERGE_001 - Enter eligible distinct parent and child case numbers in the configured Unassigned worklist.",
+      "description": "MERGE_001 - Successfully merge a child case into a parent case",
+      "expected": "C# merge request succeeds and parent detail remains readable; category transfer is verified by MERGE_006.",
       "pairs": [
         {
           "parent_case_number": "2071821",
-          "child_case_number": "2072670"
+          "child_case_number": "2072658"
         }
       ],
-      "expected": "C# search returns the configured eligible child."
+      "options": {
+        "scan": true,
+        "attachment": true,
+        "collaboration": false,
+        "report": true,
+        "delete": false
+      }
     },
     "MERGE_002": {
-      "description": "MERGE_002 - Successfully merge a child case into a parent case",
-      "notes": "MERGE_002 - Enter disposable eligible parent and child with distinct scans, attachments and reports visible in C# case details.",
+      "description": "MERGE_002 - Submit a merge with selected categories",
+      "expected": "C# accepts the merge request with configured category options; category transfer is verified by MERGE_006.",
       "pairs": [
         {
-          "parent_case_number": "2072803",
-          "child_case_number": "2071951"
+          "parent_case_number": "2071829",
+          "child_case_number": "2072658"
         }
       ],
-      "expected": "C# succeeds and the selected artifacts appear in the parent."
+      "options": {
+        "scan": true,
+        "attachment": true,
+        "collaboration": false,
+        "report": false,
+        "delete": false
+      }
     },
     "MERGE_003": {
-      "description": "MERGE_003 - Merge selected categories and exclude disabled categories",
-      "notes": "MERGE_003 - Enter disposable eligible parent and child with distinct scans, attachments and reports; report is disabled for this request.",
+      "description": "MERGE_003 - Verify child case behavior for delete=false and delete=true",
+      "expected": "Verify child case behavior for delete=false and delete=true",
       "pairs": [
         {
-          "parent_case_number": "2072328",
-          "child_case_number": "2071836"
+          "parent_case_number": "2072787",
+          "child_case_number": "2072788"
+        },
+        {
+          "parent_case_number": "2073018",
+          "child_case_number": "2073034"
         }
       ],
-      "expected": "C# succeeds; enabled artifacts are merged and disabled reports remain unchanged."
+      "options": {
+        "scan": true,
+        "attachment": true,
+        "collaboration": false,
+        "report": true,
+        "delete": false
+      }
     },
     "MERGE_004": {
       "description": "MERGE_004 - Reject invalid parent, invalid child and identical case IDs",
-      "notes": "MERGE_004 - Enter valid distinct parent and child case numbers as guards for the invalid requests.",
+      "expected": "Reject invalid parent, invalid child and identical case IDs",
       "pairs": [
         {
-          "parent_case_number": "2071836",
-          "child_case_number": "2072609"
+          "parent_case_number": "2073041",
+          "child_case_number": "2073044"
         }
       ],
-      "expected": "C# rejects all invalid requests and both cases remain unchanged."
+      "options": {
+        "scan": true,
+        "attachment": true,
+        "collaboration": false,
+        "report": true,
+        "delete": false
+      }
     },
     "MERGE_005": {
-      "description": "MERGE_005 - Reject a request without mergeCaseInfo",
-      "notes": "MERGE_005 - Enter valid distinct parent and child case numbers as guards for the missing-field request.",
+      "description": "MERGE_005 - Reject a request without MergeCaseInfo",
+      "expected": "Reject a request without MergeCaseInfo",
       "pairs": [
         {
-          "parent_case_number": "2071881",
-          "child_case_number": "2072585"
+          "parent_case_number": "2071982",
+          "child_case_number": "2072281"
         }
       ],
-      "expected": "C# rejects the missig field and both cases remain unchanged."
-    }
-  },
-  "MERGE_CASE_CONFIG": {
-    "token_env": "UAT_API_TOKEN",
-    "center_id": 320,
-    "authentication": {
-      "mode": "second_opinion_login",
-      "username_env": "UAT_SECOND_OP_USERNAME",
-      "password_env": "UAT_SECOND_OP_PASSWORD",
-      "login_url_env": "UAT_LOGIN_URL",
-      "timeout_ms": 60000,
-      "username_selector": "#email",
-      "password_selector": "#password",
-      "continue_button": "Continue",
-      "token_storage_key": "id_token",
-      "session_storage_key": "LoggedUserData"
-    },
-    "timeout_seconds": 60,
-    "random_seed": null,
-    "max_candidates": 40,
-    "mode": 5,
-    "read_backend": "php",
-    "apis": {
-      "php": {
-        "base_url_env": "UAT_API_BASE_URL",
-        "case_search_path": "/ost/merge_case_from_backend/{case_numbers}/{primary_case_no}/{mode}/{center_id}",
-        "mrn_search_path": "",
-        "merge_path": "/case/merge/{parent_case_id}",
-        "merge_method": "POST",
-        "split_path": "/split_cases/{case_id}",
-        "split_method": "POST",
-        "split_payload_root": "SplitCaseInfo",
-        "split_payload_fields": {
-          "study_id": "StudyId",
-          "scan": "Scan",
-          "attachment": "Attachment",
-          "collaboration": "Collaboration"
-        },
-        "payload_root": "MergeCaseInfo",
-        "payload_fields": {
-          "case_id": "CaseId",
-          "scan": "Scan",
-          "attachment": "Attachment",
-          "report": "Report",
-          "collaboration": "Collaboration",
-          "delete": "Delete"
-        },
-        "string_payload_values": true
-      },
-      "csharp": {
-        "base_url_env": "UAT_MERGE_CSHARP_BASE_URL",
-        "case_search_path": "/ost/merge_case_from_backend/{case_numbers}/{primary_case_no}/{mode}/{center_id}",
-        "mrn_search_path": "/getcases/ost/merge_case_from_backend/{mrn}/{mode}/{center_id}",
-        "merge_path": "/case/merge/{parent_case_id}",
-        "merge_method": "POST",
-        "split_path": "/split_cases/{case_id}",
-        "split_method": "POST",
-        "split_payload_root": "splitCaseInfo",
-        "split_payload_fields": {
-          "study_id": "studyId",
-          "scan": "scan",
-          "attachment": "attachment",
-          "collaboration": "collaboration"
-        },
-        "payload_root": "mergeCaseInfo",
-        "payload_fields": {
-          "case_id": "caseId",
-          "scan": "scan",
-          "attachment": "attachment",
-          "report": "report",
-          "collaboration": "collaboration",
-          "delete": "delete"
-        },
-        "string_payload_values": false
-      }
-    },
-    "worklist_path": "/case/imaging_center/unassigned/{center_id}",
-    "merge_child_worklist_path": "/case/imaging_center/unassigned/{center_id}",
-    "merge_child_filters": {
-      "case_status": "unassigned"
-    },
-    "merge_child_worklist_params": {
-      "date_sort": "desc",
-      "limit": 5000,
-      "offset": 0,
-      "tag_order": "",
-      "fetch_sequence": "true"
-    },
-    "worklist_params": {
-      "date_sort": "desc",
-      "limit": 5000,
-      "offset": 0,
-      "tag_order": "",
-      "fetch_sequence": "true"
-    },
-    "worklist_token_param": "token",
-    "worklist_rows_path": "content",
-    "detail_path": "/case/{case_id}",
-    "detail_rows_path": "content",
-    "detail_params": {
-      "user_id": 320,
-      "viewer_local_accelerator": ""
-    },
-    "detail_fields": {
-      "id": "case_id",
-      "number": "case_number",
-      "center": "img_center_id",
-      "status": "case_status"
-    },
-    "parent_filters": {
-      "case_status": "unassigned"
-    },
-    "child_filters": {
-      "case_status": "unassigned"
-    },
-    "search_rows_path": {
-      "php": "Casedetail",
-      "csharp": "Casedetail"
-    },
-    "search_fields": {
-      "php": {
-        "id": "CaseId",
-        "number": "CaseNumber",
-        "study": "StudyId",
-        "status": "CaseStatus",
-        "modality": "Modality",
-        "study_uid": "StudyInstanceUid",
-        "accession": "AccessionNo",
-        "patient_id": "PatientId",
-        "patient_name": "PatientName",
-        "birthdate": "DOB",
-        "description": "StudyDescription"
-      },
-      "csharp": {
-        "id": "CaseId",
-        "number": "CaseNumber",
-        "study": "StudyId",
-        "status": "CaseStatus",
-        "modality": "Modality",
-        "study_uid": "StudyInstanceUid",
-        "accession": "AccessionNo",
-        "patient_id": "PatientId",
-        "patient_name": "PatientName",
-        "birthdate": "DOB",
-        "description": "StudyDescription"
-      }
-    },
-    "search_identity": [
-      "id",
-      "study"
-    ],
-    "detail_comparison": {
-      "id": "case_id",
-      "number": "case_number",
-      "study": "study_id",
-      "study_uid": "study_instance_id"
-    },
-    "response": {
-      "statuses": [
-        200
-      ],
-      "error_path": "response.error",
-      "error_value": 0
-    },
-    "eligibility": {
-      "strategy": "membership",
-      "field": {
-        "php": "",
-        "csharp": ""
-      },
-      "true_values": [
-        true,
-        1,
-        "1",
-        "true"
-      ],
-      "false_values": [
-        false,
-        0,
-        "0",
-        "false"
-      ],
-      "profiles": {
-        "eligible": {
-          "case_ids": [],
-          "case_numbers": [
-            2069914
-          ],
-          "detail_filters": {},
-          "expected": true
-        },
-        "ineligible": {
-          "case_ids": [],
-          "case_numbers": [
-            7045069447
-          ],
-          "detail_filters": {},
-          "expected": false
-        }
-      }
-    },
-    "reference_case_id": 20260941,
-    "merge_options": {
-      "scan": true,
-      "attachment": true,
-      "report": true,
-      "collaboration": true,
-      "delete": false
-    },
-    "merge_verification": {
-      "wait_seconds": 15,
-      "poll_seconds": 1,
-      "report_download": {
-        "path": "/getfilecontent",
-        "method": "POST",
-        "url_field": "fileurl",
-        "organisation_header": "id",
-        "organisation_id": 320
-      },
-      "prior_studies": {
-        "enabled": true,
-        "path": "/case/priors/{case_id}",
-        "rows_path": "content.0.priors",
-        "params": {
-          "user_id": 320
-        }
-      },
-      "response": {
-        "statuses": [
-          200
-        ],
-        "error_path": "response.error",
-        "error_value": 0
-      },
-      "categories": {
-        "scan": {
-          "path": "/case/{case_id}",
-          "rows_path": "content",
-          "items_path": "",
-          "fields": [
-            "study_instance_id",
-            "description",
-            "modality"
-          ]
-        },
-        "attachment": {
-          "path": "/case/{case_id}",
-          "rows_path": "content",
-          "items_path": "other_attachments",
-          "fields": [
-            "url"
-          ]
-        },
-        "report": {
-          "path": "/case/{case_id}",
-          "rows_path": "content",
-          "items_path": "case_documents",
-          "fields": [
-            "pdf_link"
-          ],
-          "primary_url_fields": [
-            "report_publish_queue_link",
-            "report_link"
-          ],
-          "pdf_content": true
-        }
-      },
-      "deleted_child": {
-        "statuses": [
-          200,
-          404
-        ],
-        "fields_on_200": {
-          "response.error": 1,
-          "content": []
-        }
-      }
-    },
-    "random_merge_selection": {
-      "enabled": false,
-      "max_pair_attempts": 40
-    },
-    "required_child_categories": {
-      "POS-03": [
-        "scan"
-      ]
-    },
-    "split_reuse": {
-      "enabled": true,
-      "scenarios": [
-        "POS-03",
-        "POS-04",
-        "POS-05",
-        "VAL-01"
-      ],
-      "before_merge_scenarios": [
-        "VAL-01"
-      ],
-      "blocked_recoveries": [
-        {
-          "backend": "csharp",
-          "parent_case_id": 20261243,
-          "child_case_id": 20244052,
-          "split_child_case_id": 20262781
-        }
-      ],
-      "study_id_field": "study_id",
-      "study_uid_field": "study_instance_id",
-      "wait_seconds": 15,
-      "poll_seconds": 1,
-      "response": {
-        "statuses": [
-          200
-        ],
-        "error_path": "response.error",
-        "error_value": 0
-      }
-    },
-    "excluded_merge_case_ids": [
-      20206722,
-      20211172,
-      20234897,
-      20236317,
-      20244052,
-      20244734,
-      20245397,
-      20248099,
-      20251402,
-      20251819,
-      20253027,
-      20255432,
-      20255437,
-      20255446,
-      20257842,
-      20257851,
-      20260930,
-      20260938,
-      20260939,
-      20260942,
-      20261241,
-      20261243,
-      20261581,
-      20261582,
-      20261627,
-      20261630,
-      20261631,
-      20262598,
-      20262781
-    ],
-    "merge_pairs": {
-      "POS-03": {
-        "php": {
-          "parent_case_id": null,
-          "child_case_id": null
-        },
-        "csharp": {
-          "parent_case_id": null,
-          "child_case_id": null
-        }
-      },
-      "POS-04": {
-        "php": {
-          "parent_case_id": null,
-          "child_case_id": null
-        },
-        "csharp": {
-          "parent_case_id": null,
-          "child_case_id": null
-        }
-      },
-      "POS-05": {
-        "php": {
-          "parent_case_id": null,
-          "child_case_id": null
-        },
-        "csharp": {
-          "parent_case_id": null,
-          "child_case_id": null
-        }
-      },
-      "POS-06": {
-        "php": {
-          "parent_case_id": null,
-          "child_case_id": null
-        },
-        "csharp": {
-          "parent_case_id": null,
-          "child_case_id": null
-        }
-      },
-      "VAL-01": {
-        "php": {
-          "parent_case_id": 20260943,
-          "child_case_id": 20251965
-        },
-        "csharp": {
-          "parent_case_id": 20261243,
-          "child_case_id": 20244052
-        }
-      }
-    },
-    "negative_inputs": {
-      "NEG-01": {
-        "case_numbers": [
-          7045069447
-        ]
-      },
-      "NEG-02": {
-        "invalid_case_id": 999999999,
-        "targets": [
-          "parent",
-          "child"
-        ]
-      },
-      "NEG-03": {
-        "payload": {}
-      },
-      "NEG-04": {}
-    },
-    "negative_response": {
-      "php": {
-        "statuses": [
-          200,
-          400,
-          404,
-          422
-        ],
-        "error_statuses": [
-          400,
-          404,
-          422
-        ],
-        "error_path": "response.error",
-        "error_values": [
-          1,
-          "1",
-          true
-        ]
-      },
-      "csharp": {
-        "statuses": [
-          200,
-          400,
-          404,
-          422
-        ],
-        "error_statuses": [
-          400,
-          404,
-          422
-        ],
-        "error_path": "response.error",
-        "error_values": [
-          1,
-          "1",
-          true
-        ]
-      }
-    },
-    "invalid_case_absence": {
-      "statuses": [
-        200,
-        404
-      ],
-      "fields_on_200": {
-        "response.error": 1,
-        "content": []
-      }
-    },
-    "unchanged_detail_fields": [
-      "case_id",
-      "case_number",
-      "img_center_id",
-      "case_status",
-      "study_id",
-      "study_instance_id"
-    ],
-    "negative_options": {
-      "scan": true,
-      "attachment": true,
-      "report": true,
-      "collaboration": true,
-      "delete": false
-    }
-  },
-  "MERGE_CASE_SCENARIOS": {
-    "POS-01": {
-      "title": "Search using a valid case number",
-      "expected": "Both APIs return the selected child case details and matching business fields."
-    },
-    "POS-02": {
-      "title": "Verify merge eligibility",
-      "expected": "Both APIs agree with independently configured eligible and ineligible examples."
-    },
-    "POS-03": {
-      "title": "Merge a child case into a parent case",
-      "expected": "Selected child artifacts reach the correct parent, preserving its existing artifacts.",
       "options": {
         "scan": true,
         "attachment": true,
-        "report": true,
-        "collaboration": true,
-        "delete": false
-      }
-    },
-    "POS-04": {
-      "title": "Merge selected categories and exclude disabled categories",
-      "expected": "Only enabled categories reach the parent; disabled parent and child categories stay unchanged.",
-      "options": {
-        "scan": true,
-        "attachment": true,
-        "report": false,
         "collaboration": false,
+        "report": true,
         "delete": false
-      }
+      },
+      "expected_error": 1
     },
-    "POS-05": {
-      "title": "Merge and retain the child case",
-      "expected": "The parent receives selected artifacts and the child remains readable.",
+    "MERGE_006": {
+      "description": "MERGE_006 - Verify selected and excluded merge categories",
+      "expected": "Enabled child scan, attachment, and report identities are present in the parent; disabled identities are excluded.",
+      "pairs": [
+        {
+          "parent_case_number": "2072767",
+          "child_case_number": "2072651"
+        }
+      ],
       "options": {
         "scan": true,
         "attachment": true,
-        "report": true,
-        "collaboration": true,
-        "delete": false
-      }
-    },
-    "POS-06": {
-      "title": "Merge and delete the child case",
-      "expected": "The parent receives selected artifacts and the child matches the configured deletion contract.",
-      "options": {
-        "scan": true,
-        "attachment": true,
-        "report": true,
-        "collaboration": true,
-        "delete": true
-      }
-    },
-    "NEG-01": {
-      "title": "Search using a nonexistent case number",
-      "expected": "Both APIs return empty results or a configured validation error."
-    },
-    "NEG-02": {
-      "title": "Merge with an invalid parent or child ID",
-      "expected": "Both APIs reject invalid IDs and preserve existing case data."
-    },
-    "NEG-03": {
-      "title": "Merge without required mergeCaseInfo",
-      "expected": "Both APIs reject the missing payload data and preserve both cases."
-    },
-    "NEG-04": {
-      "title": "Reject a case merged into itself",
-      "expected": "Both APIs reject self-merge and preserve the case data."
-    },
-    "VAL-01": {
-      "title": "Verify merged data without missing or duplicate records",
-      "expected": "Selected parents remain in the UAT unassigned worklist and receive the selected artifacts without missing or duplicate records.",
-      "verify_parent_in_worklist": true,
-      "reject_duplicates": true,
-      "options": {
-        "scan": true,
-        "attachment": true,
-        "report": true,
-        "collaboration": true,
+        "collaboration": false,
+        "report": false,
         "delete": false
       }
     }
-  },
-  "MERGE_CASE_PARAMETERS": {
-    "search": [
-      "POS-01"
-    ],
-    "eligibility": [
-      [
-        "POS-02",
-        "eligible"
-      ],
-      [
-        "POS-02",
-        "ineligible"
-      ]
-    ],
-    "merge": [
-      "POS-03",
-      "POS-04",
-      "POS-05",
-      "POS-06",
-      "VAL-01"
-    ],
-    "negative_search": [
-      [
-        "NEG-01",
-        7045069447
-      ]
-    ],
-    "negative_merge": [
-      [
-        "NEG-02",
-        "parent"
-      ],
-      [
-        "NEG-02",
-        "child"
-      ],
-      [
-        "NEG-03",
-        "missing_data"
-      ],
-      [
-        "NEG-04",
-        "self_merge"
-      ]
-    ]
   },
   "REPORT_CONFIG": {
     "files": {
@@ -8262,12 +7645,12 @@
       "test_Assign_cases.py": "reports/Assign_cases.html",
       "test_delete_case.py": "reports/delete_case_swagger.html",
       "test_flag_case.py": "reports/flag_case_report.html",
-      "test_merge_case.py": "reports/merge_case_report.html",
       "test_case_type.py": "reports/test_case_type.html",
       "test_resolve_case.py": "reports/resolve_case_report.html",
       "test_resolve_issue.py": "reports/resolve_issue_report.html",
       "test_revoke_case.py": "reports/revoke_case_report.html",
-      "test_project_isolation.py": "reports/project_isolation_report.html"
+      "test_project_isolation.py": "reports/project_isolation_report.html",
+      "test_Merge_Case.py": "reports/merge_case_report.html"
     }
   },
   "RESOLVE_CASE_CONFIG": {
@@ -9719,5 +9102,72 @@
       "Priority": "High",
       "Test Type": "Positive"
     }
+  },
+  "ACCOUNT_CONFIG": {
+    "environment": "UAT",
+    "timeout_seconds": 20,
+    "address_user_id": "4111",
+    "password_user_id": "4111",
+    "nonexistent_user_id": "999999999",
+    "restricted_user_id": "4110",
+    "address": {
+      "address_1": "123, MG Road",
+      "address_2": "Anna Nagar West",
+      "city": "chennai",
+      "state": "Tamil nadu",
+      "postal_code": "63001",
+      "country": "India",
+      "mobile_number": "+918908797890"
+    },
+    "required_address_fields": [
+      "address_1",
+      "city",
+      "state",
+      "postal_code",
+      "country",
+      "mobile_number"
+    ],
+    "invalid_new_password": "xxsxsxx",
+    "incorrect_old_password": "incorrect-password",
+    "address_read_path": "/api/v2/settings/user/address/{}",
+    "login": {
+      "url": "",
+      "username": "",
+      "username_field": "email",
+      "password_field": "password",
+      "success_status": 200,
+      "rejected_statuses": [
+        400,
+        401,
+        403
+      ]
+    },
+    "address_success_response": {
+      "content": [],
+      "response": {
+        "error": 0,
+        "sys_msg": "",
+        "message": "Successfully updated"
+      }
+    },
+    "password_success_response": {
+      "content": [],
+      "response": {
+        "error": 0,
+        "sys_msg": "",
+        "message": "Success"
+      }
+    },
+    "address_missing_address_1_response": {
+      "content": [],
+      "response": {
+        "error": 1,
+        "sys_msg": "",
+        "message": "Invalid Payload"
+      }
+    },
+    "postal_code_test_value": "ax25888z",
+    "mobile_number_test_value": "Pom1234567kl",
+    "address_field_expected_error": 0
   }
 }

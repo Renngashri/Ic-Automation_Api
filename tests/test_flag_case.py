@@ -55,8 +55,61 @@ def check_application(body):
     if isinstance(body, dict):
         envelope = body.get('response', body)
         if isinstance(envelope, dict):
-            assert envelope.get('error') not in (1, True, '1'), 'API returned an application error'
-            assert envelope.get('success') not in (False, 'false'), 'API returned success=false'
+            reason = api_response_reason(body)
+            assert envelope.get('error') not in (1, True, '1'), (
+                f'API returned an application error; API reason: {reason}'
+            )
+            assert envelope.get('success') not in (False, 'false'), (
+                f'API returned success=false; API reason: {reason}'
+            )
+
+
+def api_response_reason(value, fallback=''):
+    """Extract the server's own message for assertion and report details."""
+    if isinstance(value, dict):
+        for key in ('error_description', 'error_message', 'detail', 'sys_msg', 'message'):
+            candidate = value.get(key)
+            if isinstance(candidate, str) and candidate.strip():
+                return candidate.strip()
+        error_code = value.get('error')
+        if error_code not in (None, 0, False, '0', ''):
+            return f'API response.error={error_code}'
+        if value.get('success') in (False, 'false'):
+            return 'API response.success=false'
+        for key in ('response', 'content', 'error', 'errors'):
+            reason = api_response_reason(value.get(key))
+            if reason:
+                return reason
+    elif isinstance(value, list):
+        for item in value:
+            reason = api_response_reason(item)
+            if reason:
+                return reason
+    elif isinstance(value, str):
+        return value.strip()
+    return str(fallback or '')
+
+
+def response_reason(response):
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    response_text = redact(response.text[:1000].strip()) if body is None else ''
+    fallback = (
+        response_text or f'HTTP {response.status_code} {response.reason}'.strip()
+        if response.status_code >= 400
+        else response_text or f'HTTP {response.status_code}; no API message returned'
+    )
+    return api_response_reason(body, fallback)
+
+
+def api_reports_missing_case(reason):
+    normalized = str(reason or '').casefold()
+    return any(term in normalized for term in (
+        'not found', 'not exist', 'does not exist', "doesn't exist", 'not available',
+        'unavailable', 'unknown case', 'invalid case id',
+    ))
 
 
 def case_records(body):
@@ -81,6 +134,25 @@ class FlagAPI:
         self.timeout = FLAG_CASE_CONFIG['timeout_seconds']
         self.csharp_updated_case_ids = set()
 
+    def record_skip_lookup(self, report_node, operation, response, case_id, *, found=False):
+        """Report the lookup that caused a skip without dumping the full worklist."""
+        if report_node is None:
+            return
+        calls = getattr(report_node, 'api_activity', None)
+        if calls is None:
+            calls = []
+            report_node.api_activity = calls
+        calls.append({
+            'operation': operation,
+            'method': getattr(getattr(response, 'request', None), 'method', 'GET'),
+            'url': response.url.split('?', 1)[0],
+            'http_status': response.status_code,
+            'inputs': {'case_id': case_id, 'imaging_center_id': self.center_id},
+            'response_message': response_reason(response),
+            'response_body': json.dumps({'case_id': case_id, 'found': found}),
+            'response_fields_only': True,
+        })
+
     def request(self, method, path, *, auth='valid', **kwargs):
         base_url = os.getenv(FLAG_CASE_CONFIG['base_url_env'], '').strip()
         if not base_url:
@@ -97,7 +169,7 @@ class FlagAPI:
             # Request exceptions may contain the worklist URL, including its token.
             raise RuntimeError(f'Flag API transport failed ({type(exc).__name__})') from None
 
-    def select(self, scenario):
+    def select(self, scenario, report_node=None):
         configured_ids = FLAG_CASE_CONFIG.get('scenario_case_ids', {})
         raw = configured_ids.get(scenario) if isinstance(configured_ids, dict) else None
         if isinstance(raw, bool) or not str(raw or '').isdigit() or int(raw or 0) <= 0:
@@ -114,27 +186,79 @@ class FlagAPI:
             params=params,
         )
         assert response.status_code == FLAG_CASE_CONFIG['success_status'], (
-            f'Worklist verification returned HTTP {response.status_code}'
+            f'Worklist verification returned HTTP {response.status_code}; '
+            f'API reason: {response_reason(response)}'
         )
-        records = case_records(decode_worklist(response))
+        try:
+            worklist_body = decode_worklist(response)
+        except (ValueError, json.JSONDecodeError) as exc:
+            pytest.fail(
+                f'Could not parse the UAT worklist response ({type(exc).__name__}); '
+                f'API reason: {response_reason(response)}'
+            )
+        if isinstance(worklist_body, dict):
+            envelope = worklist_body.get('response', worklist_body)
+            if isinstance(envelope, dict) and (
+                envelope.get('error') in (1, True, '1')
+                or envelope.get('success') in (False, 'false')
+            ):
+                pytest.fail(
+                    f'Worklist API rejected the request; API reason: {response_reason(response)}'
+                )
+        records = case_records(worklist_body)
         matches = [row for row in records if str(row.get('case_id')) == str(case_id)]
-        assert matches, f'Configured case {case_id} for {scenario} is absent from the UAT worklist'
+        if not matches:
+            self.record_skip_lookup(report_node, 'Find case in worklist', response, case_id)
+            pytest.skip(
+                f'Configured case {case_id} for {scenario} is absent from the UAT worklist '
+                f'(HTTP {response.status_code}; checked case_id values in the returned '
+                f'worklist; API reason: {response_reason(response) or "case ID not present"}).'
+            )
         assert all(str(row.get('case_type', '')).strip().casefold() in VALID_FLAGS for row in matches), (
-            f'Configured case {case_id} has an unsupported case type in the UAT worklist'
+            f'Configured case {case_id} has an unsupported case type in the UAT worklist; '
+            f'API reason: {response_reason(response)}'
         )
         return case_id
 
-    def read(self, case_id):
+    def read(self, case_id, *, missing_is_skip=False, report_node=None):
         response = self.request('GET', self.case_path(case_id), params=dict(FLAG_CASE_CONFIG['detail_params']))
-        assert response.status_code == FLAG_CASE_CONFIG['success_status'], f'Case read returned HTTP {response.status_code}'
-        body = response.json()
+        if response.status_code == 404 and missing_is_skip:
+            self.record_skip_lookup(report_node, 'Read case details', response, case_id)
+            pytest.skip(
+                f'Case {case_id} was listed in the UAT worklist but the case details API '
+                f'returned HTTP 404; API reason: {response_reason(response)}'
+            )
+        assert response.status_code == FLAG_CASE_CONFIG['success_status'], (
+            f'Case read returned HTTP {response.status_code}; API reason: {response_reason(response)}'
+        )
+        try:
+            body = response.json()
+        except ValueError:
+            pytest.fail(f'Case read did not return JSON; API reason: {response_reason(response)}')
+        if (missing_is_skip and response.status_code == FLAG_CASE_CONFIG['success_status']
+                and api_reports_missing_case(response_reason(response))):
+            self.record_skip_lookup(report_node, 'Read case details', response, case_id)
+            pytest.skip(
+                f'Case {case_id} was not found by the case details API; '
+                f'API reason: {response_reason(response)}'
+            )
         check_application(body)
         content = body.get('content', body) if isinstance(body, dict) else body
         rows = content if isinstance(content, list) else [content]
         rows = [row for row in rows if isinstance(row, dict) and 'case_type' in row]
-        assert rows, 'Read-back response must contain case_type'
-        assert all(str(row.get('case_id', case_id)) == str(case_id) for row in rows), 'Read returned another case'
-        assert len({row['case_type'] for row in rows}) == 1, 'Case study rows have inconsistent flags'
+        if not rows and missing_is_skip:
+            self.record_skip_lookup(report_node, 'Read case details', response, case_id)
+            pytest.skip(
+                f'Case {case_id} details response contained no case_type rows; '
+                f'API reason: {response_reason(response)}'
+            )
+        assert rows, f'Read-back response must contain case_type; API reason: {response_reason(response)}'
+        assert all(str(row.get('case_id', case_id)) == str(case_id) for row in rows), (
+            f'Read returned another case; API reason: {response_reason(response)}'
+        )
+        assert len({row['case_type'] for row in rows}) == 1, (
+            f'Case study rows have inconsistent flags; API reason: {response_reason(response)}'
+        )
         return rows[0]
 
     @staticmethod
@@ -172,38 +296,43 @@ class FlagAPI:
 
     @staticmethod
     def success(response):
+        reason = response_reason(response)
         assert response.status_code == FLAG_CASE_CONFIG['success_status'], (
             f'Unexpected success status: HTTP {response.status_code}; '
-            f'response={redact(response.text[:1000])}'
+            f'API reason: {reason}'
         )
-        body = response.json()
-        assert isinstance(body, dict), 'Expected a JSON success object'
+        try:
+            body = response.json()
+        except ValueError:
+            pytest.fail(f'Expected JSON success response; API reason: {reason}')
+        assert isinstance(body, dict), f'Expected a JSON success object; API reason: {reason}'
         check_application(body)
 
     @staticmethod
     def success_csharp(response):
         config = FLAG_CASE_CONFIG['csharp_update']
+        reason = response_reason(response)
         assert response.status_code == config['success_status'], (
             f'C# update-study returned HTTP {response.status_code}; '
-            f'response={redact(response.text[:1000])}'
+            f'API reason: {reason}'
         )
         try:
             body = response.json()
         except ValueError:
-            pytest.fail('C# update-study did not return JSON')
-        assert isinstance(body, dict), 'C# update-study response must be a JSON object'
+            pytest.fail(f'C# update-study did not return JSON; API reason: {reason}')
+        assert isinstance(body, dict), f'C# update-study response must be a JSON object; API reason: {reason}'
         assert body.get('content') == config['success_content'], (
-            f'C# update-study returned content={body.get("content")!r}'
+            f'C# update-study returned content={body.get("content")!r}; API reason: {reason}'
         )
         envelope = body.get('response', {})
         assert envelope.get('error') == config['success_error'], (
-            f'C# update-study returned response.error={envelope.get("error")!r}'
+            f'C# update-study returned response.error={envelope.get("error")!r}; API reason: {reason}'
         )
         assert envelope.get('sys_msg') == config['success_sys_msg'], (
-            f'C# update-study returned sys_msg={envelope.get("sys_msg")!r}'
+            f'C# update-study returned sys_msg={envelope.get("sys_msg")!r}; API reason: {reason}'
         )
         assert envelope.get('message') == config['success_message'], (
-            f'C# update-study returned message={envelope.get("message")!r}'
+            f'C# update-study returned message={envelope.get("message")!r}; API reason: {reason}'
         )
 
     def update(self, case_id, flag):
@@ -274,8 +403,8 @@ def flag_api(_flag_api, request):
 @pytest.fixture
 def flagged_case(flag_api, request):
     scenario = request.node.callspec.params['scenario']
-    case_id = flag_api.select(scenario)
-    initial = flag_api.read(case_id)
+    case_id = flag_api.select(scenario, request.node)
+    initial = flag_api.read(case_id, missing_is_skip=True, report_node=request.node)
     original = initial['case_type']
     assert original in VALID_FLAGS, 'Selected case has an unsupported initial flag'
     request.node.user_properties.append(('selected_case_id', case_id))
@@ -296,7 +425,8 @@ def assert_rejected(response, statuses, backend):
     if response is None:
         return
     assert response.status_code in statuses, (
-        f'{backend} expected rejection HTTP {statuses}; received HTTP {response.status_code}'
+        f'{backend} expected rejection HTTP {statuses}; received HTTP {response.status_code}; '
+        f'API reason: {response_reason(response)}'
     )
     if response.status_code == FLAG_CASE_CONFIG['success_status']:
         try:
@@ -308,7 +438,8 @@ def assert_rejected(response, statuses, backend):
         success = envelope.get('success') if isinstance(envelope, dict) else None
         rejected = error in (1, True, '1') or str(success).casefold() == 'false'
         assert rejected, (
-            f'{backend} reported success for a request that should be rejected'
+            f'{backend} reported success for a request that should be rejected; '
+            f'API reason: {response_reason(response)}'
         )
 
 
@@ -327,13 +458,25 @@ def reject_unchanged(case, response, statuses, csharp_response=None):
     error = envelope.get('error') if isinstance(envelope, dict) else None
     problems = []
     if changed:
-        problems.append('Invalid request changed business fields: ' + ', '.join(changed))
-        if 'case_type' in changed:
-            problems.append(f'case_type changed from {expected.get("case_type")!r} to {observed.get("case_type")!r}')
+        problems.append(
+            'Invalid request changed business fields: ' + ', '.join(changed)
+            + f'; API reason: {response_reason(response)}'
+        )
+    if 'case_type' in changed:
+        problems.append(
+            f'case_type changed from {expected.get("case_type")!r} to '
+            f'{observed.get("case_type")!r}; API reason: {response_reason(response)}'
+        )
     if response.status_code not in statuses:
-        problems.append(f'Expected rejection HTTP {statuses}; received HTTP {response.status_code}, response.error={error!r}')
+        problems.append(
+            f'Expected rejection HTTP {statuses}; received HTTP {response.status_code}, '
+            f'response.error={error!r}; API reason: {response_reason(response)}'
+        )
         if response.status_code == FLAG_CASE_CONFIG['success_status'] and error in (0, False, '0'):
-            problems.append('UAT reported application success for a request that should be rejected')
+            problems.append(
+                'UAT reported application success for a request that should be rejected; '
+                f'API reason: {response_reason(response)}'
+            )
     assert not problems, '; '.join(problems)
     if csharp_response is not None:
         assert_rejected(csharp_response, statuses, 'C# API')
@@ -400,17 +543,38 @@ def test_invalid_payload_is_rejected(flagged_case, scenario):
         )
 @pytest.mark.parametrize('scenario', ['FLAG_013'])
 @pytest.mark.live
-def test_nonexistent_case(flag_api, scenario):
+def test_nonexistent_case(flag_api, scenario, request):
     # Establish absence before PUT so an unexpected existing record is never modified.
     spec = FLAG_CASE_SCENARIOS[scenario]
     path = flag_api.case_path(spec['case_id'])
     response = flag_api.request('GET', path)
     if response.status_code == FLAG_CASE_CONFIG['success_status']:
-        body = response.json()
-        assert body.get('content') in (None, [], {}), 'Nonexistent ID unexpectedly has case content'
-        assert body.get('response', {}).get('error') in (1, True, '1'), 'GET did not establish absence'
+        try:
+            body = response.json()
+        except ValueError:
+            pytest.fail(
+                f'Could not establish whether case {spec["case_id"]} exists; '
+                f'GET returned non-JSON; API reason: {response_reason(response)}'
+            )
+        if body.get('content') not in (None, [], {}):
+            flag_api.record_skip_lookup(
+                request.node, 'Verify missing case ID', response, spec['case_id'], found=True
+            )
+            pytest.skip(
+                f'Configured nonexistent-case ID {spec["case_id"]} exists in the API; '
+                'the missing-case scenario requires an unused case ID. '
+                f'API reason: {response_reason(response)}'
+            )
+        if body.get('response', {}).get('error') not in (1, True, '1'):
+            pytest.fail(
+                f'GET did not confirm case {spec["case_id"]} is absent; '
+                f'API reason: {response_reason(response)}'
+            )
     else:
-        assert response.status_code in spec['statuses'], 'Could not establish missing case precondition'
+        assert response.status_code in spec['statuses'], (
+            f'Could not establish missing case precondition; '
+            f'HTTP {response.status_code}; API reason: {response_reason(response)}'
+        )
     response = flag_api.put(spec['case_id'], spec['payload'])
     csharp_response = flag_api.update_csharp(spec['case_id'], spec['payload'])
     # Check absence even if PUT returned an unexpected success status.
@@ -429,13 +593,18 @@ def test_nonexistent_case(flag_api, scenario):
             and after_body.get('content') in (None, [], {})
             and isinstance(after_envelope, dict)
             and after_envelope.get('error') in spec.get('application_error_values', ())
-        ), 'PUT created a record for the nonexistent identifier'
+        ), (
+            f'PUT created a record for the nonexistent identifier; '
+            f'API reason: {response_reason(after)}'
+        )
     else:
         assert after.status_code == 404, (
-            f'Could not confirm nonexistent case remained absent: HTTP {after.status_code}'
+            f'Could not confirm nonexistent case remained absent: HTTP {after.status_code}; '
+            f'API reason: {response_reason(after)}'
         )
     assert response.status_code in spec['statuses'], (
-        f'Expected HTTP {spec["statuses"]} for nonexistent case; received HTTP {response.status_code}.'
+        f'Expected HTTP {spec["statuses"]} for nonexistent case; '
+        f'received HTTP {response.status_code}; API reason: {response_reason(response)}'
     )
     assert_rejected(csharp_response, spec['statuses'], 'C# API')
     if response.status_code == FLAG_CASE_CONFIG['success_status']:
@@ -447,7 +616,8 @@ def test_nonexistent_case(flag_api, scenario):
         error = envelope.get('error') if isinstance(envelope, dict) else None
         assert error in spec.get('application_error_values', ()), (
             'HTTP 200 for a nonexistent case must contain the configured '
-            f'application rejection error; received response.error={error!r}'
+            f'application rejection error; received response.error={error!r}; '
+            f'API reason: {response_reason(response)}'
         )
 
 

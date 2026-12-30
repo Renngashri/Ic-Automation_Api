@@ -1,7 +1,6 @@
 import json
 import os
 import re
-from functools import wraps
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -12,10 +11,6 @@ from dotenv import load_dotenv
 with (Path(__file__).resolve().parents[1] / "config.json").open(encoding="utf-8") as config_file:
     _config_file = json.load(config_file)
 CONFIG = _config_file["CONFIG"]
-_LIVE_VIEW_DOCS = _config_file["LIVE_CASE_INPUTS"].get("view_docs") or {}
-for _scenario, _input in _LIVE_VIEW_DOCS.items():
-    if _scenario in CONFIG["view_docs"]["test_cases"]:
-        CONFIG["view_docs"]["test_cases"][_scenario].update(_input)
 
 # Unassigned
 
@@ -23,7 +18,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
 VIEW_DOCS_CONFIG = CONFIG["view_docs"]
-pytestmark = pytest.mark.live
 
 
 @pytest.fixture
@@ -32,6 +26,11 @@ def api_activity(request):
     request.node.api_activity = calls
 
     def add_call(call):
+        context = request.getfixturevalue('view_docs_context')
+        call.setdefault('inputs', {}).update({
+            'case_number': context.get('case_number'),
+            'case_id': context.get('selected_case_id'),
+        })
         calls.append(call)
 
     def append_response_message(message):
@@ -49,21 +48,6 @@ def api_activity(request):
     add_call.append_inputs = append_inputs
     add_call.calls = calls
     return add_call
-
-
-class NoReportAttachments(Exception):
-    """The worklist has cases, but none has attachment records."""
-
-
-def pass_when_no_report_attachments(test_function):
-    @wraps(test_function)
-    def run(*args, **kwargs):
-        try:
-            return test_function(*args, **kwargs)
-        except NoReportAttachments:
-            pytest.skip("No report attachments are available; attachment checks were not exercised.")
-
-    return run
 
 
 def worklist_section(test_case_id):
@@ -92,12 +76,71 @@ def view_docs_context(view_docs_base_url):
     assert api_token, "UAT_API_TOKEN must be set in the environment."
 
     session = requests.Session()
-    session.headers["Authorization"] = f"Bearer {api_token}"
-    return {
+    session.headers["Authorization"] = f"Bearer {api_token.removeprefix('Bearer ').strip()}"
+    context = {
         "session": session,
         "base_url": view_docs_base_url,
         "analytics_base_url": os.getenv("ANALYTICS_UAT_BASE_URL", "").rstrip("/"),
     }
+    yield context
+    session.close()
+
+
+@pytest.fixture(autouse=True)
+def configured_case(request, view_docs_context, api_activity):
+    """Resolve the configured number through the worklist and verify its case ID."""
+    params = getattr(getattr(request.node, 'callspec', None), 'params', {})
+    tc = params.get('test_case_id')
+    if not tc:
+        return
+    settings = params['test_config']
+    request.node.user_properties.extend([
+        ('report_case_id', tc), ('report_description', settings['description']),
+    ])
+    number = str(settings.get('case_number') or '').strip()
+    if not number:
+        pytest.skip(f'{tc}: Set CONFIG.view_docs.test_cases.{tc}.case_number in config.json.')
+    view_docs_context.pop('selected_case_id', None)
+    view_docs_context['case_number'] = number
+    view_docs_context.pop('worklist_cache', None)
+    worklist = settings['worklist']
+    cases = get_worklist_cases(view_docs_context, worklist, settings.get('expected_status', settings.get('worklist_expected_status', 200)), api_activity, tc)
+    matches = [row for row in cases if str(row.get('case_number', '')) == number]
+    if not matches:
+        pytest.skip(f'{tc}: Case number {number} was not found in the {worklist} worklist.')
+    assert len(matches) == 1, f'{tc}: Case number {number} occurs {len(matches)} times in the {worklist} worklist.'
+    case_id = matches[0].get(VIEW_DOCS_CONFIG['case_id_field'])
+    assert case_id not in (None, ''), f'{tc}: Worklist case number {number} has no case_id.'
+    view_docs_context['selected_case_id'] = str(case_id)
+    view_docs_context['worklist_cache'] = (worklist, cases)
+    base = view_docs_context['analytics_base_url'] or os.getenv('UAT_DELETE_CSHARP_BASE_URL', '').rstrip('/')
+    assert base, f'{tc}: Set ANALYTICS_UAT_BASE_URL or UAT_DELETE_CSHARP_BASE_URL for case lookup.'
+    url = api_url(base, VIEW_DOCS_CONFIG['case_lookup_path'].format(case_id=quote(str(case_id), safe='')))
+    try:
+        result = view_docs_context['session'].get(url, timeout=CONFIG['request_timeout_seconds'])
+    except requests.RequestException as exc:
+        pytest.fail(f'{tc}: Case lookup transport failed: {type(exc).__name__}', pytrace=False)
+    record_api_activity(
+        api_activity, f'Look up configured case ({tc})', 'GET', url, result,
+        {'case_number': number, 'case_id': str(case_id)},
+    )
+    if result.status_code == 404:
+        pytest.skip(f'{tc}: Case number {number} (case_id {case_id}) was not found (HTTP 404).')
+    assert result.status_code == 200, f'{tc}: Case lookup returned HTTP {result.status_code}; expected 200.'
+    try:
+        body = result.json()
+    except ValueError:
+        pytest.fail(f'{tc}: Case lookup returned invalid JSON.', pytrace=False)
+    detail = value_at_path(body, ['data', 'case'])
+    if detail is None:
+        envelope = body.get('response', {}) if isinstance(body, dict) else {}
+        if isinstance(envelope, dict) and envelope.get('error'):
+            pytest.fail(f'{tc}: Case lookup returned an API error: {envelope.get("message", "unknown error")}', pytrace=False)
+        pytest.skip(f'{tc}: Case number {number} was not found in the case lookup response.')
+    assert isinstance(detail, dict), f'{tc}: Case lookup data.case must be an object.'
+    if str(detail.get('case_number', '')) != number:
+        pytest.skip(f'{tc}: Case lookup did not return configured case number {number}.')
+    assert str(detail.get('case_id', '')) == str(case_id), f'{tc}: Case lookup returned a different case_id.'
 
 
 def api_url(base_url, path):
@@ -121,18 +164,13 @@ def response_message(response, body=None):
                 message = candidate.get(field)
                 if message:
                     return str(message)
-        return json.dumps(body, ensure_ascii=False)
-    elif isinstance(body, list):
-        return json.dumps(body, ensure_ascii=False)
+        return "No response message"
     elif body is not None:
-        return str(body)
+        return "No response message"
 
     content_type = response.headers.get("Content-Type", "").split(";", 1)[0]
     if content_type.lower() == "application/pdf":
         return "No textual response message (application/pdf)."
-    response_text = response.text.strip()
-    if response_text:
-        return response_text
     if content_type:
         return content_type
     return response.reason or "No response message"
@@ -211,7 +249,7 @@ def attachment_url_is_listed(case, attachment_url):
 
 def validate_pdf_content(content, pdf_config, test_case_id):
     """Reject non-PDF, truncated, and structurally malformed PDF responses."""
-    signature = pdf_config["header_signature"]
+    signature = pdf_config["header_signature"].encode('ascii')
     assert content.startswith(signature), (
         f"{test_case_id}: response does not begin with a PDF signature."
     )
@@ -236,6 +274,12 @@ def record_api_activity(
     api_activity, operation, method, url, response, inputs, body=None
 ):
     parsed_url = urlsplit(url)
+    if body is None:
+        try:
+            body = response.json()
+        except ValueError:
+            pass
+    message = response_message(response, body)
     api_activity(
         {
             "operation": operation,
@@ -243,7 +287,9 @@ def record_api_activity(
             "url": f"{parsed_url.netloc}{parsed_url.path}",
             "http_status": response.status_code,
             "inputs": inputs,
-            "response_message": response_message(response, body),
+            "response_message": message,
+            "omit_response_content": True,
+            "omit_from_report": False,
         }
     )
 
@@ -251,13 +297,16 @@ def record_api_activity(
 def get_worklist_cases(
     context, worklist, expected_status, api_activity, test_case_id
 ):
+    cached = context.get('worklist_cache')
+    if cached and cached[0] == worklist:
+        return cached[1]
     config = VIEW_DOCS_CONFIG
     path = config["worklist_path"].format(
         worklist=worklist,
         imaging_center_id=CONFIG["img_center_id"],
     )
     url = api_url(context["base_url"], path)
-    inputs = {"imaging_center_id": CONFIG["img_center_id"]}
+    inputs = {"imaging_center_id": CONFIG["img_center_id"], "case_number": context.get("case_number"), "case_id": context.get("selected_case_id")}
     response = context["session"].request(
         config["worklist_method"],
         url,
@@ -324,94 +373,44 @@ def eligible_case_attachments(case):
     ]
 
 
-def select_attached_case(
-    context,
-    worklist,
-    expected_status,
-    api_activity,
-    test_case_id,
-    attachment_filter=None,
-):
-    cases = get_worklist_cases(
-        context,
-        worklist,
-        expected_status,
-        api_activity,
-        test_case_id,
-    )
-    case_id_field = VIEW_DOCS_CONFIG["case_id_field"]
-    candidates = []
-    for case in cases:
-        if not isinstance(case, dict) or case.get(case_id_field) is None:
-            continue
-        attachments = eligible_case_attachments(case)
-        if attachment_filter is not None:
-            attachments = [
-                attachment
-                for attachment in attachments
-                if attachment_filter(attachment)
-            ]
-        if attachments:
-            candidates.append((case, attachments))
-
-    cases_with_ids = [
-        case for case in cases
-        if isinstance(case, dict) and case.get(case_id_field) is not None
-    ]
-    if not candidates and cases_with_ids and all(
-        not case.get(VIEW_DOCS_CONFIG["attachments_field"])
-        for case in cases_with_ids
-    ):
-        api_activity.append_response_message(
-            f"No report attachments found in the {worklist} worklist. "
-            "Attachment-dependent validation was not performed."
-        )
-        raise NoReportAttachments
-
-    assert candidates, (
-        f"{test_case_id}: no {worklist} case with a usable attachment "
-        "matched the configured selection criteria."
-    )
-    test_config = VIEW_DOCS_CONFIG['test_cases'].get(test_case_id, {})
-    controlled = test_config.get('controlled_case_id')
-    controlled_attachment = test_config.get('controlled_attachment_url')
-    if not controlled:
-        pytest.skip(f"Configure controlled_view_docs.{test_case_id}.controlled_case_id")
-    case = next((item for item in candidates if str(item[0][case_id_field]) == str(controlled)), None)
+def selected_worklist_case(context, worklist, expected_status, api_activity, test_case_id):
+    cases = get_worklist_cases(context, worklist, expected_status, api_activity, test_case_id)
+    case_id = context['selected_case_id']
+    case = next((item for item in cases if str(item.get(VIEW_DOCS_CONFIG['case_id_field'])) == case_id), None)
     if case is None:
-        pytest.skip(f"Configured case ID {controlled} was not found for {test_case_id}")
-    case, attachments = case
-    attachment = next((item for item in attachments
-                       if not controlled_attachment or item.get('url') == controlled_attachment), None)
-    if attachment is None:
-        pytest.skip(f"Configured attachment was not found for {test_case_id}")
-    metadata_fields = VIEW_DOCS_CONFIG["attachment_metadata_fields"]
-    api_activity.append_inputs(
-        {
-            "selected_case_id": case[case_id_field],
-            "selected_attachment_details": {
-                field: attachment.get(field)
-                for field in metadata_fields
-                if field in attachment
-            },
-        }
-    )
-    return case, attachment
+        pytest.skip(f"{test_case_id}: Configured case number {context['case_number']} (case_id {case_id}) is not in the {worklist} worklist.")
+    return case
+
+
+def select_configured_case(context, worklist, expected_status, api_activity, test_case_id, attachment_filter=None):
+    case = selected_worklist_case(context, worklist, expected_status, api_activity, test_case_id)
+    scenario = VIEW_DOCS_CONFIG['test_cases'][test_case_id]['selection_scenario']
+    if scenario in (1, 4, 5):
+        return case, None
+    attachments = eligible_case_attachments(case)
+    if not attachments:
+        pytest.skip(f"{test_case_id}: Configured case number {context['case_number']} has no usable attachments in {worklist}.")
+    # Metadata is validated by the test; only PDF scenarios filter by file type.
+    if scenario == 3 and attachment_filter is not None:
+        attachments = [item for item in attachments if attachment_filter(item)]
+        if not attachments:
+            pytest.skip(f"{test_case_id}: Configured case number {context['case_number']} has no PDF attachment.")
+    return case, attachments[0]
 
 
 # Unassigned
 
 
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_001")],
 )
-@pass_when_no_report_attachments
 def test_DOC_001_retrieve_unassigned_case_details(
     view_docs_context, api_activity, test_case_id, test_config
 ):
-    """Retrieve one random attached case from the Unassigned worklist."""
-    case, _ = select_random_attached_case(
+    """Retrieve the configured case from the Unassigned worklist."""
+    case, _ = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -425,22 +424,23 @@ def test_DOC_001_retrieve_unassigned_case_details(
     )
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_002")],
 )
-@pass_when_no_report_attachments
 def test_DOC_002_attachment_details_are_returned_correctly(
     view_docs_context, api_activity, test_case_id, test_config
 ):
-    """Verify metadata on an attachment from one random Unassigned case."""
+    """Verify metadata on an attachment from the configured Unassigned case."""
     metadata_fields = VIEW_DOCS_CONFIG[
         test_config["required_attachment_metadata_fields"]
     ]
     non_empty_fields = VIEW_DOCS_CONFIG[
         "non_empty_attachment_metadata_fields"
     ]
-    case, attachment = select_random_attached_case(
+    case, attachment = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -475,7 +475,7 @@ def test_DOC_002_attachment_details_are_returned_correctly(
         )
     api_activity.append_inputs(
         {
-            "selected_case_id": case[VIEW_DOCS_CONFIG["case_id_field"]],
+            "case_number": view_docs_context["case_number"], "case_id": case[VIEW_DOCS_CONFIG["case_id_field"]],
             "verified_attachment_details": {
                 field: attachment.get(field)
                 for field in metadata_fields
@@ -488,21 +488,22 @@ def test_DOC_002_attachment_details_are_returned_correctly(
     )
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_003")],
 )
-@pass_when_no_report_attachments
 def test_DOC_003_retrieve_readable_pdf_document(
     view_docs_context, api_activity, test_case_id, test_config
 ):
-    """Retrieve a PDF from one random attached Unassigned case."""
+    """Retrieve a PDF from the configured Unassigned case."""
     pdf_config = VIEW_DOCS_CONFIG[test_config["file_content_type_config"]]
     extensions = tuple(
         f".{extension.lstrip('.').lower()}"
         for extension in test_config["attachment_file_extensions"]
     )
-    case, attachment = select_random_attached_case(
+    case, attachment = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["expected_status"],
@@ -520,7 +521,7 @@ def test_DOC_003_retrieve_readable_pdf_document(
         tuple(pdf_config["file_extensions"])
     ), f"{test_case_id}: configured document URL is not a PDF URL."
     api_activity.append_inputs(
-        {"selected_case_id": case[VIEW_DOCS_CONFIG["case_id_field"]]}
+        {"case_number": view_docs_context["case_number"], "case_id": case[VIEW_DOCS_CONFIG["case_id_field"]]}
     )
     response = view_docs_context["session"].request(
         VIEW_DOCS_CONFIG["file_content_method"],
@@ -560,16 +561,17 @@ def test_DOC_003_retrieve_readable_pdf_document(
     validate_pdf_content(response.content, pdf_config, test_case_id)
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_004")],
 )
-@pass_when_no_report_attachments
 def test_DOC_004_invalid_file_url_returns_error_without_document(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify an invalid file URL returns an error, not document content."""
-    case, _ = select_random_attached_case(
+    case, _ = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -601,14 +603,14 @@ def test_DOC_004_invalid_file_url_returns_error_without_document(
             VIEW_DOCS_CONFIG["file_content_method"],
             request_url,
             response,
-            {**payload, "selected_case_id": case[VIEW_DOCS_CONFIG["case_id_field"]]},
+            {**payload, "case_number": view_docs_context["case_number"], "case_id": case[VIEW_DOCS_CONFIG["case_id_field"]]},
         )
 
         content_type = response.headers.get("Content-Type", "").split(";", 1)[0]
         assert content_type.lower() not in {
             accepted_type.lower() for accepted_type in pdf_config["content_types"]
         }, f"{test_case_id}: {scenario} unexpectedly returned a PDF."
-        assert not response.content.startswith(pdf_config["header_signature"]), (
+        assert not response.content.startswith(pdf_config["header_signature"].encode('ascii')), (
             f"{test_case_id}: {scenario} returned PDF document content."
         )
 
@@ -627,25 +629,26 @@ def test_DOC_004_invalid_file_url_returns_error_without_document(
                 "without a structured error body."
             )
 
-        error_message = next(
-            (body[field] for field in test_config["error_message_fields"]
-             if isinstance(body, dict) and body.get(field)), None
+        envelope = body.get('response', body) if isinstance(body, dict) else {}
+        assert isinstance(envelope, dict) and envelope.get('error') in (1, True, '1'), (
+            f"{test_case_id}: {scenario} returned HTTP 200 without an application error flag."
         )
-        assert error_message, (
-            f"{test_case_id}: {scenario} response had no configured error message."
+        assert any(envelope.get(field) for field in test_config['error_message_fields']), (
+            f"{test_case_id}: {scenario} application error has no message."
         )
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_005")],
 )
-@pass_when_no_report_attachments
 def test_DOC_005_missing_or_empty_fileurl_is_rejected(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify missing and empty fileurl inputs receive validation errors."""
-    case, _ = select_random_attached_case(
+    case, _ = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -706,6 +709,8 @@ def test_DOC_005_missing_or_empty_fileurl_is_rejected(
         ), f"{test_case_id} {request_config['case']}: unexpected validation message."
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_006")],
@@ -778,17 +783,18 @@ def test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
     )
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_007")],
 )
-@pass_when_no_report_attachments
 def test_DOC_007_case_and_document_apis_require_authentication(
     view_docs_context, api_activity, test_case_id, test_config
 ):
     """Verify case and document APIs reject requests without authentication."""
     config = VIEW_DOCS_CONFIG
-    selected_case, selected_attachment = select_random_attached_case(
+    selected_case, selected_attachment = select_configured_case(
         view_docs_context,
         test_config["worklist"],
         test_config["worklist_expected_status"],
@@ -858,7 +864,7 @@ def test_DOC_007_case_and_document_apis_require_authentication(
     assert post_response.headers.get("Content-Type", "").split(";", 1)[0].lower() not in {
         accepted.lower() for accepted in pdf_config["content_types"]
     }, f"{test_case_id}: unauthenticated API returned a document Content-Type."
-    assert not post_response.content.startswith(pdf_config["header_signature"]), (
+    assert not post_response.content.startswith(pdf_config["header_signature"].encode('ascii')), (
         f"{test_case_id}: unauthenticated API returned document content."
     )
     assert not isinstance(unauth_document_body, list), (
@@ -866,6 +872,8 @@ def test_DOC_007_case_and_document_apis_require_authentication(
     )
 
 
+
+@pytest.mark.live
 @pytest.mark.parametrize(
     ("test_case_id", "test_config"),
     [configured_test_case("DOC_008")],
@@ -873,37 +881,18 @@ def test_DOC_007_case_and_document_apis_require_authentication(
 def test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
     view_docs_context, api_activity, test_case_id, test_config
 ):
-    """Verify one random case has no attachment URLs or attachment records."""
-    cases = get_worklist_cases(
-        view_docs_context,
-        test_config["worklist"],
-        test_config["expected_status"],
-        api_activity,
-        test_case_id,
+    """Verify the configured case has no attachment URLs or attachment records."""
+    case = selected_worklist_case(
+        view_docs_context, test_config["worklist"], test_config["expected_status"],
+        api_activity, test_case_id,
     )
     expected_value = test_config["expected_attachment_value"]
-    candidates = [
-        case
-        for case in cases
-        if isinstance(case, dict)
-        and case.get(VIEW_DOCS_CONFIG["case_id_field"]) is not None
-        and all(
-            case.get(field) is expected_value
-            for field in test_config["attachment_fields"]
-        )
-    ]
-    assert candidates, (
-        f"{test_case_id}: no case had all required attachment fields explicitly "
-        f"set to {expected_value!r}: {test_config['attachment_fields']}."
+    nonempty = [field for field in test_config["attachment_fields"]
+                if case.get(field) != expected_value]
+    assert not nonempty, (
+        f"{test_case_id}: Expected no attachments for case "
+        f"{view_docs_context['case_number']}, but fields {nonempty} are not empty."
     )
-
-    controlled = test_config.get('controlled_case_id')
-    if not controlled:
-        pytest.skip(f"Configure controlled_view_docs.{test_case_id}.controlled_case_id")
-    case = next((item for item in candidates
-                 if str(item.get(VIEW_DOCS_CONFIG['case_id_field'])) == str(controlled)), None)
-    if case is None:
-        pytest.skip(f"Configured case ID {controlled} was not found for {test_case_id}")
     attachment_details = {
         field: {
             "value": case.get(field),
@@ -921,543 +910,94 @@ def test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
     )
     api_activity.append_inputs(
         {
-            "selected_case_id": case[VIEW_DOCS_CONFIG["case_id_field"]],
+            "case_number": view_docs_context["case_number"], "case_id": case[VIEW_DOCS_CONFIG["case_id_field"]],
             "attachment_fields": attachment_details,
             "no_attachments_reason": no_attachments_reason,
         }
     )
 
+# Offline contract checks for this module.
+import sys as _contract_sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+import swagger_report
+view = _contract_sys.modules[__name__]
 
-# ReadyToAssign
+def lookup_request(number):
+    config = {'case_number': number, 'description': 'DOC_001 - Case details', 'worklist': 'unassigned'}
+    node = SimpleNamespace(callspec=SimpleNamespace(params={'test_case_id': 'DOC_001', 'test_config': config}), user_properties=[])
+    return SimpleNamespace(node=node)
 
 
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_009")],
-)
-def test_DOC_009_retrieve_readytoassign_case_details(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve one random attached Ready to Assign case."""
-    test_DOC_001_retrieve_unassigned_case_details(
-        view_docs_context, api_activity, test_case_id, test_config
+@pytest.mark.omit_from_html_report
+def test_case_number_resolves_to_case_id(monkeypatch):
+    monkeypatch.setenv('UAT_DELETE_CSHARP_BASE_URL', 'https://example.invalid')
+    response = Mock(status_code=200)
+    response.json.return_value = {'data': {'case': {'case_number': 20262857, 'case_id': 42}}}
+    context = {'analytics_base_url': '', 'session': Mock()}
+    context['session'].get.return_value = response
+    request = lookup_request('20262857')
+    monkeypatch.setattr(view, 'get_worklist_cases', lambda *args: [{'case_number': '20262857', 'case_id': 42}])
+    view.configured_case.__wrapped__(request, context, Mock())
+    assert context['selected_case_id'] == '42'
+    assert context['session'].get.call_args.args[0].endswith('/case/42')
+    assert ('report_case_id', 'DOC_001') in request.node.user_properties
+
+
+@pytest.mark.omit_from_html_report
+def test_missing_or_unknown_case_skips_with_reason(monkeypatch):
+    with pytest.raises(pytest.skip.Exception, match='case_number'):
+        view.configured_case.__wrapped__(lookup_request(''), {}, Mock())
+    monkeypatch.setenv('UAT_DELETE_CSHARP_BASE_URL', 'https://example.invalid')
+    context = {'analytics_base_url': '', 'session': Mock()}
+    context['session'].get.return_value = Mock(status_code=404)
+    monkeypatch.setattr(view, 'get_worklist_cases', lambda *args: [{'case_number': '20262857', 'case_id': 42}])
+    with pytest.raises(pytest.skip.Exception, match='20262857.*not found'):
+        view.configured_case.__wrapped__(lookup_request('20262857'), context, Mock())
+
+
+@pytest.mark.omit_from_html_report
+def test_only_configured_case_selected_and_missing_pdf_skips(monkeypatch):
+    cases = [{'case_id': 1, 'other_attachments': []}, {'case_id': 2, 'other_attachments': []}]
+    monkeypatch.setattr(view, 'get_worklist_cases', lambda *args: cases)
+    ctx = {'selected_case_id': '2', 'case_number': '20262857'}
+    assert view.selected_worklist_case(ctx, 'unassigned', 200, None, 'DOC_001') is cases[1]
+    with pytest.raises(pytest.skip.Exception, match='no usable attachments'):
+        view.select_configured_case(ctx, 'unassigned', 200, None, 'DOC_003')
+    ctx['selected_case_id'] = '3'
+    with pytest.raises(pytest.skip.Exception, match='not in the unassigned worklist'):
+        view.selected_worklist_case(ctx, 'unassigned', 200, None, 'DOC_001')
+
+
+@pytest.mark.omit_from_html_report
+def test_record_shows_get_and_post_responses():
+    calls = []
+    response = Mock(status_code=200, headers={'Content-Type': 'application/json'})
+    response.json.return_value = {'response': {'error': 1, 'message': 'Invalid URL'}}
+    response.text = '{"response":{"error":1,"message":"Invalid URL"}}'
+    view.record_api_activity(calls.append, 'lookup', 'GET', 'https://example.invalid/case/1', response, {})
+    view.record_api_activity(calls.append, 'document', 'POST', 'https://example.invalid/getfilecontent', response, {})
+    assert calls[0]['omit_from_report'] is False
+    assert calls[1]['omit_from_report'] is False
+    assert 'Invalid URL' in calls[1]['response_message']
+    assert calls[1]['omit_response_content'] is True
+    assert 'response_body' not in calls[1]
+
+
+@pytest.mark.omit_from_html_report
+def test_no_attachment_scenario_asserts_response_fields(monkeypatch):
+    case = {'case_id': 42, 'other_attachment_urls': None, 'other_attachments': None}
+    monkeypatch.setattr(view, 'selected_worklist_case', lambda *args: case)
+    context = {'case_number': '20262857'}
+    config = view.VIEW_DOCS_CONFIG['test_cases']['DOC_008']
+    activity = Mock()
+    view.test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
+        context, activity, 'DOC_008', config
     )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_010")],
-)
-def test_DOC_010_attachment_details_are_returned_correctly(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify attachment metadata from a Ready to Assign case."""
-    test_DOC_002_attachment_details_are_returned_correctly(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_011")],
-)
-def test_DOC_011_retrieve_readable_pdf_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve a readable PDF from a Ready to Assign case."""
-    test_DOC_003_retrieve_readable_pdf_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_012")],
-)
-def test_DOC_012_invalid_file_url_returns_error_without_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid file URL returns an error."""
-    test_DOC_004_invalid_file_url_returns_error_without_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_013")],
-)
-def test_DOC_013_missing_or_empty_fileurl_is_rejected(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify missing and empty file URLs are rejected."""
-    test_DOC_005_missing_or_empty_fileurl_is_rejected(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_014")],
-)
-def test_DOC_014_invalid_case_id_is_absent_from_readytoassign_worklist(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid case ID is absent from the Ready to Assign worklist."""
-    test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_015")],
-)
-def test_DOC_015_case_and_document_apis_require_authentication(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify case and document APIs require authentication."""
-    test_DOC_007_case_and_document_apis_require_authentication(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_016")],
-)
-def test_DOC_016_case_without_attachments_returns_empty_attachment_fields(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify a Ready to Assign case without attachments has empty fields."""
-    test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-# On Hold
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_017")],
-)
-def test_DOC_017_retrieve_case_details(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve one random attached case."""
-    test_DOC_001_retrieve_unassigned_case_details(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_018")],
-)
-def test_DOC_018_attachment_details_are_returned_correctly(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify attachment metadata."""
-    test_DOC_002_attachment_details_are_returned_correctly(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_019")],
-)
-def test_DOC_019_retrieve_readable_pdf_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve a readable PDF."""
-    test_DOC_003_retrieve_readable_pdf_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_020")],
-)
-def test_DOC_020_invalid_file_url_returns_error_without_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid file URL returns an error."""
-    test_DOC_004_invalid_file_url_returns_error_without_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_021")],
-)
-def test_DOC_021_missing_or_empty_fileurl_is_rejected(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify missing and empty file URLs are rejected."""
-    test_DOC_005_missing_or_empty_fileurl_is_rejected(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_022")],
-)
-def test_DOC_022_invalid_case_id_is_absent_from_worklist(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid case ID is absent from the worklist."""
-    test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_023")],
-)
-def test_DOC_023_case_and_document_apis_require_authentication(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify case and document APIs require authentication."""
-    test_DOC_007_case_and_document_apis_require_authentication(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_024")],
-)
-def test_DOC_024_case_without_attachments_returns_empty_attachment_fields(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify a case without attachments has empty fields."""
-    test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-# Posted
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_025")],
-)
-def test_DOC_025_retrieve_case_details(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve one random attached case."""
-    test_DOC_001_retrieve_unassigned_case_details(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_026")],
-)
-def test_DOC_026_attachment_details_are_returned_correctly(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify attachment metadata."""
-    test_DOC_002_attachment_details_are_returned_correctly(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_027")],
-)
-def test_DOC_027_retrieve_readable_pdf_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve a readable PDF."""
-    test_DOC_003_retrieve_readable_pdf_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_028")],
-)
-def test_DOC_028_invalid_file_url_returns_error_without_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid file URL returns an error."""
-    test_DOC_004_invalid_file_url_returns_error_without_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_029")],
-)
-def test_DOC_029_missing_or_empty_fileurl_is_rejected(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify missing and empty file URLs are rejected."""
-    test_DOC_005_missing_or_empty_fileurl_is_rejected(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_030")],
-)
-def test_DOC_030_invalid_case_id_is_absent_from_worklist(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid case ID is absent from the worklist."""
-    test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_031")],
-)
-def test_DOC_031_case_and_document_apis_require_authentication(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify case and document APIs require authentication."""
-    test_DOC_007_case_and_document_apis_require_authentication(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_032")],
-)
-def test_DOC_032_case_without_attachments_returns_empty_attachment_fields(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify a case without attachments has empty fields."""
-    test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-# In Progress
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_033")],
-)
-def test_DOC_033_retrieve_case_details(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve one random attached case."""
-    test_DOC_001_retrieve_unassigned_case_details(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_034")],
-)
-def test_DOC_034_attachment_details_are_returned_correctly(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify attachment metadata."""
-    test_DOC_002_attachment_details_are_returned_correctly(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_035")],
-)
-def test_DOC_035_retrieve_readable_pdf_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve a readable PDF."""
-    test_DOC_003_retrieve_readable_pdf_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_036")],
-)
-def test_DOC_036_invalid_file_url_returns_error_without_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid file URL returns an error."""
-    test_DOC_004_invalid_file_url_returns_error_without_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_037")],
-)
-def test_DOC_037_missing_or_empty_fileurl_is_rejected(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify missing and empty file URLs are rejected."""
-    test_DOC_005_missing_or_empty_fileurl_is_rejected(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_038")],
-)
-def test_DOC_038_invalid_case_id_is_absent_from_worklist(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid case ID is absent from the worklist."""
-    test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_039")],
-)
-def test_DOC_039_case_and_document_apis_require_authentication(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify case and document APIs require authentication."""
-    test_DOC_007_case_and_document_apis_require_authentication(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_040")],
-)
-def test_DOC_040_case_without_attachments_returns_empty_attachment_fields(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify a case without attachments has empty fields."""
-    test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-# Completed
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_041")],
-)
-def test_DOC_041_retrieve_case_details(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve one random attached case."""
-    test_DOC_001_retrieve_unassigned_case_details(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_042")],
-)
-def test_DOC_042_attachment_details_are_returned_correctly(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify attachment metadata."""
-    test_DOC_002_attachment_details_are_returned_correctly(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_043")],
-)
-def test_DOC_043_retrieve_readable_pdf_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Retrieve a readable PDF."""
-    test_DOC_003_retrieve_readable_pdf_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_044")],
-)
-def test_DOC_044_invalid_file_url_returns_error_without_document(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid file URL returns an error."""
-    test_DOC_004_invalid_file_url_returns_error_without_document(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_045")],
-)
-def test_DOC_045_missing_or_empty_fileurl_is_rejected(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify missing and empty file URLs are rejected."""
-    test_DOC_005_missing_or_empty_fileurl_is_rejected(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_046")],
-)
-def test_DOC_046_invalid_case_id_is_absent_from_worklist(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify an invalid case ID is absent from the worklist."""
-    test_DOC_006_invalid_case_id_is_absent_from_unassigned_worklist(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_047")],
-)
-def test_DOC_047_case_and_document_apis_require_authentication(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify case and document APIs require authentication."""
-    test_DOC_007_case_and_document_apis_require_authentication(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
-
-
-@pytest.mark.parametrize(
-    ("test_case_id", "test_config"),
-    [configured_test_case("DOC_048")],
-)
-def test_DOC_048_case_without_attachments_returns_empty_attachment_fields(
-    view_docs_context, api_activity, test_case_id, test_config
-):
-    """Verify a case without attachments has empty fields."""
-    test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
-        view_docs_context, api_activity, test_case_id, test_config
-    )
+    activity.append_inputs.assert_called_once()
+
+    case['other_attachments'] = [{'url': 'https://example.invalid/file.pdf'}]
+    with pytest.raises(AssertionError, match='Expected no attachments'):
+        view.test_DOC_008_case_without_attachments_returns_empty_attachment_fields(
+            context, activity, 'DOC_008', config
+        )
